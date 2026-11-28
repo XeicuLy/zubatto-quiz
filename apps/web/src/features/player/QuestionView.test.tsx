@@ -304,10 +304,23 @@ describe('回答と締切の読み上げ（#110）', () => {
     advanceFrom(shownAt, 10_000 + ANNOUNCE_DELAY_MS);
 
     rerender(accepting, 'revealed');
-    advance(1);
+    // 受付中の画面が消えたので、その文は取り下げる（#334）。締切のあとの画面は自分では読まないので、待っても入り直さない
+    expect(liveRegion('polite')).toBeEmptyDOMElement();
+    advance(ANNOUNCE_DELAY_MS);
+    expect(liveRegion('polite')).toBeEmptyDOMElement();
+  });
 
-    // もう一度読ませていれば、announce は先に空にするので、待ち時間より短い 1ms あとには空になっている
-    expect(liveRegion('polite')).toHaveTextContent(/^締切になりました$/);
+  it('端末の数えより先に部屋の締切が来たら、「締切を待っています」の文を締切のあとの画面に残さない（#334）', () => {
+    const { rerender } = renderView(accepting, 'accepting');
+    const shownAt = showChoices();
+    advanceFrom(shownAt, 2379);
+    fireEvent.click(screen.getByRole('button', { name: /アニソン/ }));
+    advance(ANNOUNCE_DELAY_MS);
+    expect(liveRegion('polite')).toHaveTextContent(/締切を待っています$/);
+
+    rerender({ ...accepting, answer: { choiceIndex: 1, elapsedMs: 2379 } }, 'revealed');
+
+    expect(liveRegion('polite')).toBeEmptyDOMElement();
   });
 });
 

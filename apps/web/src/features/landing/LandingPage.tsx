@@ -47,7 +47,9 @@ export function LandingPage({ signedIn }: LandingPageProps) {
 
   return (
     <main className="mx-auto max-w-2xl px-5 py-16">
-      <h1 className="font-logo text-display">ズバクイ</h1>
+      <h1 tabIndex={-1} className="font-logo text-display focus-target">
+        ズバクイ
+      </h1>
       <div aria-hidden="true" className="mt-cluster flex gap-item">
         {PANELS.map((panel) => (
           <span

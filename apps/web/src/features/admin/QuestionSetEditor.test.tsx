@@ -194,6 +194,8 @@ describe('問題セットの編集（F4・F7・F9）', () => {
 
     expect(await screen.findByText('第3問に直すところがあります')).toBeInTheDocument();
     expect(within(card(3)).getByText('正解を1つ選んでください。')).toBeInTheDocument();
+    // 正解の誤りは選択肢と正解のまとまりの説明なので、まとまりの最初のラジオへ移す
+    expect(within(card(3)).getByRole('radio', { name: '選択肢1を正解にする' })).toHaveFocus();
     expect(api.requestsTo('PUT', `/api/question-sets/${SET.id}`)).toEqual([]);
 
     // 一度保存を押したあとは、直したそばから誤りが消える
@@ -417,6 +419,19 @@ describe('問題セットを作る（F4・F7）', () => {
     expect(router.state.location.pathname).toBe(NEW_PATH);
   });
 
+  it('空のまま保存すると、上から最初の誤りの欄へフォーカスを移す。直して押し直すと、次の誤りへ移す', async () => {
+    stubFakeApi();
+    await openEditor(NEW_PATH);
+    await screen.findByLabelText('問題セットの名前');
+
+    fireEvent.click(saveButton());
+    expect(screen.getByLabelText('問題セットの名前')).toHaveFocus();
+
+    fireEvent.change(screen.getByLabelText('問題セットの名前'), { target: { value: '内輪クイズ' } });
+    fireEvent.click(saveAndListButton());
+    expect(within(card(1)).getByLabelText('問題文')).toHaveFocus();
+  });
+
   it('「保存する」で作り、その編集画面へ置き換えて移って「保存する」にフォーカスし、作ったことを toast で知らせる', async () => {
     const api = stubFakeApi();
     const { router } = await openEditor(NEW_PATH);
@@ -465,10 +480,18 @@ describe('問題セットを作る（F4・F7）', () => {
     expect(screen.getByRole('heading', { level: 1, name: '問題セットを作る' })).toBeInTheDocument();
     expect(screen.getByLabelText('問題セットの名前').closest('[inert]')).not.toBeNull();
     expect(saveButton().closest('[inert]')).not.toBeNull();
+    // 移った先を描き終えた時点で、新しい画面が inert でないかを記録する。ブラウザは inert の中へフォーカスを移せず、
+    // 「保存する」へのフォーカスも、画面を移ったあとの見出しへのフォーカスも黙って失敗する（jsdom は inert でも移せる）
+    const inertWhenRendered: boolean[] = [];
+    router.subscribe('onRendered', () => {
+      inertWhenRendered.push(document.querySelector('main')?.closest('[inert]') !== null);
+      inertWhenRendered.push(saveButton().closest('[inert]') !== null);
+    });
 
     await act(async () => release());
 
     expect(await screen.findByRole('heading', { level: 1, name: '問題セットの編集' })).toBeInTheDocument();
+    expect(inertWhenRendered).toEqual([false, false]);
     expect(saveButton()).toHaveFocus();
   });
 
@@ -513,6 +536,65 @@ describe('問題セットを作る（F4・F7）', () => {
 });
 
 // 保存のあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、保存が終わっても戻らなかった（#331）
+describe('編集の操作のあとのフォーカス', () => {
+  async function openSet() {
+    stubFakeApi({ questionSetDetails: [SET] });
+    await openEditor();
+    await screen.findByLabelText('問題セットの名前');
+  }
+
+  it('問題を足したら、足した問題の問題文へ移し、続けて書ける', async () => {
+    await openSet();
+
+    fireEvent.click(screen.getByRole('button', { name: '問題を追加' }));
+
+    expect(within(card(3)).getByLabelText('問題文')).toHaveFocus();
+  });
+
+  it('選択肢を足したら、足した欄へ移す。4つになって「選択肢を追加」が消えても、フォーカスは足した欄にある', async () => {
+    await openSet();
+
+    fireEvent.click(within(card(2)).getByRole('button', { name: '選択肢を追加' }));
+    expect(within(card(2)).getByLabelText('選択肢3')).toHaveFocus();
+
+    fireEvent.click(within(card(2)).getByRole('button', { name: '選択肢を追加' }));
+    expect(within(card(2)).queryByRole('button', { name: '選択肢を追加' })).not.toBeInTheDocument();
+    expect(within(card(2)).getByLabelText('選択肢4')).toHaveFocus();
+  });
+
+  it('問題を消したら、同じ位置に来た問題の見出しへ移す（「この問題を消す」へは移さず、続けて押しても消えない）', async () => {
+    await openSet();
+
+    fireEvent.click(within(card(1)).getByRole('button', { name: 'この問題を消す' }));
+
+    expect(screen.getByRole('heading', { level: 2, name: '第1問' })).toHaveFocus();
+    expect(within(card(1)).getByLabelText('問題文')).toHaveValue('ポトス太郎は夏を越せた？');
+  });
+
+  it('選択肢を消したら、同じ位置に来た選択肢の欄へ移す', async () => {
+    await openSet();
+
+    fireEvent.click(within(card(1)).getByRole('button', { name: '選択肢2を消す' }));
+
+    expect(within(card(1)).getByLabelText('選択肢2')).toHaveFocus();
+    expect(within(card(1)).getByLabelText('選択肢2')).toHaveValue('洋楽ロック');
+  });
+
+  it('並べ替えたら、動いた問題のボタンに残る。端に着いて「上へ」が押せなくなったら、同じ問題の「下へ」へ移す', async () => {
+    await openSet();
+
+    fireEvent.click(within(card(2)).getByRole('button', { name: '第2問を上へ' }));
+
+    expect(within(card(1)).getByLabelText('問題文')).toHaveValue('ポトス太郎は夏を越せた？');
+    expect(within(card(1)).getByRole('button', { name: '第1問を下へ' })).toHaveFocus();
+
+    fireEvent.click(within(card(1)).getByRole('button', { name: '第1問を下へ' }));
+
+    expect(within(card(2)).getByLabelText('問題文')).toHaveValue('ポトス太郎は夏を越せた？');
+    expect(within(card(2)).getByRole('button', { name: '第2問を上へ' })).toHaveFocus();
+  });
+});
+
 describe('保存しているあいだのフォーカスと二度押し', () => {
   it('「保存する」は、保存しているあいだも保存できたあとも、フォーカスが残る。重ねて押しても送るのは1回', async () => {
     const api = stubFakeApi({ questionSetDetails: [SET] });

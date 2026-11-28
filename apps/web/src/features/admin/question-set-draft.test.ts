@@ -7,6 +7,8 @@ import {
   editorReducer,
   emptyDraft,
   errorSummaryOf,
+  firstErrorFocus,
+  focusAfter,
   newQuestion,
   validateDraft,
   type DraftErrors,
@@ -309,5 +311,97 @@ describe('errorSummaryOf', () => {
     },
   ])('$expected', ({ errors, expected }) => {
     expect(errorSummaryOf(errors)).toBe(expected);
+  });
+});
+
+describe('firstErrorFocus', () => {
+  /** validateDraft の誤りから、フォーカスの行き先を選ぶ */
+  function focusOf(draft: QuestionSetDraft) {
+    const result = validateDraft(draft);
+    return firstErrorFocus(draft, result.ok ? {} : result.errors);
+  }
+
+  it('誤りがなければ、どこへも移さない', () => {
+    expect(focusOf(draftWith(question()))).toBeNull();
+  });
+
+  it('名前の誤りがあれば、問題の誤りより先に名前の欄へ移す', () => {
+    expect(focusOf({ title: '', questions: [question({ text: '' })] })).toBe('title');
+  });
+
+  it('画面の上にある問題の誤りへ移す', () => {
+    const draft = draftWith(
+      question({ key: 'a' }),
+      question({ key: 'b', limitSeconds: '' }),
+      question({ key: 'c', text: '' }),
+    );
+
+    expect(focusOf(draft)).toEqual({ key: 'b', field: 'limit' });
+  });
+
+  it.each<{ name: string; overrides: Partial<QuestionDraft>; field: unknown }>([
+    { name: '問題文', overrides: { text: '', choices: ['A', ''], correctIndex: null }, field: 'text' },
+    {
+      name: '選択肢（空の欄のうち上のもの）',
+      overrides: { choices: ['A', '', ''], correctIndex: null },
+      field: { choice: 1 },
+    },
+    { name: '正解（最初のラジオ）', overrides: { correctIndex: null, limitSeconds: '' }, field: 'correct' },
+    { name: '制限時間', overrides: { limitSeconds: '61' }, field: 'limit' },
+  ])('1つの問題の中では、上から $name へ移す', ({ overrides, field }) => {
+    expect(focusOf(draftWith(question({ key: 'q', ...overrides })))).toEqual({ key: 'q', field });
+  });
+});
+
+describe('focusAfter', () => {
+  const three = draftWith(question({ key: 'a' }), question({ key: 'b' }), question({ key: 'c' }));
+
+  it('問題を足したら、足した問題の問題文へ移し、続けて書けるようにする', () => {
+    expect(focusAfter(three, { type: 'addQuestion', key: 'd' })).toEqual({ key: 'd', field: 'text' });
+  });
+
+  it('選択肢を足したら、足した選択肢の欄へ移す', () => {
+    expect(focusAfter(three, { type: 'addChoice', index: 1 })).toEqual({ key: 'b', field: { choice: 2 } });
+  });
+
+  it('問題を消したら、同じ位置に来た問題の見出しへ移す。最後の問題なら、1つ前の問題の見出しへ移す', () => {
+    expect(focusAfter(three, { type: 'removeQuestion', index: 1 })).toEqual({ key: 'c', field: 'heading' });
+    expect(focusAfter(three, { type: 'removeQuestion', index: 2 })).toEqual({ key: 'b', field: 'heading' });
+  });
+
+  it('選択肢を消したら、同じ位置に来た選択肢の欄へ移す。最後の選択肢なら、1つ前の欄へ移す', () => {
+    const draft = draftWith(question({ key: 'q', choices: ['A', 'B', 'C'] }));
+
+    expect(focusAfter(draft, { type: 'removeChoice', index: 0, choiceIndex: 1 })).toEqual({
+      key: 'q',
+      field: { choice: 1 },
+    });
+    expect(focusAfter(draft, { type: 'removeChoice', index: 0, choiceIndex: 2 })).toEqual({
+      key: 'q',
+      field: { choice: 1 },
+    });
+  });
+
+  it('並べ替えたら、動いた問題の押したボタンへ移す。端に着いて押せなくなったら、反対のボタンへ移す', () => {
+    expect(focusAfter(three, { type: 'moveQuestion', index: 2, offset: -1 })).toEqual({ key: 'c', field: 'moveUp' });
+    expect(focusAfter(three, { type: 'moveQuestion', index: 1, offset: -1 })).toEqual({ key: 'b', field: 'moveDown' });
+    expect(focusAfter(three, { type: 'moveQuestion', index: 0, offset: 1 })).toEqual({ key: 'a', field: 'moveDown' });
+    expect(focusAfter(three, { type: 'moveQuestion', index: 1, offset: 1 })).toEqual({ key: 'b', field: 'moveUp' });
+  });
+
+  it('何も変わらない操作（上限・下限・端の外）と、欄に打つ操作では、フォーカスを動かさない', () => {
+    const full = draftWith(
+      ...Array.from({ length: MAX_QUESTIONS }, (_, i) =>
+        question({ key: `q${i}`, choices: Array(MAX_CHOICES).fill('A') }),
+      ),
+    );
+    const one = draftWith(question({ key: 'q' }));
+
+    expect(focusAfter(full, { type: 'addQuestion', key: 'x' })).toBeNull();
+    expect(focusAfter(full, { type: 'addChoice', index: 0 })).toBeNull();
+    expect(focusAfter(one, { type: 'removeQuestion', index: 0 })).toBeNull();
+    expect(focusAfter(one, { type: 'removeChoice', index: 0, choiceIndex: 0 })).toBeNull();
+    expect(focusAfter(three, { type: 'moveQuestion', index: 0, offset: -1 })).toBeNull();
+    expect(focusAfter(three, { type: 'setText', index: 0, text: 'x' })).toBeNull();
   });
 });

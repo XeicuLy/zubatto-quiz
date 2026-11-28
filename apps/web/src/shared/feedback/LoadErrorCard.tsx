@@ -19,7 +19,6 @@ interface LoadErrorCardProps {
   className?: string;
 }
 
-const titleClass = 'font-bold text-destructive';
 const linkClass = 'mt-3 inline-block font-bold underline';
 const buttonClass = 'mt-3 font-bold underline';
 
@@ -29,19 +28,25 @@ const buttonClass = 'mt-3 font-bold underline';
  */
 export function LoadErrorCard({ error, failed, retry, notFound, titleAs: Title, className }: LoadErrorCardProps) {
   const kind = describeApiError(error);
+  // 画面の見出し（h1）として出すときは、経路を移ったあとに落ちたフォーカスを拾えるようにする（#334）
+  const titleTabIndex = Title === 'h1' ? -1 : undefined;
 
   return (
     <Card variant="destructive" role="alert" className={className}>
       {kind === 'unauthorized' ? (
         <>
-          <Title className={titleClass}>ログインが切れました</Title>
+          <Title tabIndex={titleTabIndex} className="font-bold text-destructive focus-target">
+            ログインが切れました
+          </Title>
           <Link to="/login" className={linkClass}>
             ログインし直す
           </Link>
         </>
       ) : kind === 'notFound' && notFound !== undefined ? (
         <>
-          <Title className={titleClass}>{notFound.title}</Title>
+          <Title tabIndex={titleTabIndex} className="font-bold text-destructive focus-target">
+            {notFound.title}
+          </Title>
           <p className="mt-2 text-note text-muted-foreground">{notFound.detail}</p>
           <Link to={notFound.back.to} className={linkClass}>
             {notFound.back.label}
@@ -49,7 +54,9 @@ export function LoadErrorCard({ error, failed, retry, notFound, titleAs: Title, 
         </>
       ) : (
         <>
-          <Title className={titleClass}>{failed}</Title>
+          <Title tabIndex={titleTabIndex} className="font-bold text-destructive focus-target">
+            {failed}
+          </Title>
           <button type="button" onClick={retry} className={buttonClass}>
             もう一度読む
           </button>

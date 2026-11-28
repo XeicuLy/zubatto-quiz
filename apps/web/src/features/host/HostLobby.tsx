@@ -1,5 +1,8 @@
 import { MAX_PARTICIPANTS, type Participants, type RoomSnapshot } from '@zubatto-quiz/protocol';
 import { cva } from 'class-variance-authority';
+import { useRef } from 'react';
+
+import { usePickUpDroppedFocus } from '@/components/a11y/focus';
 
 import { JoinUrlCard } from './JoinUrlCard';
 
@@ -45,14 +48,19 @@ interface HostLobbyProps {
  * 名前は JSX の {name} で文字として描画する。innerHTML 系の API は使わない（ADR 0004）。
  * 参加者のチップは幅に上限を付け、長い名前は1行で省略して title で全文を見せる。
  * 折り返すと、長い名前の人が多いときに行が増えて、50人で1画面に収まらない。
- * 30人を超えたら、幅のそろった格子に並べる（LOOSE_MAX_PARTICIPANTS）
+ * 30人を超えたら、幅のそろった格子に並べる（LOOSE_MAX_PARTICIPANTS）。
+ * 「部屋につないでいます…」の画面と入れ替わって現れるので、一覧の「部屋を作る」から来たフォーカスは body へ落ちる。部屋の名前の見出しで拾う（#334）
  */
 export function HostLobby({ room, participants, joinUrl }: HostLobbyProps) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  usePickUpDroppedFocus(heading);
   const layout = participants.length > LOOSE_MAX_PARTICIPANTS ? 'dense' : 'loose';
   return (
     <main className="flex flex-1 flex-col gap-stage p-stage">
       <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <h1 className="text-stage-title font-bold wrap-anywhere">{room.title}</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-stage-title font-bold wrap-anywhere focus-target">
+          {room.title}
+        </h1>
         <p className="text-stage-label text-muted-foreground">全{room.questionCount}問</p>
       </header>
 
