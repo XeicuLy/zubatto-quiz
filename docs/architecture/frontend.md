@@ -419,6 +419,7 @@ props だけで見た目が決まる表示部品を、Storybook の autodocs（p
 - `createAppRouter({ createRoomSocket })` が、接続を作る関数をルーターのコンテキストに置く。ルートのテストは、そこに `FakeRoomServer.createSocket` を渡す
 - `test/fake-api.ts`: `stubFakeApi({ hostName, questionSets, questionSetDetails })` が全体の `fetch` を差し替え、`/api/auth/*`（Better Auth の本物のクライアントがそこを通る）と `/api/question-sets` に答える。`questionSets` は一覧の行だけ（開くと 404）。`questionSetDetails` は `GET` で読み、`PUT` で置き換えられる。`POST` と `PUT` は本文を `questionSetSchema` で確かめ、本物の API と同じく 400 を返す。`requestsTo(method, path)` で送ったものを読み、`expireSession()` でそのあとの呼び出しを 401 にする。`hold(method, path)` は、その経路の応答を、返す `release()` を呼ぶまで止める（受け取りの記録と状態の書き換えは先に済ませる）。押したあとの処理中の画面と、二度押しで送る回数を確かめるときに使う
 - 処理中のボタンのフォーカスは、`toHaveFocus()` だけでは確かめられない。jsdom は、フォーカスのある要素が `disabled` になってもフォーカスを外さない（ブラウザは外す）。`toHaveAttribute('aria-disabled', 'true')` も一緒に確かめ、`disabled` 属性でないことを見る。同じ理由で、`toBeEnabled()`/`toBeDisabled()` は `disabled` 属性しか見ないので、`pending` のボタンには使わない
+- 処理中の二度押しは、`expect(fireEvent.click(button)).toBe(false)` で確かめる（既定の動きが取り消されると `false`）。ブラウザはボタンの上の Enter と Space をクリックに変えるが、jsdom はキーからクリックを作らないので、`fireEvent.keyDown` では何も確かめられない。送った件数は、`hold` の `release()` のあと、結果が出てから読む。偽の API は要求の本文を読んでから記録するので、押した直後に読むと2本目を数え損ね、二重送信を見逃す（PR #405）
 - `setup.ts` はテストのたびに `vi.unstubAllGlobals()` を呼ぶ。セッションを読むルート（`/admin`、`/login`）のテストは、先に `stubFakeApi` を呼ぶ
 - 偽のタイマー: `vi.useFakeTimers()` は `requestAnimationFrame` と `performance.now()` も偽にする。小さな `act` の歩みで進める（`QuestionView.test.tsx` の `advance`）。次のタイマーは描き直したあとの effect で掛かるので、1回の長い `act` では最初の1回で連鎖が止まる
 
