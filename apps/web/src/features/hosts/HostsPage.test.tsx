@@ -218,6 +218,25 @@ describe('ホストの一覧（ADR 0013）', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 
+  // オフラインで押した mutation を止めておくと、つながったときに勝手に送られ、押した覚えのない時に画面が変わる（#332）
+  it('オフラインで外したら、行の中に通信できないと知らせ、つながっても外さない', async () => {
+    const api = stubFakeApi({ isAdmin: true, hosts: [ADMIN, ALICE] });
+    await openAt('/admin/hosts');
+    const row = await rowOf('alice');
+
+    api.goOffline();
+    fireEvent.click(within(row).getByRole('button', { name: '外す' }));
+    fireEvent.click(within(row).getByRole('button', { name: '本当に外す' }));
+
+    expect(await within(row).findByRole('alert')).toHaveTextContent(
+      '通信できませんでした。つながっているか確かめてから、もう一度押してください。',
+    );
+    act(() => api.goOnline());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(api.requestsTo('DELETE', `/api/admin/hosts/${ALICE.githubUserId}`)).toHaveLength(0);
+    expect(screen.getByRole('heading', { level: 2, name: 'alice' })).toBeInTheDocument();
+  });
+
   it('一覧を読めなかったら、その理由を一覧の場所に出す', async () => {
     const api = stubFakeApi({ isAdmin: true, hosts: [ADMIN] });
     const router = await openAt('/admin/hosts');

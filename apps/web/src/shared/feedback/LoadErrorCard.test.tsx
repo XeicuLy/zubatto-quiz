@@ -48,6 +48,17 @@ describe('LoadErrorCard', () => {
     expect(retry).toHaveBeenCalledOnce();
   });
 
+  it('届かなかった（TypeError、オフラインなど）ときだけ、つながっているかを確かめるよう添える', async () => {
+    const { unmount } = await renderInRouter(
+      <LoadErrorCard error={new TypeError('Failed to fetch')} failed={FAILED} retry={() => {}} titleAs="h1" />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('通信できませんでした。つながっているか確かめてください。');
+    unmount();
+
+    await renderInRouter(<LoadErrorCard error={new ApiError(500)} failed={FAILED} retry={() => {}} titleAs="h1" />);
+    expect(screen.getByRole('alert')).not.toHaveTextContent('通信できませんでした');
+  });
+
   it('画面の見出しの下に置くときは、見出しにしない（titleAs="p"）', async () => {
     await renderInRouter(<LoadErrorCard error={new ApiError(500)} failed={FAILED} retry={() => {}} titleAs="p" />);
 

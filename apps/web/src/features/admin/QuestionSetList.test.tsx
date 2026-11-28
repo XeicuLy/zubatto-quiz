@@ -155,6 +155,25 @@ describe('問題セットの一覧（F7）', () => {
     expect(api.requestsTo('GET', '/api/question-sets')).toHaveLength(listReads);
   });
 
+  // オフラインで押した mutation を止めておくと、つながったときに勝手に送られ、押した覚えのない時に画面が変わる（#332）
+  it('オフラインで消したら、すぐ通信できないと知らせ、つながっても消さない', async () => {
+    const api = stubFakeApi({ questionSets: [QUIZ, WELCOME] });
+    await openAdmin();
+    const row = await rowOf(QUIZ.title);
+
+    api.goOffline();
+    fireEvent.click(within(row).getByRole('button', { name: '消す' }));
+    fireEvent.click(within(row).getByRole('button', { name: '本当に消す' }));
+
+    expect(await within(row).findByRole('alert')).toHaveTextContent(
+      '通信できませんでした。つながっているか確かめてから、もう一度押してください。',
+    );
+    act(() => api.goOnline());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(api.requestsTo('DELETE', `/api/question-sets/${QUIZ.id}`)).toHaveLength(0);
+    expect(screen.getByRole('heading', { level: 2, name: QUIZ.title })).toBeInTheDocument();
+  });
+
   // 消しているあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、失敗しても戻らない（#331）
   it('消しているあいだも消せなかったあとも、押した「本当に消す」にフォーカスが残る。重ねて押しても送るのは1回', async () => {
     const api = stubFakeApi({ questionSets: [QUIZ] });

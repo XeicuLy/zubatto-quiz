@@ -66,6 +66,23 @@ describe('部屋を作る（F1）', () => {
     expect(visited.filter((path) => path.startsWith('/rooms/'))).toEqual([secondRoom]);
   });
 
+  // オフラインで押した mutation を止めておくと、つながったときに勝手に送られ、押した覚えのない時に画面が変わる（#332）
+  it('オフラインで押したら、すぐ通信できないと知らせ、つながっても部屋を作らず、移らない', async () => {
+    const api = stubFakeApi({ questionSets: [QUIZ] });
+    const { router, row } = await openAdmin();
+
+    api.goOffline();
+    fireEvent.click(within(row).getByRole('button', { name: '部屋を作る' }));
+
+    expect(await within(row).findByRole('alert')).toHaveTextContent(
+      '通信できませんでした。つながっているか確かめてから、もう一度押してください。',
+    );
+    act(() => api.goOnline());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(api.requestsTo('POST', '/api/rooms')).toHaveLength(0);
+    expect(router.state.location.pathname).toBe('/admin');
+  });
+
   it('ログインが切れていたら、移らずにログインし直すよう促す', async () => {
     const api = stubFakeApi({ questionSets: [QUIZ] });
     const { router, row } = await openAdmin();

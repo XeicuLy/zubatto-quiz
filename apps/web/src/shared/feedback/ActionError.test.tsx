@@ -51,8 +51,24 @@ describe('ActionError', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(FAILED);
   });
 
+  it('届かなかった（TypeError、オフラインなど）なら、既定では、つながっているかを確かめるよう促す', async () => {
+    await renderInRouter(<ActionError error={new TypeError('Failed to fetch')} failed={FAILED} />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '通信できませんでした。つながっているか確かめてから、もう一度押してください。',
+    );
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('届かなかったときの文は、呼ぶ側が差し替えられる', async () => {
+    await renderInRouter(
+      <ActionError error={new TypeError('Failed to fetch')} failed={FAILED} offline="通信できませんでした。" />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/^通信できませんでした。$/);
+  });
+
   it.each([
-    ['届かなかった', new TypeError('Failed to fetch')],
     ['5xx', new ApiError(503)],
     ['そのほか', new ApiError(400)],
   ])('%s なら failed を出し、リンクは出さない', async (_, error) => {
