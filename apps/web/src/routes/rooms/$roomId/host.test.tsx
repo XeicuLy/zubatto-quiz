@@ -546,6 +546,47 @@ describe('ホストの操作のあとのフォーカス', () => {
     expect(screen.getByRole('button', { name: '部屋を終える' })).toBeInTheDocument();
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: '最終ランキング' }));
   });
+
+  /** 「部屋を終える」を押して確かめ、部屋の DO と同じく endRoom を受けたら room_ended で閉じる */
+  function endRoom(server: FakeRoomServer, opener: HTMLElement) {
+    opener.focus();
+    fireEvent.click(opener);
+    const confirm = screen.getByRole('button', { name: '部屋を終える' });
+    confirm.focus();
+    fireEvent.click(confirm);
+    expect(server.latest.received.at(-1)).toEqual({ type: 'endRoom' });
+    act(() => server.latest.closeFromServer(CLOSE_CODES.room_ended));
+  }
+
+  // 押した確かめのボタンは、操作の帯ごと消え、フォーカスが body へ落ちる（#331）。何が起きたかを先に読めるよう、終わったことの文で拾う
+  it('問題の途中で部屋を終えたら、消えた帯にあったフォーカスを、終わったことの見出しで拾う', async () => {
+    stubFakeApi();
+    const { server } = await openHostPage();
+    acceptHost(server);
+
+    endRoom(server, screen.getByRole('button', { name: '部屋を終える' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'この部屋は終わりました' }));
+  });
+
+  it('最終ランキングのあとに部屋を終えたら、消えた帯にあったフォーカスを、代わりの帯の終わったことの文で拾う', async () => {
+    stubFakeApi();
+    const { server } = await openHostPage();
+    act(() => {
+      server.latest.open();
+      server.latest.emit({ type: 'hostReady', room: { ...ROOM, phase: 'final', questionIndex: 9 } });
+      server.latest.emit({ type: 'participants', participants: [TARO] });
+      server.latest.emit({
+        type: 'finalRanking',
+        questionCount: 10,
+        entries: [{ ...TARO, rank: 1, totalScore: 9000 }],
+      });
+    });
+
+    endRoom(server, screen.getByRole('button', { name: '部屋を終える' }));
+
+    expect(document.activeElement).toBe(screen.getByText('この部屋は終わりました', { selector: 'p' }));
+  });
 });
 
 describe('効果音（F18）', () => {

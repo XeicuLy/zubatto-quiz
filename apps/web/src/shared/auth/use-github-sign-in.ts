@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { githubSignInUrl } from '@/api/auth-client';
 
 export interface GithubSignIn {
-  /** GitHub へ移るあいだ。ボタンを押せなくする */
+  /** GitHub へ移るあいだ。ボタンを処理中（pending）にして押せなくする */
   starting: boolean;
   /** ログインを始められなかったときに投げられた値。始められたか、まだ押していなければ null */
   startError: unknown;

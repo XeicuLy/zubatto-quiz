@@ -38,7 +38,7 @@ export function CreateRoomButton({ questionSetId }: { questionSetId: string }) {
 
   return (
     <>
-      <Button size="sm" onClick={createAndEnter} disabled={create.isPending}>
+      <Button size="sm" onClick={createAndEnter} pending={create.isPending}>
         部屋を作る
       </Button>
       {create.isError && describeApiError(create.error) !== 'notFound' && (

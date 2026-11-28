@@ -28,6 +28,10 @@ export function AdminLayout({ host }: AdminLayoutProps) {
   useHeightVariable(header, '--header-height');
 
   async function logout() {
+    // 押せない見た目でも、押せば click は届く（aria-disabled）。二度押しで2回送らない
+    if (signingOut) {
+      return;
+    }
     setSigningOut(true);
     setSignOutError(null);
     try {
@@ -53,11 +57,13 @@ export function AdminLayout({ host }: AdminLayoutProps) {
             <p className="name-clip text-muted-foreground" title={host.name}>
               {host.name}
             </p>
+            {/* 文字のリンクに見せるので Button の部品は使わない。Button の pending と同じく、disabled 属性ではなく aria-disabled にし、
+                押したボタンにフォーカスを残す。disabled 属性にすると、フォーカスが body へ落ちる（#331） */}
             <button
               type="button"
               onClick={logout}
-              disabled={signingOut}
-              className="shrink-0 underline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
+              aria-disabled={signingOut}
+              className="shrink-0 underline focus-visible:outline-2 focus-visible:outline-ring aria-disabled:opacity-60"
             >
               ログアウト
             </button>

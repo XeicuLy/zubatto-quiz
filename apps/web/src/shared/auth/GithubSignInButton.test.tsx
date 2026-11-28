@@ -38,15 +38,23 @@ function restoreFromBackForwardCache() {
 }
 
 describe('GitHub のログインのボタン', () => {
-  it('押すと GitHub へ移り、移るあいだはもう押せない', async () => {
-    stubFakeApi({ hostName: null });
+  // 移るあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、始められなくても戻らない（#331）
+  it('押すと GitHub へ移り、移るあいだはフォーカスを残したまま、もう押せない', async () => {
+    const api = stubFakeApi({ hostName: null });
     const assign = stubAssign();
     render(<SignIn />);
+    const button = screen.getByRole('button', { name: 'GitHub でログイン' });
+    button.focus();
 
-    fireEvent.click(screen.getByRole('button', { name: 'GitHub でログイン' }));
+    fireEvent.click(button);
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(GITHUB_URL));
-    expect(screen.getByRole('button', { name: 'GitHub でログイン' })).toBeDisabled();
+    // jsdom は disabled 属性になってもフォーカスを外さないので、disabled 属性でないことも確かめる
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(button);
+    fireEvent.keyDown(button, { key: 'Enter' });
+    expect(api.requestsTo('POST', '/api/auth/sign-in/social')).toHaveLength(1);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -58,7 +66,7 @@ describe('GitHub のログインのボタン', () => {
     fireEvent.click(screen.getByRole('button', { name: 'GitHub でログイン' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('始められませんでした');
-    expect(screen.getByRole('button', { name: 'GitHub でログイン' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'GitHub でログイン' })).not.toHaveAttribute('aria-disabled');
     expect(assign).not.toHaveBeenCalled();
   });
 
@@ -95,7 +103,7 @@ describe('GitHub のログインのボタン', () => {
 
     restoreFromBackForwardCache();
 
-    expect(screen.getByRole('button', { name: 'GitHub でログイン' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'GitHub でログイン' })).not.toHaveAttribute('aria-disabled');
   });
 
   it('bfcache でない pageshow（ふつうに開いたとき）では、移るあいだの状態を変えない', async () => {
@@ -109,6 +117,6 @@ describe('GitHub のログインのボタン', () => {
       window.dispatchEvent(new Event('pageshow'));
     });
 
-    expect(screen.getByRole('button', { name: 'GitHub でログイン' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'GitHub でログイン' })).toHaveAttribute('aria-disabled', 'true');
   });
 });

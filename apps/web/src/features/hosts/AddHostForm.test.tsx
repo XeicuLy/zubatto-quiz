@@ -1,5 +1,5 @@
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { Host } from '@zubatto-quiz/protocol';
 import { describe, expect, it } from 'vitest';
 
@@ -116,6 +116,30 @@ describe('ホストを足す（ADR 0013）', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('ログインが切れました');
     expect(screen.getByRole('link', { name: 'ログインし直す' })).toHaveAttribute('href', '/login');
+  });
+
+  // 送っているあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、失敗しても戻らない（#331）
+  it('送っているあいだも失敗したあとも、押したボタンにフォーカスが残る。重ねて押しても送るのは1回', async () => {
+    const api = stubFakeApi({ isAdmin: true, hosts: [ADMIN], githubUsers: { octocat: '583231' } });
+    await openHosts();
+    api.expireSession();
+    const { release } = api.hold('POST', '/api/admin/hosts');
+    const button = screen.getByRole('button', { name: 'ホストに追加する' });
+    button.focus();
+
+    submit('octocat');
+    await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'));
+    // jsdom は disabled 属性になってもフォーカスを外さないので、上で disabled 属性でないことも確かめている
+    expect(button).toHaveFocus();
+    // 入力欄で Enter を押したときと同じく、送るボタンを押したことにする
+    fireEvent.click(button);
+    expect(api.requestsTo('POST', '/api/admin/hosts')).toHaveLength(1);
+
+    await act(async () => release());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('ログインが切れました');
+    expect(button).toHaveFocus();
+    expect(button).not.toHaveAttribute('aria-disabled');
   });
 
   it('「@ octocat」のように @ のあとに空白があっても、送る名前と欄の名前をそろえて扱う', async () => {

@@ -511,3 +511,54 @@ describe('問題セットを作る（F4・F7）', () => {
     expect(api.requestsTo('POST', '/api/question-sets')).toEqual([]);
   });
 });
+
+// 保存のあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、保存が終わっても戻らなかった（#331）
+describe('保存しているあいだのフォーカスと二度押し', () => {
+  it('「保存する」は、保存しているあいだも保存できたあとも、フォーカスが残る。重ねて押しても送るのは1回', async () => {
+    const api = stubFakeApi({ questionSetDetails: [SET] });
+    const { release } = api.hold('PUT', `/api/question-sets/${SET.id}`);
+    await openEditor();
+    await screen.findByLabelText('問題セットの名前');
+    saveButton().focus();
+
+    fireEvent.click(saveButton());
+    await screen.findByText('保存しています…');
+
+    // jsdom は disabled 属性になってもフォーカスを外さないので、disabled 属性でないことも確かめる
+    expect(saveButton()).toHaveFocus();
+    expect(saveButton()).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(saveButton());
+    fireEvent.keyDown(saveButton(), { key: 'Enter' });
+    fireEvent.click(saveAndListButton());
+    expect(api.requestsTo('PUT', `/api/question-sets/${SET.id}`)).toHaveLength(1);
+
+    await act(async () => release());
+
+    expect(await within(toasts()).findByText(`「${SET.title}」を保存しました`)).toBeVisible();
+    expect(saveButton()).toHaveFocus();
+    expect(saveButton()).not.toHaveAttribute('aria-disabled');
+  });
+
+  it.each([
+    ['保存する', saveButton],
+    ['保存して一覧へ', saveAndListButton],
+  ])('「%s」は、保存できなかったあとも、押したボタンにフォーカスが残る', async (_, button) => {
+    const api = stubFakeApi({ questionSetDetails: [SET] });
+    await openEditor();
+    await screen.findByLabelText('問題セットの名前');
+    api.expireSession();
+    const { release } = api.hold('PUT', `/api/question-sets/${SET.id}`);
+    button().focus();
+
+    fireEvent.click(button());
+    await screen.findByText('保存しています…');
+    // jsdom は disabled 属性になってもフォーカスを外さないので、disabled 属性でないことも確かめる
+    expect(button()).toHaveFocus();
+    expect(button()).toHaveAttribute('aria-disabled', 'true');
+
+    await act(async () => release());
+
+    expect(await screen.findByText(/ログインが切れました/)).toBeInTheDocument();
+    expect(button()).toHaveFocus();
+  });
+});

@@ -83,7 +83,7 @@ export function AddHostForm() {
           placeholder="例: octocat"
         />
       </Field>
-      <Button type="submit" disabled={add.isPending} className="self-start">
+      <Button type="submit" pending={add.isPending} className="self-start">
         ホストに追加する
       </Button>
       {add.isError && fieldErrorOf(add.error) === null && (

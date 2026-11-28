@@ -82,26 +82,18 @@ function ConfirmDialog({
       </div>
       {/* スマホでは幅を分け合って親指で押しやすくし、広い画面では文字の幅に戻して右へ寄せる */}
       <div className="flex w-full flex-wrap gap-item lg:ml-auto lg:w-auto">
-        {/* disabled 属性にすると、押した確定のボタンからフォーカスが body へ落ちる。aria-disabled にしてそこに残す */}
+        {/* pending のボタンはフォーカスを残すので、押した確定のボタンが送っているあいだも失敗したあとも居場所になる */}
         <Button
           ref={cancelButton}
           variant="outline"
           size={size}
           onClick={onCancel}
-          disabled={pending}
-          focusableWhenDisabled
-          className="flex-1 aria-disabled:opacity-50 lg:flex-none"
+          pending={pending}
+          className="flex-1 lg:flex-none"
         >
           {cancelLabel}
         </Button>
-        <Button
-          variant="destructive"
-          size={size}
-          onClick={onConfirm}
-          disabled={pending}
-          focusableWhenDisabled
-          className="flex-1 aria-disabled:opacity-50 lg:flex-none"
-        >
+        <Button variant="destructive" size={size} onClick={onConfirm} pending={pending} className="flex-1 lg:flex-none">
           {confirmLabel}
         </Button>
       </div>

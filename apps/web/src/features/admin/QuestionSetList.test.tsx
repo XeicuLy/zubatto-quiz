@@ -155,6 +155,32 @@ describe('問題セットの一覧（F7）', () => {
     expect(api.requestsTo('GET', '/api/question-sets')).toHaveLength(listReads);
   });
 
+  // 消しているあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、失敗しても戻らない（#331）
+  it('消しているあいだも消せなかったあとも、押した「本当に消す」にフォーカスが残る。重ねて押しても送るのは1回', async () => {
+    const api = stubFakeApi({ questionSets: [QUIZ] });
+    await openAdmin();
+    const row = await rowOf(QUIZ.title);
+    api.expireSession();
+    const { release } = api.hold('DELETE', `/api/question-sets/${QUIZ.id}`);
+    fireEvent.click(within(row).getByRole('button', { name: '消す' }));
+    const confirm = within(row).getByRole('button', { name: '本当に消す' });
+    confirm.focus();
+
+    fireEvent.click(confirm);
+    await waitFor(() => expect(confirm).toHaveAttribute('aria-disabled', 'true'));
+    // jsdom は disabled 属性になってもフォーカスを外さないので、上で disabled 属性でないことも確かめている
+    expect(confirm).toHaveFocus();
+    fireEvent.click(confirm);
+    fireEvent.keyDown(confirm, { key: 'Enter' });
+    expect(api.requestsTo('DELETE', `/api/question-sets/${QUIZ.id}`)).toHaveLength(1);
+
+    await act(async () => release());
+
+    expect(await within(row).findByRole('alert')).toHaveTextContent('ログインが切れました');
+    expect(confirm).toHaveFocus();
+    expect(confirm).not.toHaveAttribute('aria-disabled');
+  });
+
   it('消せたら、消した問題セットの名前を toast で知らせる。読み上げは toast の領域だけが受け持つ', async () => {
     stubFakeApi({ questionSets: [QUIZ, WELCOME] });
     await openAdmin();

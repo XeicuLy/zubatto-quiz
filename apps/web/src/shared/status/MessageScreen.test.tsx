@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import type { Variant } from '@/shared/results/variant';
@@ -31,6 +32,27 @@ describe.each(variants)('知らせの画面（%s）', (variant) => {
     expect(screen.getByRole('main').lastElementChild).toBe(screen.getByRole('link', { name: '一覧へ戻る' }));
   });
 
+  // 画面ごと入れ替わると、前の画面にあったフォーカスは消えて body へ落ちる（#331）
+  it('出たときにフォーカスが body に落ちていたら、見出しで拾う', () => {
+    render(
+      <MessageScreen variant={variant} title="この部屋は終わりました" body="一覧から新しく部屋を作ってください。" />,
+    );
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
+
+  it('ほかの所にあるフォーカスは奪わない', () => {
+    render(<WithOtherButton variant={variant} />);
+    const other = screen.getByRole('button', { name: '音を消す' });
+    other.focus();
+
+    // fireEvent.click はフォーカスを動かさない。押したことだけにして、フォーカスは「音を消す」に置いたままにする
+    fireEvent.click(screen.getByRole('button', { name: '閉じたことにする' }));
+
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(other).toHaveFocus();
+  });
+
   it('読み上げは呼ぶ側の接続のお知らせに任せ、role="status" を付けない', () => {
     render(<MessageScreen variant={variant} title="接続が閉じました" body="ページを読み込み直してください。" />);
 
@@ -55,3 +77,17 @@ describe('大きさ', () => {
     expect(screen.getByRole('main')).toHaveClass('max-w-md');
   });
 });
+
+/** フォーカスを持ったままのボタンの横に、あとから知らせの画面を出す */
+function WithOtherButton({ variant }: { variant: Variant }) {
+  const [closed, setClosed] = useState(false);
+  return (
+    <>
+      <button type="button">音を消す</button>
+      <button type="button" onClick={() => setClosed(true)}>
+        閉じたことにする
+      </button>
+      {closed && <MessageScreen variant={variant} title="この部屋は終わりました" body="一覧から開き直してください。" />}
+    </>
+  );
+}

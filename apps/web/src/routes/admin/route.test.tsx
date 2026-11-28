@@ -110,4 +110,23 @@ describe('管理画面のログインの確認（S1）', () => {
     await act(() => router.navigate({ to: '/admin' }));
     expect(router.state.location.pathname).toBe('/login');
   });
+
+  // ログアウトのあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、失敗しても戻らない（#331）
+  it('ログアウトしているあいだは、押したボタンにフォーカスを残したまま、もう押せない', async () => {
+    const api = stubFakeApi({ hostName: 'XeicuLy' });
+    const { release } = api.hold('POST', '/api/auth/sign-out');
+    const router = await openAt('/admin');
+    const button = await screen.findByRole('button', { name: 'ログアウト' });
+    button.focus();
+
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'));
+    // jsdom は disabled 属性になってもフォーカスを外さないので、上で disabled 属性でないことも確かめている
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    expect(api.requestsTo('POST', '/api/auth/sign-out')).toHaveLength(1);
+
+    await act(async () => release());
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+  });
 });

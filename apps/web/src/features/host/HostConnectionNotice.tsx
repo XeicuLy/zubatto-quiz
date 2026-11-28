@@ -1,7 +1,8 @@
 import { Link } from '@tanstack/react-router';
 import type { CloseReason } from '@zubatto-quiz/protocol';
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 
+import { usePickUpDroppedFocus } from '@/components/a11y/focus';
 import type { ConnectionStatus } from '@/realtime/client';
 import { ReconnectingOverlay } from '@/shared/connection/ReconnectingOverlay';
 import { useConnectionAnnouncement } from '@/shared/connection/use-connection-announcement';
@@ -78,12 +79,19 @@ function closedMessageOf(reason: CloseReason | null): Message {
   );
 }
 
-/** 最終ランキングのあとに部屋が終わったとき、操作の帯の代わりに出す。接続は閉じたので、どの操作も送れない。読み上げは HostConnectionNotice が渡す */
+/**
+ * 最終ランキングのあとに部屋が終わったとき、操作の帯の代わりに出す。接続は閉じたので、どの操作も送れない。読み上げは HostConnectionNotice が渡す。
+ * 押した「部屋を終える」の確かめは操作の帯ごと消え、フォーカスが body へ落ちるので、終わったことの文で拾う（#331）
+ */
 export function HostEndedBar() {
+  const title = useRef<HTMLParagraphElement>(null);
+  usePickUpDroppedFocus(title);
   return (
     <footer className="sticky bottom-0 z-10 border-t border-border bg-background px-stage py-4">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <p className="text-stage-label font-bold">{roomEndedMessage.title}</p>
+        <p ref={title} tabIndex={-1} className="text-stage-label font-bold focus-target">
+          {roomEndedMessage.title}
+        </p>
         <BackToListLink />
       </div>
     </footer>

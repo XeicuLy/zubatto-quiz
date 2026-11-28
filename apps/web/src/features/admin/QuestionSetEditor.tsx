@@ -149,12 +149,12 @@ export function QuestionSetEditor({ initial }: QuestionSetEditorProps) {
                   ref={saveButton}
                   variant="outline"
                   onClick={() => handleSave('stay')}
-                  disabled={isPending}
+                  pending={isPending}
                   className="flex-1 lg:flex-none"
                 >
                   保存する
                 </Button>
-                <Button onClick={() => handleSave('list')} disabled={isPending} className="flex-1 lg:flex-none">
+                <Button onClick={() => handleSave('list')} pending={isPending} className="flex-1 lg:flex-none">
                   保存して一覧へ
                 </Button>
               </div>
