@@ -131,13 +131,15 @@ describe('ホストを足す（ADR 0013）', () => {
     await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'));
     // jsdom は disabled 属性になってもフォーカスを外さないので、上で disabled 属性でないことも確かめている
     expect(button).toHaveFocus();
-    // 入力欄で Enter を押したときと同じく、送るボタンを押したことにする
-    fireEvent.click(button);
-    expect(api.requestsTo('POST', '/api/admin/hosts')).toHaveLength(1);
+    // 入力欄で Enter を押したとき（暗黙の送信）も、ブラウザは送るボタンのクリックにする。その既定の動き（送る）が取り消される
+    expect(fireEvent.click(button)).toBe(false);
 
     await act(async () => release());
 
     expect(await screen.findByRole('alert')).toHaveTextContent('ログインが切れました');
+    // 件数は結果が出たあとに読む。偽の API は要求の本文を読んでから記録するので、押した直後に読むと2本目を数え損ねる。
+    // hold は止める前に記録するので、ここまでに送っていれば必ず数えられる
+    expect(api.requestsTo('POST', '/api/admin/hosts')).toHaveLength(1);
     expect(button).toHaveFocus();
     expect(button).not.toHaveAttribute('aria-disabled');
   });

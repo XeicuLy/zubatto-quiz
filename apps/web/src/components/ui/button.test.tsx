@@ -65,18 +65,18 @@ describe('Button', () => {
       expect(button).not.toBeDisabled();
     });
 
-    it('クリックしても Enter や Space を押しても、onClick を呼ばない', () => {
+    // ブラウザは、ボタンの上の Enter と Space をクリックに変える。jsdom はキーからクリックを作らないので、クリックで確かめる。
+    // 本物のキーは Playwright で確かめた（PR #405）
+    it('押しても（Enter や Space が変わるクリックも）、既定の動きを取り消し、onClick を呼ばない', () => {
       const onClick = vi.fn<() => void>();
       render(
         <Button pending onClick={onClick}>
           部屋を作る
         </Button>,
       );
-      const button = screen.getByRole('button', { name: '部屋を作る' });
 
-      fireEvent.click(button);
-      fireEvent.keyDown(button, { key: 'Enter' });
-      fireEvent.keyUp(button, { key: ' ' });
+      // fireEvent は、既定の動きが取り消されると false を返す（dispatchEvent の戻り値）
+      expect(fireEvent.click(screen.getByRole('button', { name: '部屋を作る' }))).toBe(false);
 
       expect(onClick).not.toHaveBeenCalled();
     });

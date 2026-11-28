@@ -170,13 +170,15 @@ describe('問題セットの一覧（F7）', () => {
     await waitFor(() => expect(confirm).toHaveAttribute('aria-disabled', 'true'));
     // jsdom は disabled 属性になってもフォーカスを外さないので、上で disabled 属性でないことも確かめている
     expect(confirm).toHaveFocus();
-    fireEvent.click(confirm);
-    fireEvent.keyDown(confirm, { key: 'Enter' });
-    expect(api.requestsTo('DELETE', `/api/question-sets/${QUIZ.id}`)).toHaveLength(1);
+    // ブラウザは、ボタンの上の Enter と Space をクリックに変える。そのクリックの既定の動き（フォームを送るなど）が取り消され、onClick も呼ばれない
+    expect(fireEvent.click(confirm)).toBe(false);
 
     await act(async () => release());
 
     expect(await within(row).findByRole('alert')).toHaveTextContent('ログインが切れました');
+    // 件数は結果が出たあとに読む。偽の API は要求の本文を読んでから記録するので、押した直後に読むと2本目を数え損ねる。
+    // hold は止める前に記録するので、ここまでに送っていれば必ず数えられる
+    expect(api.requestsTo('DELETE', `/api/question-sets/${QUIZ.id}`)).toHaveLength(1);
     expect(confirm).toHaveFocus();
     expect(confirm).not.toHaveAttribute('aria-disabled');
   });
