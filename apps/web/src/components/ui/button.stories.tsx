@@ -42,6 +42,14 @@ export const Disabled: Story = {
   args: { disabled: true },
 };
 
+/**
+ * 押した操作を送っているあいだ。Disabled と同じく薄くし、押しても何も起きないが、フォーカスはボタンに残る（aria-disabled）。
+ * Tab でフォーカスを当てて比べると、Disabled には当たらず、こちらには当たる
+ */
+export const Pending: Story = {
+  args: { pending: true, children: '保存する' },
+};
+
 /** プロジェクターに映す画面だけで使う大きさ。文字が画面の幅で伸びるので、暗い面で見る */
 export const Stage: Story = {
   args: { variant: 'outline', size: 'stage', children: 'URL をコピー' },

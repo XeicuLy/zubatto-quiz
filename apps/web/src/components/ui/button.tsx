@@ -11,11 +11,13 @@ import { cn } from '@/lib/tailwind';
  * - transition-all: 動きは最速正解者と優勝の発表の1か所だけにする（docs/design/README.md）
  * - aria-invalid の class: 使っていない
  * アイコン（svg）は文字の 1.25 倍にし、文字との間は gap-related でとる。size-* を付けた svg は、その大きさのまま
+ * 処理中（pending）は disabled 属性ではなく aria-disabled にする。disabled 属性にすると、押したボタンからフォーカスが body へ落ちる（#331）。
+ * 見た目は disabled と同じく薄くし、押した見た目も出さない
  * <Link> をボタンの見た目にするときは、Button の render ではなく buttonVariants の class を渡す。
  * render で <a> を描かせると role="button" が付き、リンクとして読まれなくなる
  */
 const buttonVariants = cva(
-  'inline-flex shrink-0 items-center justify-center gap-related rounded-full font-bold whitespace-nowrap select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-[1.25em]',
+  'inline-flex shrink-0 items-center justify-center gap-related rounded-full font-bold whitespace-nowrap select-none disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-[1.25em]',
   {
     variants: {
       variant: {
@@ -26,7 +28,7 @@ const buttonVariants = cva(
         /** 消すなど、戻せない操作 */
         destructive: 'bg-destructive text-destructive-foreground',
         /** 目立たせない操作。危ない操作のときは className="text-destructive" で色を変える */
-        link: 'text-muted-foreground underline underline-offset-4 disabled:no-underline',
+        link: 'text-muted-foreground underline underline-offset-4 disabled:no-underline aria-disabled:no-underline',
       },
       size: {
         /** 一覧の行の中など、いくつも並ぶ場所 */
@@ -58,16 +60,36 @@ const buttonVariants = cva(
 
 /**
  * className は文字列だけを受け取る。Base UI は状態を受け取る関数も許すが、cva を通すと捨てられるうえ、
- * 画面が土台の API につながってしまう（ADR 0007 の DD4）
+ * 画面が土台の API につながってしまう（ADR 0007 の DD4）。同じ理由で、focusableWhenDisabled も受け取らず、pending で渡す
  */
-type ButtonProps = Omit<ButtonPrimitive.Props, 'className'> &
+type ButtonProps = Omit<ButtonPrimitive.Props, 'className' | 'focusableWhenDisabled'> &
   VariantProps<typeof buttonVariants> & {
     className?: string;
+    /**
+     * 押した操作を送っているあいだ。押せなくするが、フォーカスはボタンに残す（Base UI の focusableWhenDisabled）。
+     * 押しても onClick を呼ばず、type="submit" でもフォームを送らないので、二度押ししても送るのは1回だけ
+     */
+    pending?: boolean;
   };
 
 /** type の既定は "button"（Base UI が付ける）。フォームを送るボタンだけ type="submit" を渡す */
-function Button({ className, variant = 'default', size = 'default', ...props }: ButtonProps) {
-  return <ButtonPrimitive data-slot="button" className={cn(buttonVariants({ variant, size, className }))} {...props} />;
+function Button({
+  className,
+  variant = 'default',
+  size = 'default',
+  pending = false,
+  disabled,
+  ...props
+}: ButtonProps) {
+  return (
+    <ButtonPrimitive
+      data-slot="button"
+      className={cn(buttonVariants({ variant, size, className }))}
+      disabled={disabled === true || pending}
+      focusableWhenDisabled={pending}
+      {...props}
+    />
+  );
 }
 
 export { Button, buttonVariants };

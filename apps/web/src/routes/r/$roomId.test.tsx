@@ -116,6 +116,8 @@ describe('断られたとき・閉じられたとき（ADR 0004）', () => {
     expect(loadToken(ROOM_ID)).toBeNull();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('前回の参加には戻れませんでした');
     expect(screen.getByLabelText('名前')).toBeInTheDocument();
+    // 開いたときの resume なので、押した操作のあとではない。フォーカスは動かさない
+    expect(document.body).toHaveFocus();
   });
 
   it('名前がかぶったら、名前の入力に戻り、入れ直せる', async () => {
@@ -131,6 +133,22 @@ describe('断られたとき・閉じられたとき（ADR 0004）', () => {
     await joinAs('じろう');
     act(() => server.latest.open());
     expect(server.latest.received).toMatchObject([{ type: 'join', name: 'じろう' }]);
+  });
+
+  // 押した「参加する」は「部屋に入っています…」に替わって消え、フォーカスが body へ落ちる（#331）。
+  // 戻った入力欄は作り直されるので、誤りを出した名前の欄へフォーカスを入れ、誤りを読ませてそのまま打ち直せるようにする
+  it('名前がかぶって戻ったら、誤りを出した名前の欄にフォーカスする', async () => {
+    const { server } = await openPlayerPage();
+    screen.getByRole('button', { name: '参加する' }).focus();
+
+    await joinAs('たろう');
+    act(() => {
+      server.latest.open();
+      server.latest.closeFromServer(CLOSE_CODES.name_taken);
+    });
+
+    expect(screen.getByLabelText('名前')).toHaveFocus();
+    expect(screen.getByLabelText('名前')).toHaveAccessibleDescription(/「たろう」はこの部屋でもう使われています/);
   });
 
   it('満員なら、満員の画面と入口へのリンクを出し、急ぎで読み上げる', async () => {

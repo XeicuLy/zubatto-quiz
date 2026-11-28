@@ -155,6 +155,34 @@ describe('問題セットの一覧（F7）', () => {
     expect(api.requestsTo('GET', '/api/question-sets')).toHaveLength(listReads);
   });
 
+  // 消しているあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、失敗しても戻らない（#331）
+  it('消しているあいだも消せなかったあとも、押した「本当に消す」にフォーカスが残る。重ねて押しても送るのは1回', async () => {
+    const api = stubFakeApi({ questionSets: [QUIZ] });
+    await openAdmin();
+    const row = await rowOf(QUIZ.title);
+    api.expireSession();
+    const { release } = api.hold('DELETE', `/api/question-sets/${QUIZ.id}`);
+    fireEvent.click(within(row).getByRole('button', { name: '消す' }));
+    const confirm = within(row).getByRole('button', { name: '本当に消す' });
+    confirm.focus();
+
+    fireEvent.click(confirm);
+    await waitFor(() => expect(confirm).toHaveAttribute('aria-disabled', 'true'));
+    // jsdom は disabled 属性になってもフォーカスを外さないので、上で disabled 属性でないことも確かめている
+    expect(confirm).toHaveFocus();
+    // ブラウザは、ボタンの上の Enter と Space をクリックに変える。そのクリックの既定の動き（フォームを送るなど）が取り消され、onClick も呼ばれない
+    expect(fireEvent.click(confirm)).toBe(false);
+
+    await act(async () => release());
+
+    expect(await within(row).findByRole('alert')).toHaveTextContent('ログインが切れました');
+    // 件数は結果が出たあとに読む。偽の API は要求の本文を読んでから記録するので、押した直後に読むと2本目を数え損ねる。
+    // hold は止める前に記録するので、ここまでに送っていれば必ず数えられる
+    expect(api.requestsTo('DELETE', `/api/question-sets/${QUIZ.id}`)).toHaveLength(1);
+    expect(confirm).toHaveFocus();
+    expect(confirm).not.toHaveAttribute('aria-disabled');
+  });
+
   it('消せたら、消した問題セットの名前を toast で知らせる。読み上げは toast の領域だけが受け持つ', async () => {
     stubFakeApi({ questionSets: [QUIZ, WELCOME] });
     await openAdmin();

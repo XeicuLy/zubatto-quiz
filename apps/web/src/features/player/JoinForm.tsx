@@ -1,5 +1,5 @@
 import { NAME_MAX_LENGTH, playerNameSchema } from '@zubatto-quiz/protocol';
-import { useState, type SubmitEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type SubmitEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
@@ -22,6 +22,16 @@ interface JoinFormProps {
 export function JoinForm({ notice, defaultName, onJoin }: JoinFormProps) {
   const [inputError, setInputError] = useState<string | null>(null);
   const error = inputError ?? (notice === 'name_taken' ? nameTakenMessage(defaultName) : null);
+  const nameInput = useRef<HTMLInputElement>(null);
+
+  // 名前がかぶると、押した「参加する」は「部屋に入っています…」に替わって消え、フォーカスが body へ落ちる（#331）。
+  // この入力欄は戻るたびに作り直されるので、作ったときに誤りを出した名前の欄へ入れ、誤りを読ませてそのまま打ち直せるようにする。
+  // resume_failed は開いたときの resume で起きるので、押した操作のあとではない。フォーカスは動かさない
+  useLayoutEffect(() => {
+    if (notice === 'name_taken') {
+      nameInput.current?.focus();
+    }
+  }, [notice]);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -55,6 +65,7 @@ export function JoinForm({ notice, defaultName, onJoin }: JoinFormProps) {
       <form className="mt-12 flex flex-col gap-cluster" noValidate onSubmit={handleSubmit}>
         <Field label="名前" hint="ランキングに出る名前です。同じ部屋の人とかぶらない名前にしてください。" error={error}>
           <Input
+            ref={nameInput}
             name="name"
             // nickname は HTML の仕様にある値（MDN で確かめた、2026-10-28）。oxlint 1.87.0 の一覧に抜けている
             // oxlint-disable-next-line jsx-a11y/autocomplete-valid

@@ -57,6 +57,7 @@ export function stubFakeApi({
     hosts: [...hosts],
   };
   const received: ReceivedRequest[] = [];
+  const holds: Hold[] = [];
   let nextId = 1;
   let nextRoom = 1;
 
@@ -181,7 +182,12 @@ export function stubFakeApi({
     const body: unknown = text === '' ? undefined : JSON.parse(text);
     const path = new URL(request.url).pathname;
     received.push({ method: request.method, path, body });
-    return handle(request.method, path, body);
+    const response = await handle(request.method, path, body);
+    const hold = holds.find((h) => h.method === request.method && h.path === path);
+    if (hold !== undefined) {
+      await new Promise<void>((resolve) => hold.waiting.push(resolve));
+    }
+    return response;
   };
   vi.stubGlobal('fetch', fakeFetch);
 
@@ -193,7 +199,30 @@ export function stubFakeApi({
     expireSession: () => {
       state.hostName = null;
     },
+    /**
+     * その経路への応答を、返された release を呼ぶまで返さない。押したあとの処理中の画面を確かめるため。
+     * サーバー側の処理（受け取りの記録と、状態の書き換え）は先に済ませ、応答だけを止める。release は止めた応答をすべて返し、以後は止めない
+     */
+    hold: (method: string, path: string) => {
+      const hold: Hold = { method, path, waiting: [] };
+      holds.push(hold);
+      return {
+        release: () => {
+          holds.splice(holds.indexOf(hold), 1);
+          for (const resolve of hold.waiting.splice(0)) {
+            resolve();
+          }
+        },
+      };
+    },
   };
+}
+
+/** hold で止めている経路と、止めている応答の続き */
+interface Hold {
+  method: string;
+  path: string;
+  waiting: (() => void)[];
 }
 
 function summaryOf(id: string, set: { title: string; questions: unknown[] }): QuestionSetSummary {

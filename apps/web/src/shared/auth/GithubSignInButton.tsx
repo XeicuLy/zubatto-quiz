@@ -18,7 +18,7 @@ interface GithubSignInButtonProps {
 /** GitHub のマークを付けた、ログインを始める大きいボタン */
 export function GithubSignInButton({ signIn, variant = 'default', className, children }: GithubSignInButtonProps) {
   return (
-    <Button variant={variant} size="lg" onClick={signIn.signIn} disabled={signIn.starting} className={className}>
+    <Button variant={variant} size="lg" onClick={signIn.signIn} pending={signIn.starting} className={className}>
       <GitHubMark />
       {children}
     </Button>

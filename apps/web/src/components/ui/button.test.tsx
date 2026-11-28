@@ -51,6 +51,71 @@ describe('Button', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  // disabled 属性にすると、フォーカスのあるボタンからフォーカスが body へ落ちる（#331）
+  describe('処理中（pending）', () => {
+    it('押したボタンにフォーカスを残したまま、押せないことを aria-disabled で伝える', () => {
+      const { rerender } = render(<Button>保存する</Button>);
+      const button = screen.getByRole('button', { name: '保存する' });
+      button.focus();
+
+      rerender(<Button pending>保存する</Button>);
+
+      expect(button).toHaveFocus();
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).not.toBeDisabled();
+    });
+
+    // ブラウザは、ボタンの上の Enter と Space をクリックに変える。jsdom はキーからクリックを作らないので、クリックで確かめる。
+    // 本物のキーは Playwright で確かめた（PR #405）
+    it('押しても（Enter や Space が変わるクリックも）、既定の動きを取り消し、onClick を呼ばない', () => {
+      const onClick = vi.fn<() => void>();
+      render(
+        <Button pending onClick={onClick}>
+          部屋を作る
+        </Button>,
+      );
+
+      // fireEvent は、既定の動きが取り消されると false を返す（dispatchEvent の戻り値）
+      expect(fireEvent.click(screen.getByRole('button', { name: '部屋を作る' }))).toBe(false);
+
+      expect(onClick).not.toHaveBeenCalled();
+    });
+
+    // フォームの中の入力欄で Enter を押すと、ブラウザは送るボタンを押したことにする（暗黙の送信）。そのクリックも止まる
+    it('type="submit" でも、フォームを送らない', () => {
+      const onSubmit = vi.fn<() => void>();
+      render(
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSubmit();
+          }}
+        >
+          <Button type="submit" pending>
+            ホストに追加する
+          </Button>
+        </form>,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'ホストに追加する' }));
+
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('disabled と同じく薄く出し、押した見た目（沈む・下線）も出さない', () => {
+      const classes = buttonVariants({ variant: 'default', size: 'lg' }).split(' ');
+      expect(classes).toEqual(
+        expect.arrayContaining(['aria-disabled:pointer-events-none', 'aria-disabled:opacity-50']),
+      );
+      expect(buttonVariants({ variant: 'link' })).toContain('aria-disabled:no-underline');
+    });
+
+    // 画面は pending だけを使い、土台（Base UI）の focusableWhenDisabled には触れない（ADR 0007 の DD4）
+    it('focusableWhenDisabled は受け取らない', () => {
+      expectTypeOf<ComponentProps<typeof Button>>().not.toHaveProperty('focusableWhenDisabled');
+    });
+  });
+
   // 色は役割の名前だけで選ぶ。.stage の中では同じ名前の値が入れ替わるので、暗い面でも同じ部品を使える
   it.each([
     ['default', ['bg-primary', 'text-primary-foreground']],

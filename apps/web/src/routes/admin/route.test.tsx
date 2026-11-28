@@ -110,4 +110,26 @@ describe('管理画面のログインの確認（S1）', () => {
     await act(() => router.navigate({ to: '/admin' }));
     expect(router.state.location.pathname).toBe('/login');
   });
+
+  // ログアウトのあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、失敗しても戻らない（#331）
+  it('ログアウトしているあいだは、押したボタンにフォーカスを残したまま、もう押せない', async () => {
+    const api = stubFakeApi({ hostName: 'XeicuLy' });
+    const { release } = api.hold('POST', '/api/auth/sign-out');
+    const router = await openAt('/admin');
+    const button = await screen.findByRole('button', { name: 'ログアウト' });
+    button.focus();
+
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'));
+    // jsdom は disabled 属性になってもフォーカスを外さないので、上で disabled 属性でないことも確かめている
+    expect(button).toHaveFocus();
+    // 文字のリンクに見せる素の button なので、取り消す既定の動きはない。押されても logout が何もしない
+    fireEvent.click(button);
+
+    await act(async () => release());
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    // 件数は結果が出たあとに読む。偽の API は要求の本文を読んでから記録するので、押した直後に読むと2本目を数え損ねる。
+    // hold は止める前に記録するので、ここまでに送っていれば必ず数えられる
+    expect(api.requestsTo('POST', '/api/auth/sign-out')).toHaveLength(1);
+  });
 });
