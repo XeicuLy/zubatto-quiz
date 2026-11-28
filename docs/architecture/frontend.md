@@ -78,6 +78,7 @@
 - 余白は、ものどうしの関係で名前を付ける。`related`/`item`/`cluster`/`section`（8/16/24/64 px）。`--spacing-md` のような大きさの名前は足さない。足すと `max-w-md` がそれを読んでしまう
 - `@layer base` の `:focus-visible` が、`--ring` の 4 px の outline を 2 px 離して描き、その間を `--color-focus`（Yellow-300）の `ring-2` で埋める。この ring は Tailwind の影の変数を通るので、`shadow-panel` と重ねられる
 - スクリプトだけでフォーカスを当てる要素（ホストの操作のあとの、映している見出し）には `focus-target` を使う。`outline-none` では黄色の ring が残るため
+- 画面や帯ごと入れ替わると、押したボタンが消えてフォーカスが `body` へ落ちる。行き先が決まらない入れ替わりでは、新しく出た要素が `usePickUpDroppedFocus(ref)`（`components/a11y/focus.ts`）で拾う。出たときにフォーカスが `body` にあるときだけ移し、ほかの所にあるフォーカスは奪わない。いま使うのは、接続が閉じたときなどの `MessageScreen` の見出しと、`HostEndedBar` の「この部屋は終わりました」（#331）。拾う要素には `tabIndex={-1}` と `focus-target` を付ける。押した操作の行き先が決まっているとき（ホストの進行の `settleFocus`、消した行の `onRemoved`）は、これを使わない
 - 要素ごとの `focus-visible:outline-*` のクラスは、これを上書きしてしまう。`components/ui` の部品は持たないので、部品に置き換えると消える。まだ部品になっていないところ（下線のリンク、回答者の早押しのパネルなど）は、置き換えるまで残る
 
 ## shadcn と cn
@@ -109,6 +110,8 @@
 - 角はすべて `rounded-full`。早押しパネルの厚み（`shadow-panel` と、押すと沈む `active:translate-y-1.5`）は、cva の `compoundVariants` で `default` × `lg` だけに付ける。目立たせるのは、その画面の大きな主の操作1つにする
 - `outline` の枠は `border-foreground`。文字でない枠も、隣の色に 3:1 以上にする（ADR 0007 のデジタル庁デザインシステムの値）。`border` の色では、どちらの面でも届かない
 - `type` は Base UI が既定で `"button"` を付ける。フォームを送るボタンだけ `type="submit"` を渡す
+- 押した操作を送っているあいだは、`disabled` ではなく `pending` を渡す（#331）。`disabled` 属性にすると、押したボタンからフォーカスが `body` へ落ち、送り終えても戻らない。スクリーンリーダーでは居場所が分からなくなり、キーボードでは次の Tab の行き先が読めない。`pending` は Base UI の `focusableWhenDisabled` で `aria-disabled="true"` にし、フォーカスをボタンに残す。押しても `onClick` を呼ばず、`type="submit"` でもフォームを送らない（Base UI がクリックの既定の動きを止める。入力欄の Enter で送る暗黙の送信も、送るボタンのクリックなので同じく止まる）。そのため、二度押ししても送るのは1回だけ。見た目は `disabled` と同じく薄くし（`aria-disabled:opacity-50`。Tailwind の `disabled:` は `:disabled` を見るので効かない）、押した見た目も出さない。画面は `focusableWhenDisabled` を直接渡せない（`ButtonProps` から外した。ADR 0007 の DD4）
+- いま `pending` を使うのは、問題セットの編集の「保存する」「保存して一覧へ」、一覧の「部屋を作る」、ホストの追加、GitHub でログイン、`ConfirmDialog` の2つのボタン。管理画面のログアウトは文字のリンクに見せるので `Button` を使わず、同じ形（`aria-disabled` と、押されても `signingOut` なら何もしない）を手で書いている。押せない理由が処理中ではないボタン（締切のあとの「この問題をやり直す」、先頭の問題の「上へ」など）は `disabled` のまま
 - アイコンは文字と並べて子に置く。`svg` は文字の 1.25 倍の大きさになり（`size-*` を付けたものはそのまま）、文字との間は `gap-related` でとる。アイコンは `aria-hidden` にし、ボタンの名前は文字だけにする
 - ブランドのロゴは `src/components/icons/` に、ライセンスのはっきりした配布元の SVG の path をそのまま JSX で置く。`lucide-react` は 1.0 でブランドのロゴを消した（2026-10-31 に確かめた）。GitHub のロゴ（`github-mark.tsx`）は Simple Icons の `github.svg`（CC0-1.0）で、著作権表示が要らない。MIT のもの（Primer Octicons など）を写すときは、著作権表示と許諾文もファイルに入れる。`fill="currentColor"` で文字の色に合わせる。simpleicons.org などから実行時に読み込むと CSP で止まるので、path を写す。インラインの SVG は `<style>` でも `style` 属性でもないので、CSP は変えなくてよい
 - `<Link>` をボタンの見た目にするときは、`className={buttonVariants({ ... })}` で class だけを渡す。`Button` の `render` で `<a>` を描かせると `role="button"` が付き、リンクとして読まれなくなる
@@ -136,7 +139,7 @@
 - shadcn/ui の `AlertDialog` は使わない。モーダルで画面を覆うので、ホストの確認のあいだ残り時間が見えなくなる（ADR 0007）。開いたボタンや帯の場所に、その場で出す。`window.confirm` も、残り時間と接続を止めるので使わない
 - 画面が渡すのは `title`（`alertdialog` の名前）・`detail`（説明）・`confirmLabel`・`onConfirm`・`onCancel`。やめる側の名前は `cancelLabel`（既定は「やめる」）、ボタンの大きさは `size`（置く場所に合わせて、ホストは `lg`、一覧の行は `sm`）で変える。確定はいつも `destructive`
 - 開いたら、やめる側のボタンにフォーカスを当てる（ref を使い、`autoFocus` は使わない）。Esc で `onCancel` を呼ぶ（`alertdialog` の `onKeyDown` が、中のボタンから上がってくるものを受ける）
-- `pending`（一覧で消しているあいだ）は、両方のボタンを押せなくし、Esc も受けない。`disabled` 属性ではなく Base UI の `focusableWhenDisabled` で `aria-disabled` にする。`disabled` 属性だと、押したボタンからフォーカスが `body` へ落ち、失敗したときに居場所がなくなるため。薄く見せるのは `aria-disabled:opacity-50`（Tailwind の `disabled:` は `:disabled` を見るので効かない）
+- `pending`（一覧で消しているあいだ、ホストを外しているあいだ）は、両方のボタンを `Button` の `pending` にし、Esc も受けない。押した「本当に消す」にフォーカスが残るので、失敗したときもそこが居場所になる
 - 閉じたときのフォーカスの戻し方は2つある。開いたボタンと置き換えて出すとき（ホストの帯、一覧の行）は、`useConfirm` を使う。`open(which, ref)` で開いたボタンの ref を覚え、閉じて描き直したあとに、その ref が指す新しいボタンへ戻す。開いたボタンが残るとき（編集画面の「問題セットの一覧に戻る」）は、`ConfirmDialog` が開く前の `document.activeElement` を覚えていて、閉じたときにまだ画面にあれば戻す。置き換えるときは、開いたボタンがクリックと同じ描画で外されるので、覚えた要素は `body` になり、2つがぶつかることはない
 - `useConfirm` は、作り直した直後には何も開いていないので、作っただけではフォーカスを動かさない。ホストの帯は段階ごとに key で作り直し、フォーカスは `HostPage` が見出しへ移す
 - 確定で行ごと消える一覧（問題セットを消す、ホストを外す）では、どちらの戻し方も働かない。フォーカスのある「本当に消す」が行と一緒に消え、`body` へ落ちる。そこで行は `onRemoved` を受け取り、消せたとき（と 404）に、フォーカスが行の中にあれば一覧を読み直す前に呼ぶ。画面は h1 に `tabIndex={-1}` と `focus-target` を付け、そこへ移す。消しているあいだにほかの所へ移っていたら、奪わない
@@ -219,7 +222,8 @@ props だけで見た目が決まる表示部品を、Storybook の autodocs（p
 - `player-room.ts` の `join` は、つなぐ前に秘密を作って保存する（`token-storage.ts`、キーは `zubakui:room:<roomId>:token`）。`join` か `resumeSaved` のたびに、`connect` が新しい部屋のストアを作る。自動のつなぎ直しは `connectRoom` の中でソケットを開き直すだけで、同じストアを使い続ける
 - `rejectionOf` は、秘密がもう役に立たない閉じ方（`name_taken`、`resume_failed`、`room_full`、`room_not_found`、それに `joined` の前の `join` への `room_ended`）を選ぶ。そのときは秘密を消し、純粋な関数 `entryAfter` が次の入口を選ぶ。前の2つなら名前の入力欄、あとの3つなら `full`/`not_found`/`ended` の画面
 - 終わった部屋への `join` は、満員と同じく DO に行が作られないので、秘密を消す。残すと、読み込み直したときに `resume` で入った人と見分けられなくなる。`rejectionOf` には、`join` を送ってまだ `joined` を受け取っていないか（`joinPending`）を渡す
-- `full`/`not_found`/`ended` の画面は `RefusedScreen` が出す。「参加する」のあとに画面が替わるので、見出しと本文を急ぎで読み上げ、入口（`/`）へのリンク（`TopLink`）を置く
+- `full`/`not_found`/`ended` の画面は `RefusedScreen` が出す。「参加する」のあとに画面が替わるので、見出しと本文を急ぎで読み上げ、入口（`/`）へのリンク（`TopLink`）を置く。押した「参加する」は「部屋に入っています…」に替わって消えるので、`MessageScreen` の見出しが落ちたフォーカスを拾う
+- 名前がかぶって入力欄に戻ったときは、作り直した `JoinForm` が誤りを出した名前の欄にフォーカスを入れる（#331）。誤りが欄の説明として読まれ、そのまま打ち直せる。`resume_failed` は開いたときの `resume` で起きるので、押した操作のあとではなく、フォーカスは動かさない
 - `replaced`、入ったあとの `room_ended`、`resume` への `room_ended` は秘密を残し、部屋の画面にとどまる。`ConnectionNotice` がそれを出す
 - localStorage が例外を投げたら、秘密はメモリにだけ置き（`persisted: false`）、`WaitingRoom` が「再読み込みすると戻れない」と知らせる
 
@@ -299,6 +303,7 @@ props だけで見た目が決まる表示部品を、Storybook の autodocs（p
 - alarm での締切、ホストの部屋の予備のタイマー、ほかのタブの操作では、フォーカスを動かさない
 - `reconnecting`/`closed` になったら印を消す。つなぎ直したあとの送り直しでは、ホスト自身の操作とほかのタブの操作を見分けられないため。今は `HostConnectionNotice` の木が変わることで、たまたま `HostScreen` が作り直されるが、それに頼らない
 - 確認は帯の中に `ConfirmDialog` で出す。開いたときに「やめる」にフォーカスを当て、Esc で閉じ、作り直さずに閉じたときは開いたボタンへフォーカスを戻す（`useConfirm`。[UI の部品](#ui-の部品)）
+- 「部屋を終える」を確かめて部屋が終わると、操作の帯が `HostEndedBar`（最終ランキングのあと）か `MessageScreen`（途中で終えたとき）に替わり、フォーカスが `body` へ落ちる。どちらも「この部屋は終わりました」の文（見出し）で拾い、何が起きたかを先に読ませる。次の Tab で「問題セットの一覧に戻る」へ進む（#331。[文字と余白とフォーカス](#文字と余白とフォーカス)）
 - `HostStage` は段階を振り分けるだけにし、出題・受付中・① は `stage/` の `QuestionStage`・`AcceptingStage`・`RevealedStage` が、問題の番号の帯（`StageFrame`）の中に描く。`AcceptingStage` は `useCountdown` を呼んで残りを数えるだけで、描くのは props だけで見た目が決まる `AcceptingStageView`（ストーリーにするのはこちら）
 - ① は `AnswerDistribution`（`shared/results/`）で描く（映す画面だけなので `variant` はない。棒は回答した人のうちの割合で、回答が0なら `NaN%` にせず棒を描かない。ブラウザは `NaN%` を捨てるため）。②③ と最終順位は T28 の `projector` の部品で描く
 - 選択肢の色（省かずに書く）と `ChoiceNumber` は `shared/results/choice-style.tsx` にあり、受け付け中のステージと ① で共有する
@@ -412,7 +417,8 @@ props だけで見た目が決まる表示部品を、Storybook の autodocs（p
 
 - `test/fake-room-server.ts`: `FakeRoomServer.createSocket` を `connectRoom` の `createSocket` に渡す。テストはサーバーを台本で動かす。`open()`、`emit(message)`（`encodeServerMessage` を通す）、`emitRaw(string)`、`closeFromServer(code)`。クライアントのメッセージは `clientMessageSchema` で読んで `received` に入れるので、形の悪いものを送るとテストが落ちる。`tsconfig.app.json` の `include` に入れている
 - `createAppRouter({ createRoomSocket })` が、接続を作る関数をルーターのコンテキストに置く。ルートのテストは、そこに `FakeRoomServer.createSocket` を渡す
-- `test/fake-api.ts`: `stubFakeApi({ hostName, questionSets, questionSetDetails })` が全体の `fetch` を差し替え、`/api/auth/*`（Better Auth の本物のクライアントがそこを通る）と `/api/question-sets` に答える。`questionSets` は一覧の行だけ（開くと 404）。`questionSetDetails` は `GET` で読み、`PUT` で置き換えられる。`POST` と `PUT` は本文を `questionSetSchema` で確かめ、本物の API と同じく 400 を返す。`requestsTo(method, path)` で送ったものを読み、`expireSession()` でそのあとの呼び出しを 401 にする
+- `test/fake-api.ts`: `stubFakeApi({ hostName, questionSets, questionSetDetails })` が全体の `fetch` を差し替え、`/api/auth/*`（Better Auth の本物のクライアントがそこを通る）と `/api/question-sets` に答える。`questionSets` は一覧の行だけ（開くと 404）。`questionSetDetails` は `GET` で読み、`PUT` で置き換えられる。`POST` と `PUT` は本文を `questionSetSchema` で確かめ、本物の API と同じく 400 を返す。`requestsTo(method, path)` で送ったものを読み、`expireSession()` でそのあとの呼び出しを 401 にする。`hold(method, path)` は、その経路の応答を、返す `release()` を呼ぶまで止める（受け取りの記録と状態の書き換えは先に済ませる）。押したあとの処理中の画面と、二度押しで送る回数を確かめるときに使う
+- 処理中のボタンのフォーカスは、`toHaveFocus()` だけでは確かめられない。jsdom は、フォーカスのある要素が `disabled` になってもフォーカスを外さない（ブラウザは外す）。`toHaveAttribute('aria-disabled', 'true')` も一緒に確かめ、`disabled` 属性でないことを見る。同じ理由で、`toBeEnabled()`/`toBeDisabled()` は `disabled` 属性しか見ないので、`pending` のボタンには使わない
 - `setup.ts` はテストのたびに `vi.unstubAllGlobals()` を呼ぶ。セッションを読むルート（`/admin`、`/login`）のテストは、先に `stubFakeApi` を呼ぶ
 - 偽のタイマー: `vi.useFakeTimers()` は `requestAnimationFrame` と `performance.now()` も偽にする。小さな `act` の歩みで進める（`QuestionView.test.tsx` の `advance`）。次のタイマーは描き直したあとの effect で掛かるので、1回の長い `act` では最初の1回で連鎖が止まる
 
