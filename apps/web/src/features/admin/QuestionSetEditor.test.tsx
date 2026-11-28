@@ -331,6 +331,26 @@ describe('問題セットの編集（F4・F7・F9）', () => {
     expect(screen.getByLabelText('問題セットの名前')).toHaveValue('消えては困る名前');
   });
 
+  // オフラインで押した mutation を止めておくと、つながったときに勝手に送られ、押した覚えのない時に画面が変わる（#332）
+  it('オフラインで保存したら、すぐ通信できないと知らせ、つながっても保存しない。書いた内容は残す', async () => {
+    const api = stubFakeApi({ questionSetDetails: [SET] });
+    const { router } = await openEditor();
+    await screen.findByLabelText('問題セットの名前');
+    fireEvent.change(screen.getByLabelText('問題セットの名前'), { target: { value: '消えては困る名前' } });
+
+    api.goOffline();
+    fireEvent.click(saveAndListButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '通信できませんでした。つながっているか確かめてから、もう一度押してください。',
+    );
+    act(() => api.goOnline());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(api.requestsTo('PUT', `/api/question-sets/${SET.id}`)).toHaveLength(0);
+    expect(router.state.location.pathname).toBe(EDIT_PATH);
+    expect(screen.getByLabelText('問題セットの名前')).toHaveValue('消えては困る名前');
+  });
+
   it('保存の帯の高さを測り、ページの下の余白とスクロールの余白に使う。離れたら外す', async () => {
     stubFakeApi({ questionSetDetails: [SET] });
     const resizes = stubResizeObserver();

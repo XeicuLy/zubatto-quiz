@@ -19,8 +19,8 @@ describe('describeApiError', () => {
     expect(describeApiError(new ApiError(status))).toBe(kind);
   });
 
-  it('fetch が届かなかった（TypeError）なら unavailable。やり直せば通るかもしれない', () => {
-    expect(describeApiError(new TypeError('Failed to fetch'))).toBe('unavailable');
+  it('fetch が届かなかった（TypeError、オフラインなど）なら offline。5xx と分け、つながっているかを確かめてもらう', () => {
+    expect(describeApiError(new TypeError('Failed to fetch'))).toBe('offline');
   });
 
   it('応答が protocol のスキーマに合わない（ZodError）なら other。やり直しても同じ応答が来る', () => {
