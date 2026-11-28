@@ -78,7 +78,8 @@
 - 余白は、ものどうしの関係で名前を付ける。`related`/`item`/`cluster`/`section`（8/16/24/64 px）。`--spacing-md` のような大きさの名前は足さない。足すと `max-w-md` がそれを読んでしまう
 - `@layer base` の `:focus-visible` が、`--ring` の 4 px の outline を 2 px 離して描き、その間を `--color-focus`（Yellow-300）の `ring-2` で埋める。この ring は Tailwind の影の変数を通るので、`shadow-panel` と重ねられる
 - スクリプトだけでフォーカスを当てる要素（ホストの操作のあとの、映している見出し）には `focus-target` を使う。`outline-none` では黄色の ring が残るため
-- 画面や帯ごと入れ替わると、押したボタンが消えてフォーカスが `body` へ落ちる。行き先が決まらない入れ替わりでは、新しく出た要素が `usePickUpDroppedFocus(ref)`（`components/a11y/focus.ts`）で拾う。出たときにフォーカスが `body` にあるときだけ移し、ほかの所にあるフォーカスは奪わない。いま使うのは、接続が閉じたときなどの `MessageScreen` の見出しと、`HostEndedBar` の「この部屋は終わりました」（#331）。拾う要素には `tabIndex={-1}` と `focus-target` を付ける。押した操作の行き先が決まっているとき（ホストの進行の `settleFocus`、消した行の `onRemoved`）は、これを使わない
+- 画面や帯ごと入れ替わると、押したボタンが消えてフォーカスが `body` へ落ちる。行き先が決まらない入れ替わりでは、新しく出た要素が `usePickUpDroppedFocus(ref)`（`components/a11y/focus.ts`）で拾う。出たときにフォーカスが `body` にあるときだけ移し、ほかの所にあるフォーカスは奪わない。いま使うのは、接続が閉じたときなどの `MessageScreen` の見出しと、`HostEndedBar` の「この部屋は終わりました」（#331）、つなぎの `StatusScreen` の文、回答者の待機（`WaitingRoom`）とホストの待機（`HostLobby`）の見出し（#334）。拾う要素には `tabIndex={-1}` と `focus-target` を付ける。押した操作の行き先が決まっているとき（ホストの進行の `settleFocus`、消した行の `onRemoved`、編集の操作の `focusAfter`）は、これを使わない。拾ったかを返すので、拾った文を読み上げ領域にも渡して2回読ませないために使える（[読み上げ](#読み上げ)）
+- 経路を移ったあとも同じで、押したリンクやボタンは前の画面ごと消える。`createAppRouter`（`router.tsx`）が `router.subscribe('onRendered', …)` で、移り終えたら `pickUpDroppedFocusAfterNavigation`（`focus.ts`）を呼び、フォーカスが `body` にあるときだけ `main h1` へ移す（#334）。`onRendered` は新しい画面の commit のあとに来るので、移った先が自分で移したフォーカス（編集の画面の `focusSave`、`usePickUpDroppedFocus`）は先に済んでいて、奪わない。残った上の帯のリンクで移ったときも、リンクに残す。開いたばかり（`fromLocation` がない）と、パスが変わらないとき（検索の値だけ）は動かさない。経路で移れる画面の `h1`（一覧、編集、ホストの管理、入口、使い方、ログイン、参加の入力、見つからない・エラーの画面、`titleAs="h1"` の `LoadErrorCard`）には `tabIndex={-1}` と `focus-target` を付ける。`h1` がない画面（ホストの「部屋につないでいます…」）は、`StatusScreen` が自分で拾う
 - 要素ごとの `focus-visible:outline-*` のクラスは、これを上書きしてしまう。`components/ui` の部品は持たないので、部品に置き換えると消える。まだ部品になっていないところ（下線のリンク、回答者の早押しのパネルなど）は、置き換えるまで残る
 
 ## shadcn と cn
@@ -223,6 +224,7 @@ props だけで見た目が決まる表示部品を、Storybook の autodocs（p
 - `rejectionOf` は、秘密がもう役に立たない閉じ方（`name_taken`、`resume_failed`、`room_full`、`room_not_found`、それに `joined` の前の `join` への `room_ended`）を選ぶ。そのときは秘密を消し、純粋な関数 `entryAfter` が次の入口を選ぶ。前の2つなら名前の入力欄、あとの3つなら `full`/`not_found`/`ended` の画面
 - 終わった部屋への `join` は、満員と同じく DO に行が作られないので、秘密を消す。残すと、読み込み直したときに `resume` で入った人と見分けられなくなる。`rejectionOf` には、`join` を送ってまだ `joined` を受け取っていないか（`joinPending`）を渡す
 - `full`/`not_found`/`ended` の画面は `RefusedScreen` が出す。「参加する」のあとに画面が替わるので、見出しと本文を急ぎで読み上げ、入口（`/`）へのリンク（`TopLink`）を置く。押した「参加する」は「部屋に入っています…」に替わって消えるので、`MessageScreen` の見出しが落ちたフォーカスを拾う
+- 「参加する」を押すと、入力の画面ごと「部屋に入っています…」（`StatusScreen`）に替わり、参加できると待機（`WaitingRoom`）にもう一度替わる。どちらも落ちたフォーカスを `usePickUpDroppedFocus` で拾う。つないでいるあいだは文、参加できたら自分の名前の見出し（#334）。処理中も入力の画面を残して「参加する」を `pending` にする形はとらない。`JoinForm` は `PlayerPage` の `form` の分かれ道にあり、`InRoom` の中とは木の位置が違うので、残しても作り直されてフォーカスが落ちるため
 - 名前がかぶって入力欄に戻ったときは、作り直した `JoinForm` が誤りを出した名前の欄にフォーカスを入れる（#331）。誤りが欄の説明として読まれ、そのまま打ち直せる。`resume_failed` は開いたときの `resume` で起きるので、押した操作のあとではなく、フォーカスは動かさない
 - `replaced`、入ったあとの `room_ended`、`resume` への `room_ended` は秘密を残し、部屋の画面にとどまる。`ConnectionNotice` がそれを出す
 - localStorage が例外を投げたら、秘密はメモリにだけ置き（`persisted: false`）、`WaitingRoom` が「再読み込みすると戻れない」と知らせる
@@ -303,6 +305,7 @@ props だけで見た目が決まる表示部品を、Storybook の autodocs（p
 - alarm での締切、ホストの部屋の予備のタイマー、ほかのタブの操作では、フォーカスを動かさない
 - `reconnecting`/`closed` になったら印を消す。つなぎ直したあとの送り直しでは、ホスト自身の操作とほかのタブの操作を見分けられないため。今は `HostConnectionNotice` の木が変わることで、たまたま `HostScreen` が作り直されるが、それに頼らない
 - 確認は帯の中に `ConfirmDialog` で出す。開いたときに「やめる」にフォーカスを当て、Esc で閉じ、作り直さずに閉じたときは開いたボタンへフォーカスを戻す（`useConfirm`。[UI の部品](#ui-の部品)）
+- 一覧の「部屋を作る」で移ると、押したボタンは一覧ごと消え、「部屋につないでいます…」（`StatusScreen`）が文でフォーカスを拾う。`hostReady` で待機（`HostLobby`）に替わると、部屋の名前の見出しが拾う（#334）
 - 「部屋を終える」を確かめて部屋が終わると、操作の帯が `HostEndedBar`（最終ランキングのあと）か `MessageScreen`（途中で終えたとき）に替わり、フォーカスが `body` へ落ちる。どちらも「この部屋は終わりました」の文（見出し）で拾い、何が起きたかを先に読ませる。次の Tab で「問題セットの一覧に戻る」へ進む（#331。[文字と余白とフォーカス](#文字と余白とフォーカス)）
 - `HostStage` は段階を振り分けるだけにし、出題・受付中・① は `stage/` の `QuestionStage`・`AcceptingStage`・`RevealedStage` が、問題の番号の帯（`StageFrame`）の中に描く。`AcceptingStage` は `useCountdown` を呼んで残りを数えるだけで、描くのは props だけで見た目が決まる `AcceptingStageView`（ストーリーにするのはこちら）
 - ① は `AnswerDistribution`（`shared/results/`）で描く（映す画面だけなので `variant` はない。棒は回答した人のうちの割合で、回答が0なら `NaN%` にせず棒を描かない。ブラウザは `NaN%` を捨てるため）。②③ と最終順位は T28 の `projector` の部品で描く
@@ -367,6 +370,8 @@ props だけで見た目が決まる表示部品を、Storybook の autodocs（p
 - 編集はすべて純粋な関数 `editorReducer` を通す。選択肢が2〜4個、問題が1〜100問の外に出る編集には、同じ状態を返す
 - `validateDraft` は protocol の `questionSetSchema` を動かし、問題の場所（`'questions.1.correctIndex'`）ごとに日本語のメッセージを1つ当てる。自分では決まりを持たない
 - エラーは最初に保存を押したときから出し、そのあとはホストが打つたびに直す。誤りがあれば、どちらのボタンでも送らず、移らない
+- 誤りで止めたときは、`flushSync` で誤りを描いてから、純粋な関数 `firstErrorFocus` が選ぶ欄へフォーカスを移す（#334）。画面の上から最初の誤りで、名前、各問の問題文・選択肢・正解・制限時間の順。正解の誤り（と選択肢の数の誤り）はまとまり（`fieldset`）の説明なので、その問題の最初のラジオへ移す。欄の誤りは `aria-describedby` でつながっているので、移った先で読まれ、そのまま直せる。帯の要約（`role="alert"`）は今のままで、要約をリンクの並びにはしない。描く前に移すと、説明がまだヒントのままで読まれる
+- 編集の操作も、純粋な関数 `focusAfter(draft, action)` が行き先を決める。足したら足した欄（問題は問題文、選択肢はその欄）、消したら同じ位置に来たもの（最後なら1つ前。問題は見出しの `h2`、選択肢は欄）、並べ替えたら動いた問題の押したボタン（端に着いて押せなくなったら反対のボタン）。問題を消したあとを「この問題を消す」にしないのは、Enter を続けて押すと次の問題まで消えるため。並べ替えでは、React が `<li>` の DOM を動かすので、押せるボタンのままでもフォーカスが外れる。行き先は位置ではなく問題の `key` で指す（`EditorFocus`）。`QuestionSetEditor` は、行き先があるときだけ `flushSync(() => dispatch(action))` で描いてから移し、欄に打つ操作では `flushSync` を通さない。`Field` は id を自分で作るので、欄は ref で持ち、`QuestionEditor` が React 19 の `ref` で `focus(field)` を出す
 - 選択肢の行は2列の grid（番号の丸、欄）で、「正解」と「消す」は md 未満では欄の下の段（左に正解、右に消す）、md からは3列目に置く。390 px でも欄が行いっぱいに広がり、入れた値を読める。2段になるぶん、md 未満では選択肢の間を段の間より広げる
 - 保存のボタンは「保存する」（編集画面に留まる）と「保存して一覧へ」（`/admin` へ移る）の2つ。送る PUT は同じで、違いは保存できたあとに移るかどうかだけ。書き終えて一覧で部屋を作る流れが本筋なので、「保存して一覧へ」を主（`default`）にし、「保存する」は `outline` にする。2つのボタンは1つの箱に包み、折り返してもボタンの間では割れないようにする。lg 未満では状態の文を上の段に、ボタンを幅を分け合って下の段に置く（同じ帯に出る `ConfirmDialog` と同じ形と切り替えの幅）
 - 保存の流れは `use-question-set-save.ts` の `useQuestionSetSave({ setId, draft })` が持つ。mutation、最後に保存できた下書き（`savedDraft`）、保存先の ID（`savedId`）、`dirty`、`useBlocker` をまとめ、`save(input, intent)` を返す。画面は `validateDraft` を通した `input` だけを渡す
@@ -374,7 +379,7 @@ props だけで見た目が決まる表示部品を、Storybook の autodocs（p
 - `/admin/sets/new` にいるあいだ（`setId` が `undefined`）は、「保存する」で `/admin/sets/$setId` へ、「保存して一覧へ」で `/admin` へ、どちらも `replace` で移る。戻る操作で空の作成画面に戻らないため。保存のあいだに打った分で確かめが出て「編集に戻る」を選んでも、押し直せば移れる
 - 作った先の編集画面は作り直され、押した「保存する」は消える。そこで `navigate` の `state: { focusSave: true }`（`router.tsx` で `HistoryState` を拡張した）を付け、移った先の `QuestionSetEditor` が `useLayoutEffect` で「保存する」にフォーカスする。続けて書け、もう一度押しても PUT するだけ。history state は再読み込みでも残るので、再読み込みしたときも「保存する」にフォーカスが行くが、害はないので受け入れた
 - toast は、作ったら「「名前」を作りました」、書き換えたら「「名前」を保存しました」
-- 保存して移るあいだ（移った先の beforeLoad と loader が読んでいるあいだ）も、元の編集画面は残る。そこで打った分は、保存済みとして移り始めたあとなので、確かめも出ずに消える。そのため、ルーターの `status` が `pending` のあいだは、`<main>` と保存の帯を `inert` にして打てなくする。保存せずに離れるときも、打った分は消えるので同じにする。`pendingComponent` は `pendingMs`（既定 1 秒）までは出ないので使わない
+- 保存して移るあいだ（移った先の beforeLoad と loader が読んでいるあいだ）も、元の編集画面は残る。そこで打った分は、保存済みとして移り始めたあとなので、確かめも出ずに消える。そのため、ルーターの `status` が `pending` で、行き先（`state.location.pathname`）がこの画面の match の `pathname` と違うあいだは、`<main>` と保存の帯を `inert` にして打てなくする。保存せずに離れるときも、打った分は消えるので同じにする。`pending` だけで決めないのは、移った先の新しい編集画面も、描いた時点ではまだ `pending` を読み、自分まで `inert` になるため。ブラウザは `inert` の中へフォーカスを移せないので、`focusSave` も画面を移ったあとの見出しへのフォーカスも黙って失敗する。jsdom は `inert` でも `focus()` できるので、テストは `onRendered` の時点で新しい画面が `inert` でないことを確かめる（#334）。`pendingComponent` は `pendingMs`（既定 1 秒）までは出ないので使わない
 - 「保存していない」は `draft !== savedDraft`（reducer はいつも新しいオブジェクトを返す）。`useBlocker`（`shouldBlockFn` の形で、`disabled` で切り替える）と `beforeunload` が、離れる前に確かめる
 - 保存できたら、`flushSync(() => setSavedDraft(sent))` で描いてから `notify` し、`'list'` なら `navigate` する。`useBlocker` は `disabled` を effect の中で読むので、ただの `setSavedDraft` のあとにすぐ移ると、まだ `dirty` の登録のまま止められ、確かめが出る。`flushSync` の同期の更新では、React が commit の最後に effect まで流す。`navigate({ ignoreBlocker: true })` は使わない。`sent` は送ったときの下書きなので、保存のあいだに打った分は `dirty` のまま残り、「保存して一覧へ」でも確かめが出る。`ignoreBlocker` だとその分が黙って消える。`use-question-set-save.test.tsx` がこの順序を確かめる（`flushSync` を外すと落ちる）
 - 保存できたことは toast（「「名前」を保存しました」）だけで知らせ、保存の帯には出さない。帯に `role="status"` の文も出すと2回読まれる。帯に残すのは、直すところ・「保存しています…」・失敗（`ActionError`）・「保存していない変更があります」。`Toaster` は `__root` にあるので、一覧へ移っても toast は見える
@@ -386,11 +391,12 @@ props だけで見た目が決まる表示部品を、Storybook の autodocs（p
 - `components/a11y/`（#110）: `__root` がいつも `Announcer` を描く。`aria-live="polite"` と `assertive` の領域が1つずつで、`sr-only`、`aria-atomic`、`role` なし。そのため、`getByRole` で見える `role="status"` の箱とぶつからない
 - 文と一緒に出てくる画面には、`role="status"` を付けない。`useAnnouncement(message, politeness)` で文を渡す。これは文が変わったときに `announce` を呼ぶ effect
 - `announce` は領域を空にし、`ANNOUNCE_DELAY_MS`（100 ms）あとに文を入れる。React は同期の2回の set を1回の描画にまとめるので、同じ文がもう一度読まれないため
+- `useAnnouncement` は、文が変わるか部品が消えたら、前の文を取り下げる（`withdraw`。#334）。まだ入れていなければ入れるのをやめ、入っていれば空にする。ほかの部品があとから渡した文は残す。領域は目に見えないので、残すとスクリーンリーダーで下まで読んだときに、前の画面の文（部屋から一覧に戻ったあとの「部屋につないでいます…」、締切のあとの「…締切を待っています」）に当たる。経路を移ったときに領域をまとめて空にする形はとらない。移った先の画面が描いたときに渡した文まで消してしまい、回答者の画面の中の入れ替わり（経路は変わらない）も直らないため。消える前に入れていなかった文は読まれずに終わるが、次の画面がもう見えているので読まなくてよい
 - 閉じた画面、最終順位のあとの帯、`replaced` は assertive にし、ほかは polite にする
 - `useConnectionAnnouncement`（`shared/connection/use-connection-announcement.ts`。どちらの接続のお知らせも使う）は、`reconnecting` のあとだけ「つながりました」と言う
 - つなぎ直しているあいだの重ね表示は、`ReconnectingOverlay`（`shared/connection/ReconnectingOverlay.tsx`）を2つのお知らせで共有し、`variant` で大きさを変える。中身を `inert` の箱に入れて薄くし、上に回る印と文の帯を重ねる。文は呼ぶ側が渡し（ホストには「進行の操作は、つながってからできます」が付く）、部品は `role="status"` も読み上げも持たない。同じ文は `useConnectionAnnouncement` が渡す
 - `ConnectionNotice`（回答者）と `HostConnectionNotice`（ホスト）は1つにしない。閉じたときの文が相手ごとに違い（回答者は `replaced` と部屋の終わり方3通り、ホストは `room_not_found` と一覧へ戻るリンク）、最終ランキングのあとの扱いも違う（回答者は中身の上に帯を出し、ホストは `HostPage` が操作の帯を `HostEndedBar` に差し替える）。1つにすると、ホストかどうかの分かれ道が部品の中に増えるので、見た目が同じ重ね表示だけを部品にした
-- `shared/status/` の2つの画面は、進行画面と回答者画面で共有し、`variant` で大きさを変える。つなぎの `StatusScreen`（「部屋に入っています…」「結果を集計しています」など）は自分で `useAnnouncement` を呼ぶ。見出しと本文の `MessageScreen`（満員、部屋が見つからない、接続が閉じた）は読み上げを持たない。閉じた画面の文は接続のお知らせが assertive で渡すので、部品でも言うと2回読まれる
+- `shared/status/` の2つの画面は、進行画面と回答者画面で共有し、`variant` で大きさを変える。つなぎの `StatusScreen`（「部屋に入っています…」「結果を集計しています」など）は自分で `useAnnouncement` を呼ぶ。落ちたフォーカスを文で拾ったときは、領域には渡さない。読み上げソフトがフォーカスした文を読むので、渡すと2回読まれる。拾ったかは `usePickUpDroppedFocus` が ref で返し、`useAnnouncement` の3つ目の引数（`readByFocus`）に渡す。拾うのは layout effect なので、読み上げの effect より先に済む。文は `key={children}` で作り直す。文がフォーカスを持っていれば、作り直しで落ちたフォーカスを新しい文が拾う（フォーカスのある要素の書き換えは読まれないため）。持っていなければ、新しい文を領域に渡す。見出しと本文の `MessageScreen`（満員、部屋が見つからない、接続が閉じた）は読み上げを持たない。閉じた画面の文は接続のお知らせが assertive で渡すので、部品でも言うと2回読まれる
 - ホストの受付中の「全員が回答しました」は、見える説明の文と同じものを `HostControls` が polite で読む。`HostControls` は段階ごとに作り直されるので、次の問題へは持ち越さない
 - 回答の時間と「締切になりました」を読み上げるのは `Answering` だけ。文は `AnswerFooter.tsx` の `answerAnnouncementOf` が、見える知らせと同じ中身で作る。締切のあとの分かれ道は `AnswerFooter` を作り直すので、そこで読み上げると2回読まれる
 - toast は Base UI の Viewport が持つ `role="region"`・`aria-live="polite"` の領域（名前は「通知」）が読む。`notify` は `announce` を呼ばない。呼ぶと2回読まれる（`notify.test.ts` と `QuestionSetList.test.tsx` が確かめる）。toast を `aria-hidden` にして `announce` で読ませる形はとらない。toast 本体はフォーカスできる `role="dialog"` なので、隠すとフォーカスできる要素を読み上げから隠すことになり、キーボードで止める手段もなくなる
