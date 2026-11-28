@@ -27,7 +27,14 @@ interface AppRouterOptions {
  * ルートの loader からも TanStack Query を使えるよう、QueryClient を router の context に入れる。
  */
 export function createAppRouter({ history, createRoomSocket, sound = createSoundPlayer() }: AppRouterOptions = {}) {
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      // 既定の 'online' だと、オフラインで押した操作は誤りも出ずに止まり、つながったときに勝手に送られる（#332）。
+      // 部屋を作る・消す・外すが、押した覚えのない時に通って画面が変わらないよう、オフラインでもすぐ送って失敗させ、ActionError に出す。
+      // 問い合わせ（queries）は既定のまま止めて待ち、つながったら読み直す
+      mutations: { networkMode: 'always' },
+    },
+  });
 
   return createRouter({
     routeTree,

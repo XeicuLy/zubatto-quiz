@@ -58,6 +58,7 @@ export function stubFakeApi({
   };
   const received: ReceivedRequest[] = [];
   const holds: Hold[] = [];
+  let offline = false;
   let nextId = 1;
   let nextRoom = 1;
 
@@ -177,6 +178,10 @@ export function stubFakeApi({
   }
 
   const fakeFetch: typeof fetch = async (input, init) => {
+    // ブラウザの fetch は、オフラインだと送らずに TypeError で失敗する。サーバーには届かないので、受け取りにも残さない
+    if (offline) {
+      throw new TypeError('Failed to fetch');
+    }
     const request = new Request(new URL(input instanceof Request ? input.url : input, 'http://localhost:3000'), init);
     const text = await request.text();
     const body: unknown = text === '' ? undefined : JSON.parse(text);
@@ -198,6 +203,19 @@ export function stubFakeApi({
     /** サーバー側でセッションが切れたことにする */
     expireSession: () => {
       state.hostName = null;
+    },
+    /**
+     * 端末をオフラインにする。fetch は TypeError で失敗し、ブラウザと同じく window に offline を送る。
+     * TanStack Query の onlineManager はこの知らせを聞いて、オンラインかどうかを切り替える
+     */
+    goOffline: () => {
+      offline = true;
+      window.dispatchEvent(new Event('offline'));
+    },
+    /** 端末をオンラインに戻す。TanStack Query は、止めていた問い合わせ（networkMode が 'online' のもの）をここで読み直す */
+    goOnline: () => {
+      offline = false;
+      window.dispatchEvent(new Event('online'));
     },
     /**
      * その経路への応答を、返された release を呼ぶまで返さない。押したあとの処理中の画面を確かめるため。

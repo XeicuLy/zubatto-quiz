@@ -50,6 +50,11 @@ export function LoadErrorCard({ error, failed, retry, notFound, titleAs: Title, 
       ) : (
         <>
           <Title className={titleClass}>{failed}</Title>
+          {kind === 'offline' && (
+            <p className="mt-2 text-note text-muted-foreground">
+              通信できませんでした。つながっているか確かめてください。
+            </p>
+          )}
           <button type="button" onClick={retry} className={buttonClass}>
             もう一度読む
           </button>

@@ -5,10 +5,11 @@ import { ApiError } from '@/api/errors';
  * - unauthorized: ログインが切れた（401）。ログインし直す導線を出す
  * - notFound: ない、または他人のもの（404, S1）
  * - conflict: ほかの操作とぶつかった（409）
- * - unavailable: 届かなかった、またはサーバーの失敗（5xx）。やり直せば通るかもしれない
+ * - offline: 届かなかった（オフライン、DNS、接続の切断）。つながっているかを確かめてから、やり直してもらう
+ * - unavailable: サーバーの失敗（5xx）。やり直せば通るかもしれない
  * - other: それ以外（400・403、応答の形の誤りなど）。やり直しても同じ答えが来る
  */
-export type ApiErrorKind = 'unauthorized' | 'notFound' | 'conflict' | 'unavailable' | 'other';
+export type ApiErrorKind = 'unauthorized' | 'notFound' | 'conflict' | 'offline' | 'unavailable' | 'other';
 
 /**
  * 失敗を種類に分ける純粋な関数。状態コードで分け、本文の code（ApiError.code）は見ない。
@@ -23,6 +24,6 @@ export function describeApiError(error: unknown): ApiErrorKind {
     return 'other';
   }
   // fetch は、届かなかったとき（オフライン、DNS、接続の切断）に TypeError で失敗する
-  if (error instanceof TypeError) return 'unavailable';
+  if (error instanceof TypeError) return 'offline';
   return 'other';
 }

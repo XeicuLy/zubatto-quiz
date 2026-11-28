@@ -118,6 +118,24 @@ describe('ホストを足す（ADR 0013）', () => {
     expect(screen.getByRole('link', { name: 'ログインし直す' })).toHaveAttribute('href', '/login');
   });
 
+  // オフラインで押した mutation を止めておくと、つながったときに勝手に送られ、押した覚えのない時に画面が変わる（#332）
+  it('オフラインで押したら、ボタンのそばに通信できないと知らせ、つながっても足さない', async () => {
+    const api = stubFakeApi({ isAdmin: true, hosts: [ADMIN], githubUsers: { octocat: '583231' } });
+    await openHosts();
+
+    api.goOffline();
+    submit('octocat');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '通信できませんでした。つながっているか確かめてから、もう一度押してください。',
+    );
+    expect(input()).not.toHaveAttribute('aria-invalid', 'true');
+    act(() => api.goOnline());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(api.requestsTo('POST', '/api/admin/hosts')).toHaveLength(0);
+    expect(screen.queryByRole('heading', { level: 2, name: 'octocat' })).not.toBeInTheDocument();
+  });
+
   // 送っているあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、失敗しても戻らない（#331）
   it('送っているあいだも失敗したあとも、押したボタンにフォーカスが残る。重ねて押しても送るのは1回', async () => {
     const api = stubFakeApi({ isAdmin: true, hosts: [ADMIN], githubUsers: { octocat: '583231' } });

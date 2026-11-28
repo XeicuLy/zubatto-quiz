@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest';
+import { onlineManager } from '@tanstack/react-query';
 import { act, cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 
@@ -38,4 +39,10 @@ if (typeof window !== 'undefined' && typeof window.ResizeObserver === 'undefined
 // stubFakeApi（test/fake-api.ts）が差し替えた fetch を戻す
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+// TanStack Query の onlineManager はモジュールに1つなので、goOffline（test/fake-api.ts）のまま終わったテストの後もオンラインに戻す。
+// window の online を聞くのは QueryClient が描かれているあいだだけなので、知らせではなく直接戻す
+afterEach(() => {
+  onlineManager.setOnline(true);
 });
