@@ -1,11 +1,13 @@
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ErrorScreen } from '@/components/error-screen';
 import { createAppRouter } from '@/router';
 
 import { stubFakeApi } from '../../test/fake-api';
+import { FakeRoomServer } from '../../test/fake-room-server';
+import { liveRegion } from '../../test/live-region';
 
 async function renderAt(path: string) {
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
@@ -64,5 +66,110 @@ describe('画面の経路', () => {
     render(<ErrorScreen />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'エラーが起きました' })).toBeInTheDocument();
+  });
+});
+
+describe('画面を移ったあとのフォーカスと読み上げ（#334）', () => {
+  const QUIZ = {
+    id: '11111111-1111-4111-8111-111111111111',
+    title: '2026 内輪クイズ',
+    questions: [{ text: '部長の十八番は？', choices: ['演歌', 'アニソン'], correctIndex: 1, limitMs: 10_000 }],
+  };
+
+  async function openAt(path: string) {
+    const server = new FakeRoomServer();
+    const router = createAppRouter({
+      history: createMemoryHistory({ initialEntries: [path] }),
+      createRoomSocket: server.createSocket,
+    });
+    render(<RouterProvider router={router} />);
+    await act(() => router.load());
+    return { router, server };
+  }
+
+  /** 押す前に、キーボードで押すときと同じくフォーカスを当てる。jsdom は押しただけではフォーカスを移さない */
+  function press(element: HTMLElement) {
+    element.focus();
+    fireEvent.click(element);
+  }
+
+  const isBody = () => document.activeElement === document.body;
+
+  it('開いたばかりの画面では、フォーカスを動かさない', async () => {
+    stubFakeApi({ questionSetDetails: [QUIZ] });
+    await openAt('/admin');
+
+    await screen.findByRole('heading', { level: 1, name: '問題セット' });
+    expect(isBody()).toBe(true);
+  });
+
+  it('一覧から作成の画面へ移ったら、押したリンクと一緒に消えたフォーカスを、移った先の見出しで拾う', async () => {
+    stubFakeApi({ questionSetDetails: [QUIZ] });
+    await openAt('/admin');
+
+    press(await screen.findByRole('link', { name: '問題セットを作る' }));
+
+    const heading = await screen.findByRole('heading', { level: 1, name: '問題セットを作る' });
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it('編集の画面を「保存せずに離れる」で離れたら、一覧の見出しで拾う', async () => {
+    stubFakeApi({ questionSetDetails: [QUIZ] });
+    await openAt(`/admin/sets/${QUIZ.id}`);
+    fireEvent.change(await screen.findByLabelText('問題セットの名前'), { target: { value: '書きかけ' } });
+
+    press(screen.getByRole('link', { name: '問題セットの一覧に戻る' }));
+    press(await screen.findByRole('button', { name: '保存せずに離れる' }));
+
+    const heading = await screen.findByRole('heading', { level: 1, name: '問題セット' });
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it('上の帯のリンクで移ったときは、帯に残ったリンクからフォーカスを奪わない', async () => {
+    stubFakeApi({ questionSetDetails: [QUIZ], isAdmin: true });
+    await openAt('/admin');
+
+    const link = await screen.findByRole('link', { name: 'ホストの管理' });
+    press(link);
+
+    await screen.findByRole('heading', { level: 1, name: 'ホストの管理' });
+    expect(link).toHaveFocus();
+  });
+
+  it('「部屋を作る」で移ったら、つないでいるあいだの文で拾い、待機の画面に替わったらその見出しで拾う', async () => {
+    stubFakeApi({ questionSetDetails: [QUIZ] });
+    const { server } = await openAt('/admin');
+    const row = (await screen.findByRole('heading', { level: 2, name: QUIZ.title })).closest('li')!;
+
+    press(within(row).getByRole('button', { name: '部屋を作る' }));
+
+    await waitFor(() => expect(within(screen.getByRole('main')).getByText('部屋につないでいます…')).toHaveFocus());
+    act(() => {
+      server.latest.open();
+      server.latest.emit({
+        type: 'hostReady',
+        room: { title: QUIZ.title, questionCount: 1, phase: 'lobby', questionIndex: null },
+      });
+    });
+    expect(screen.getByRole('heading', { level: 1, name: QUIZ.title })).toHaveFocus();
+  });
+
+  it('画面を移ると、前の画面の読み上げの文を領域に残さない', async () => {
+    stubFakeApi();
+    const { router, server } = await openAt(`/rooms/${'a'.repeat(64)}/host`);
+    act(() => {
+      server.latest.open();
+      server.latest.emit({
+        type: 'hostReady',
+        room: { title: QUIZ.title, questionCount: 1, phase: 'lobby', questionIndex: null },
+      });
+    });
+    act(() => server.latest.closeFromServer(1006));
+    await waitFor(() => expect(liveRegion('polite')).toHaveTextContent(/^接続が切れました。つなぎ直しています/));
+
+    await act(() => router.navigate({ to: '/admin' }));
+
+    await screen.findByRole('heading', { level: 1, name: '問題セット' });
+    expect(liveRegion('polite')).toBeEmptyDOMElement();
   });
 });

@@ -151,6 +151,21 @@ describe('断られたとき・閉じられたとき（ADR 0004）', () => {
     expect(screen.getByLabelText('名前')).toHaveAccessibleDescription(/「たろう」はこの部屋でもう使われています/);
   });
 
+  // 押した「参加する」は入力の画面ごと「部屋に入っています…」に替わり、待機の画面に替わるときもう一度消える（#334）
+  it('「参加する」を押したら、つないでいるあいだは文で、参加できたら自分の名前の見出しで、落ちたフォーカスを拾う', async () => {
+    const { server } = await openPlayerPage();
+    screen.getByRole('button', { name: '参加する' }).focus();
+
+    await joinAs('たろう');
+
+    expect(screen.getByText('部屋に入っています…', { selector: 'main p' })).toHaveFocus();
+    act(() => {
+      server.latest.open();
+      server.latest.emit({ type: 'joined', participantId: ME, room: ROOM });
+    });
+    expect(screen.getByRole('heading', { level: 1, name: 'たろう' })).toHaveFocus();
+  });
+
   it('満員なら、満員の画面と入口へのリンクを出し、急ぎで読み上げる', async () => {
     const { server } = await openPlayerPage();
 

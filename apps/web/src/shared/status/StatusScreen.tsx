@@ -1,6 +1,8 @@
 import { cva } from 'class-variance-authority';
+import { useRef } from 'react';
 
 import { useAnnouncement } from '@/components/a11y/announce';
+import { usePickUpDroppedFocus } from '@/components/a11y/focus';
 import type { Variant } from '@/shared/results/variant';
 
 // oxfmt は cva の引数の class を並べ替える（.oxfmtrc.json の sortTailwindcss.functions）。定数の表に入れると並べ替えないので、cva で書く
@@ -18,7 +20,7 @@ const mainVariants = cva('flex flex-col justify-center', {
   },
 });
 
-const textVariants = cva('font-bold', {
+const textVariants = cva('font-bold focus-target', {
   variants: {
     variant: {
       projector: 'text-stage-title',
@@ -32,10 +34,27 @@ const textVariants = cva('font-bold', {
  * 画面ごと現れるので role="status" は付けず、読み上げ領域に文を渡す
  */
 export function StatusScreen({ variant, children }: { variant: Variant; children: string }) {
-  useAnnouncement(children);
   return (
     <main className={mainVariants({ variant })}>
-      <p className={textVariants({ variant })}>{children}</p>
+      {/* 文が替わったら作り直す。文がフォーカスを持っていれば、作り直しで落ちたフォーカスを新しい文が拾う */}
+      <StatusText key={children} variant={variant}>
+        {children}
+      </StatusText>
     </main>
+  );
+}
+
+/**
+ * つなぎの文。押したボタンと一緒に前の画面が消えたとき（回答者の「参加する」、一覧の「部屋を作る」）は、落ちたフォーカスを拾う（#334）。
+ * 拾った文は読み上げソフトが読むので、領域には渡さない。渡すと2回読まれる。フォーカスがほかの所にあれば、領域に渡す
+ */
+function StatusText({ variant, children }: { variant: Variant; children: string }) {
+  const text = useRef<HTMLParagraphElement>(null);
+  const picked = usePickUpDroppedFocus(text);
+  useAnnouncement(children, 'polite', picked);
+  return (
+    <p ref={text} tabIndex={-1} className={textVariants({ variant })}>
+      {children}
+    </p>
   );
 }

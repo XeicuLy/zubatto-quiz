@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRouter, type RouterHistory } from '@tanstack/react-router';
 
+import { pickUpDroppedFocusAfterNavigation } from './components/a11y/focus';
 import { ErrorScreen } from './components/error-screen';
 import { NotFoundScreen } from './components/not-found-screen';
 import type { RoomSocket } from './realtime/client';
@@ -36,7 +37,7 @@ export function createAppRouter({ history, createRoomSocket, sound = createSound
     },
   });
 
-  return createRouter({
+  const router = createRouter({
     routeTree,
     history,
     context: { queryClient, createRoomSocket, sound },
@@ -45,6 +46,14 @@ export function createAppRouter({ history, createRoomSocket, sound = createSound
     defaultErrorComponent: ErrorScreen,
     Wrap: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
   });
+  // 移った先の画面を描き終えたら、落ちたフォーカスを見出しで拾う。onRendered は新しい画面の commit のあとに来る。
+  // 開いたばかり（fromLocation がない）はフォーカスを動かさない。検索の値だけが変わったときも、同じ画面なので動かさない
+  router.subscribe('onRendered', ({ fromLocation, pathChanged }) => {
+    if (fromLocation !== undefined && pathChanged) {
+      pickUpDroppedFocusAfterNavigation();
+    }
+  });
+  return router;
 }
 
 declare module '@tanstack/react-router' {

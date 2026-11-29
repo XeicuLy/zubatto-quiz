@@ -242,3 +242,96 @@ export function errorSummaryOf(errors: DraftErrors): string | null {
   ];
   return `${places.join('・')}に直すところがあります`;
 }
+
+/**
+ * 1問の中の、フォーカスを移す先。choice は選択肢の欄（0始まりの番号）、correct は正解のまとまりの最初のラジオ。
+ * heading（第N問の見出し）と moveUp・moveDown（上へ・下へ）は、押したボタンが消えるか押せなくなったときの行き先
+ */
+export type QuestionField = 'heading' | 'text' | 'correct' | 'limit' | 'moveUp' | 'moveDown' | { choice: number };
+
+/** 編集画面の中の、フォーカスを移す先。問題は位置ではなく key で指し、並べ替えや削除のあとでも同じ問題を指す */
+export type EditorFocus = 'title' | { key: string; field: QuestionField };
+
+/**
+ * 操作のあとの、フォーカスの行き先。editorReducer を通す前の下書きと、同じ操作から決める。動かさないときは null。
+ * - 足したら、足した欄へ移し、続けて書けるようにする
+ * - 消したら、押したボタンは行ごと消える。同じ位置に来たもの（最後なら1つ前）へ移す。問題は見出しへ移し、
+ *   「この問題を消す」には移さない。Enter を続けて押すと、次の問題まで消えてしまうため
+ * - 並べ替えると、React が行の DOM を動かし、中のフォーカスが外れる。動いた問題の押したボタンへ移し直す。
+ *   端に着いて押せなくなったら、同じ問題の反対のボタンへ移す
+ * 上限・下限・端の外で何も変わらない操作と、欄に打つ操作は、フォーカスを動かさない
+ */
+export function focusAfter(state: QuestionSetDraft, action: EditorAction): EditorFocus | null {
+  switch (action.type) {
+    case 'addQuestion':
+      return state.questions.length >= MAX_QUESTIONS ? null : { key: action.key, field: 'text' };
+    case 'addChoice': {
+      const question = state.questions[action.index];
+      return question === undefined || question.choices.length >= MAX_CHOICES
+        ? null
+        : { key: question.key, field: { choice: question.choices.length } };
+    }
+    case 'removeQuestion': {
+      const next = state.questions[action.index + 1] ?? state.questions[action.index - 1];
+      return next === undefined ? null : { key: next.key, field: 'heading' };
+    }
+    case 'removeChoice': {
+      const question = state.questions[action.index];
+      if (question === undefined || question.choices.length <= MIN_CHOICES) {
+        return null;
+      }
+      const lastAfterRemoving = question.choices.length - 2;
+      return { key: question.key, field: { choice: Math.min(action.choiceIndex, lastAfterRemoving) } };
+    }
+    case 'moveQuestion': {
+      const question = state.questions[action.index];
+      const to = action.index + action.offset;
+      const last = state.questions.length - 1;
+      if (question === undefined || to < 0 || to > last) {
+        return null;
+      }
+      const up = action.offset < 0;
+      const atEdge = up ? to === 0 : to === last;
+      const pressed = up ? 'moveUp' : 'moveDown';
+      const opposite = up ? 'moveDown' : 'moveUp';
+      return { key: question.key, field: atEdge ? opposite : pressed };
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * 保存を押して誤りが出たときの、フォーカスの行き先。画面の上から最初の誤りの欄を選ぶ。
+ * 1問の中では、問題文・選択肢・正解・制限時間の順。正解の誤り（と選択肢の数の誤り）はまとまりの説明なので、最初のラジオへ移す
+ */
+export function firstErrorFocus(draft: QuestionSetDraft, errors: DraftErrors): EditorFocus | null {
+  if (errors.title !== undefined) {
+    return 'title';
+  }
+  for (const [index, question] of draft.questions.entries()) {
+    const field = firstErrorFieldOf(question, (place) => errors[`questions.${index}.${place}`] !== undefined);
+    if (field !== null) {
+      return { key: question.key, field };
+    }
+  }
+  return null;
+}
+
+/** 1問の中で、上から最初の誤りの欄。has は、その問題の中の場所（'text'、'choices.1' など）に誤りがあるか */
+function firstErrorFieldOf(question: QuestionDraft, has: (place: string) => boolean): QuestionField | null {
+  if (has('text')) {
+    return 'text';
+  }
+  const choice = question.choices.findIndex((_, choiceIndex) => has(`choices.${choiceIndex}`));
+  if (choice !== -1) {
+    return { choice };
+  }
+  if (has('correctIndex') || has('choices')) {
+    return 'correct';
+  }
+  if (has('limitMs')) {
+    return 'limit';
+  }
+  return null;
+}

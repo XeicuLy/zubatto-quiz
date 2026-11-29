@@ -79,13 +79,14 @@ describe('ホストの待機画面の入口（F1・F3・ADR 0003）', () => {
     expect(screen.getByRole('list', { name: /参加者/ })).toHaveTextContent('たろう');
   });
 
-  it('hostReady が届くまでは、つないでいることを出す', async () => {
+  it('hostReady が届くまでは、つないでいることを出し、どこにもないフォーカスをその文で拾う', async () => {
     stubFakeApi();
     await openHostPage();
 
     expect(screen.getByRole('main')).toHaveTextContent('部屋につないでいます');
-    await waitFor(() => expect(liveRegion('polite')).toHaveTextContent('部屋につないでいます'));
-    // 画面ごと現れるので role="status" を付けず、読み上げ領域に任せる
+    // 拾った文は読み上げソフトが読むので、読み上げ領域には渡さない（StatusScreen.test.tsx）
+    expect(screen.getByText('部屋につないでいます…')).toHaveFocus();
+    // 画面ごと現れるので role="status" を付けない
     expect(screen.queryByRole('status')).toBeNull();
   });
 

@@ -24,7 +24,9 @@ export function LoginPage({ error }: LoginPageProps) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 py-16">
       <p className="font-logo text-display">ズバクイ</p>
-      <h1 className="mt-2 text-heading font-bold">ホストの管理画面</h1>
+      <h1 tabIndex={-1} className="mt-2 text-heading font-bold focus-target">
+        ホストの管理画面
+      </h1>
 
       {denied ? (
         <Card variant="destructive" role="alert" className="mt-8">
