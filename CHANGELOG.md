@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.7.1
+
+[compare changes](https://github.com/XeicuLy/zubatto-quiz/compare/v1.7.0...v1.7.1)
+
+### 🩹 Fixes
+
+- 処理中のボタンからフォーカスが外れないようにする ([#405](https://github.com/XeicuLy/zubatto-quiz/pull/405))
+- オフラインで押した操作が、黙って止まらないようにする ([#406](https://github.com/XeicuLy/zubatto-quiz/pull/406))
+- 操作や画面の移動のあとにフォーカスと読み上げを残さないようにする ([#407](https://github.com/XeicuLy/zubatto-quiz/pull/407))
+
 ## v1.7.0
 
 [compare changes](https://github.com/XeicuLy/zubatto-quiz/compare/v1.6.0...v1.7.0)
