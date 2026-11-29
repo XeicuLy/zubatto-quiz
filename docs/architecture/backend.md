@@ -20,6 +20,8 @@
 - `apps/api/src/routes/question-sets.ts` の HTTP API は、リポジトリが返す `undefined`/`false` を 404 にするだけにしている。そのため、ほかのホストの問題セットも、ない問題セットと同じに見える。エラーは protocol の `httpErrorSchema` の `{ error: code }` で返す。共通の `jsonBody`（スキーマに合わなければ 400）と `notFound` は `routes/common.ts` にある
 - `getQuestionSet` は各問題の D1 の `id` も返し、部屋はそれを `questionId` として持つ。`GET /api/question-sets/:id` は、`QuestionSetDetail` に合わせてそれを取り除いて返す
 - `POST /api/rooms`（`routes/rooms.ts`）は、`getQuestionSet` で問題セットを読み、`newUniqueId()` で DO を作り（S3。`idFromName` は使わない）、`initialize` の RPC を呼ぶ。この RPC は2回目の呼び出しを断り、部屋の行と問題を1つの `transactionSync` で書く。応答は `roomId`（`id.toString()` の16進64文字）と `joinUrl`（`BETTER_AUTH_URL` + `/r/:roomId`）を返す
+- 作った部屋は、`initialize` が済んだあとに D1 の `rooms` に持ち主の行として入れる（`rooms/repository.ts` の `addRoom`、[ADR 0018](../adr/0018-list-open-rooms-in-d1.md)）。順が逆だと、`initialize` が失敗したときに、一覧が初期化されていない ID へ RPC を送り、空の DO を作ってしまう。行が持つのは部屋の ID・`owner_id`・作った時刻だけで、題名・段階・参加者・終わったかは写さない（部屋の正本は DO）
+- `GET /api/rooms` は、自分の行を作った新しい順に `MAX_LISTED_ROOMS`（20）行まで読み、行ごとに部屋の DO の `summary(ownerId)` を `Promise.allSettled` で並べて呼ぶ。`summary` は、部屋が無い・持ち主が違う・終えた部屋で `null` を返し（D1 で絞ったうえで、DO でも持ち主を確かめる。S1）、ほかは `hostReady` と同じ部屋の要約と参加者の数を返す。`null` の行は、その場で `owner_id` 付きで D1 から消す（`deleteRooms`）。RPC が失敗した行は、消さずにその回だけ省く。行ごとに DO の要求を1回使うので、20行で止める（ADR 0017 の枠）
 - cookie で認証して状態を変えるルートは `.use(csrf(), requireHost)` を使う。`csrf()` を先に置くのは、セッションを読む前に断るため。`csrf()` は `Content-Type` のないリクエスト（本文のない `DELETE`）を `text/plain` として扱うので、テストではブラウザと同じく `Origin` と `Sec-Fetch-Site: same-origin` を送る
 
 ## ホストの認証
@@ -45,7 +47,7 @@
 - 管理者だけの経路は `.use(csrf(), requireHost, requireAdmin)` を使う。`auth/require-admin.ts` の `requireAdmin` は、`requireHost` が決めた `ownerId` で、要求のたびに `isAdminUser` を D1 に問い合わせる。キャッシュしないので、印を外せば同じセッションでも次の要求から断る。管理者でないホストには 403 `{ "error": "forbidden" }` を返す。経路は `GET /api/me` と画面から分かるので、S1 の 404 では隠さない
 - `/api/admin/hosts`（`routes/admin-hosts.ts`）で、管理者がホストの一覧・追加・外すを行う。D1 には `hosts/repository.ts` だけを通して触る
   - 追加: 本文の `login` を protocol の `githubLoginSchema`（英数字とハイフン、1〜39文字）で確かめ、`github/lookup-user.ts` の `lookupGithubUser` で数値の ID に変える。これが Worker から外へ `fetch` する唯一の経路で、送り先は `https://api.github.com/users/` に固定し、名前は形を確かめ直してから `encodeURIComponent` で入れる。未認証で呼び、`User-Agent` を付け、`AbortSignal.timeout` で5秒に区切る。404 と `type` が `User` でない応答は 404 `not_found`、403・429・5xx・時間切れ・形の違う応答は 502 `github_unavailable` にする。許可リストへは `onConflictDoNothing().returning()` で入れ、返った行がなければ 409 `already_exists`。GitHub が返した名前は `note` にメモとして入れるだけで、照らすのは数値の ID
-  - 外す: `removeHost` が、その人の `user` の行と許可リストの行を、どちらも `is_admin = false` を条件にした `db.batch`（1つのトランザクション）で消す（[ADR 0016](../adr/0016-do-not-keep-host-personal-data.md)）。`user` を消すと、外部キーの `ON DELETE cascade`（`0000_init.sql`）で `account`・`session`・`question_sets`・`questions` も消える。D1 は外部キーを常に守らせるので、セッションを消す文は置かない。`user` の文は、GitHub の ID から `account` と許可リストの行を join して引くので、許可リストの行を消す文より前に置く。一度もログインしていないホストは `user` の行が無く、許可リストの行だけが消える。先に確かめずに消し、消えた行がなかったときだけ行を読んで、管理者なら 409 `admin_host`、なければ 404 にする。確かめてから消すまでの間に管理者の印が付いても消さない。元に戻せず、部屋の DO に写した問題セットには cascade が届かない
+  - 外す: `removeHost` が、その人の `user` の行と許可リストの行を、どちらも `is_admin = false` を条件にした `db.batch`（1つのトランザクション）で消す（[ADR 0016](../adr/0016-do-not-keep-host-personal-data.md)）。`user` を消すと、外部キーの `ON DELETE cascade`（`0000_init.sql`）で `account`・`session`・`question_sets`・`questions` と `rooms`（`0002_rooms.sql`）も消える。D1 は外部キーを常に守らせるので、セッションを消す文は置かない。`user` の文は、GitHub の ID から `account` と許可リストの行を join して引くので、許可リストの行を消す文より前に置く。一度もログインしていないホストは `user` の行が無く、許可リストの行だけが消える。先に確かめずに消し、消えた行がなかったときだけ行を読んで、管理者なら 409 `admin_host`、なければ 404 にする。確かめてから消すまでの間に管理者の印が付いても消さない。元に戻せず、部屋の DO に写した問題セットには cascade が届かない
   - 名前も ID もログに出さない
 - `GET /api/me`（`routes/me.ts`）は `requireHost` だけを通り、`{ isAdmin }` を返す。画面が管理者向けのリンクを出すかを決めるためのもので、守りの本体は `requireAdmin`。状態を変えないので `csrf()` は置かない
 - `apps/api/src/auth` の `createAuthOptions(env)` を、本番の `createAuth` と、テスト専用の `test/auth/create-test-auth.ts` で共有する。テスト用のほうは `testUtils` を足すだけ。oxlint は、テストのコードの外で `testUtils` と `better-auth/test` を import すると落とす。`testUtils.saveUser` は `validateUserInfo` を通って断られるので、テストでは drizzle で `user` と `account` の行を入れる
@@ -143,7 +145,7 @@
 
 ## D1 のスキーマ
 
-`apps/api/src/db` に、Better Auth のテーブル、`question_sets`、`questions`、`host_allowlist` の drizzle のテーブルを置く。`createDb(env.DB)` で使う。
+`apps/api/src/db` に、Better Auth のテーブル、`question_sets`、`questions`、`host_allowlist`、`rooms` の drizzle のテーブルを置く。`createDb(env.DB)` で使う。
 
 - `schema/auth.ts` は Better Auth の CLI（`auth`、前の名前は `@better-auth/cli`）が出力したもの。CLI には設定ファイルが要る。Better Auth を上げたときやプラグインを足したときに作り直す。`account` に手で足した `(provider_id, account_id)` の unique は残す。Better Auth は、重なった行のあるアカウントを引くのを断るため
 - `questions.choices` は JSON の配列の列。DB の CHECK 制約は、protocol の `questionSchema` の決まり（選択肢は2〜4個で、どれも文字列、正解の番号が範囲内、F9 の上限）を写したもので、数は protocol の定数から取る
