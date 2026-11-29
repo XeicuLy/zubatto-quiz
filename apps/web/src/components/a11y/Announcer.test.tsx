@@ -144,6 +144,41 @@ describe('画面の状態から決まる文（useAnnouncement）', () => {
     expect(liveRegion('polite')).toBeEmptyDOMElement();
   });
 
+  it.each([
+    ['待っているあいだ', 0],
+    ['入れたあと', ANNOUNCE_DELAY_MS],
+  ])('同じ文をあとから渡した部品があれば、前の部品が消えても、あとの部品の文は%sも残す', (_, waitMs) => {
+    const view = render(
+      <>
+        <Announcer />
+        <Speaker key="first" message="部屋に入っています…" />
+      </>,
+    );
+    act(() => vi.advanceTimersByTime(ANNOUNCE_DELAY_MS));
+    view.rerender(
+      <>
+        <Announcer />
+        <Speaker key="first" message="部屋に入っています…" />
+        <Speaker key="second" message="部屋に入っています…" />
+      </>,
+    );
+    act(() => vi.advanceTimersByTime(waitMs));
+
+    view.rerender(
+      <>
+        <Announcer />
+        <Speaker key="second" message="部屋に入っています…" />
+      </>,
+    );
+    act(() => vi.advanceTimersByTime(ANNOUNCE_DELAY_MS));
+
+    expect(liveRegion('polite')).toHaveTextContent(/^部屋に入っています…$/);
+
+    // あとの部品も消えたら、その文を取り下げる
+    view.rerender(<Announcer />);
+    expect(liveRegion('polite')).toBeEmptyDOMElement();
+  });
+
   it('ほかの部品があとから渡した文は、前の部品が消えても残す', () => {
     const view = render(
       <>

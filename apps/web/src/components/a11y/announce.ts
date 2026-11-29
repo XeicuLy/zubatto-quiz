@@ -11,43 +11,48 @@ export const ANNOUNCE_DELAY_MS = 100;
 export const announcements = createStore<Record<Politeness, string>>()(() => ({ polite: '', assertive: '' }));
 
 const timers: Partial<Record<Politeness, ReturnType<typeof setTimeout>>> = {};
-/** 空にしたあと、間を空けて入れるのを待っている文 */
-const pending: Partial<Record<Politeness, string>> = {};
+/**
+ * 領域ごとに、いま待っているか入っている文の番号。announce のたびに振る。
+ * 取り下げる文を文面で見分けると、2つの部品が同じ文を渡したときに、先の部品があとの部品の文まで消してしまう
+ */
+const latest: Partial<Record<Politeness, number>> = {};
+let lastId = 0;
 
 /**
  * 読み上げ領域に文を渡す。同じ文を続けて渡しても読まれるよう、一度空にしてから入れる。
- * 待っているあいだに次の文が来たら、後の文だけを入れる
+ * 待っているあいだに次の文が来たら、後の文だけを入れる。取り下げるときに使う番号を返す
  */
-export function announce(message: string, politeness: Politeness = 'polite') {
+export function announce(message: string, politeness: Politeness = 'polite'): number {
+  lastId += 1;
+  latest[politeness] = lastId;
   clearTimeout(timers[politeness]);
-  pending[politeness] = message;
   announcements.setState({ [politeness]: '' });
   timers[politeness] = setTimeout(() => {
-    pending[politeness] = undefined;
     announcements.setState({ [politeness]: message });
   }, ANNOUNCE_DELAY_MS);
+  return lastId;
 }
 
 /**
- * 渡した文を取り下げる。まだ入れていなければ入れるのをやめ、入っていれば領域を空にする。
- * ほかの部品があとから渡した文は残す。目には見えない領域なので、残すとスクリーンリーダーで下まで読んだときに古い文に当たる
+ * announce が返した番号の文を取り下げる。まだ入れていなければ入れるのをやめ、入っていれば領域を空にする。
+ * あとから別の文が渡されていれば（同じ文面でも）、そちらは残す。目には見えない領域なので、
+ * 残すとスクリーンリーダーで下まで読んだときに古い文に当たる
  */
-function withdraw(message: string, politeness: Politeness) {
-  if (pending[politeness] === message) {
-    clearTimeout(timers[politeness]);
-    pending[politeness] = undefined;
+function withdraw(id: number, politeness: Politeness) {
+  if (latest[politeness] !== id) {
+    return;
   }
-  if (announcements.getState()[politeness] === message) {
-    announcements.setState({ [politeness]: '' });
-  }
+  latest[politeness] = undefined;
+  clearTimeout(timers[politeness]);
+  announcements.setState({ [politeness]: '' });
 }
 
 /** 待っている文を捨て、両方の領域を空にする。テストのあとに前の文が残らないよう、test/setup.ts が呼ぶ */
 export function clearAnnouncements() {
   clearTimeout(timers.polite);
   clearTimeout(timers.assertive);
-  pending.polite = undefined;
-  pending.assertive = undefined;
+  latest.polite = undefined;
+  latest.assertive = undefined;
   announcements.setState({ polite: '', assertive: '' });
 }
 
@@ -68,7 +73,7 @@ export function useAnnouncement(
     if (message === null || readByFocus?.current === true) {
       return;
     }
-    announce(message, politeness);
-    return () => withdraw(message, politeness);
+    const id = announce(message, politeness);
+    return () => withdraw(id, politeness);
   }, [message, politeness, readByFocus]);
 }
