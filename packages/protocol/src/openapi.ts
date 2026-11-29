@@ -6,7 +6,7 @@ import {
   listQuestionSetsResponseSchema,
   questionSetDetailSchema,
 } from './http/question-sets.ts';
-import { createRoomRequestSchema, createRoomResponseSchema } from './http/rooms.ts';
+import { createRoomRequestSchema, createRoomResponseSchema, listRoomsResponseSchema } from './http/rooms.ts';
 import { toDef } from './json-schema.ts';
 import { questionSetSchema } from './question-set.ts';
 
@@ -38,6 +38,7 @@ export function buildOpenApiDocument() {
     CreateQuestionSetResponse: toDef(createQuestionSetResponseSchema, 'output'),
     CreateRoomRequest: toDef(createRoomRequestSchema, 'input'),
     CreateRoomResponse: toDef(createRoomResponseSchema, 'output'),
+    ListRoomsResponse: toDef(listRoomsResponseSchema, 'output'),
     HttpError: toDef(httpErrorSchema, 'output'),
   };
   const schema = (name: keyof typeof schemas) => ({ $ref: `#/components/schemas/${name}` });
@@ -184,6 +185,15 @@ export function buildOpenApiDocument() {
       },
     },
     '/api/rooms': {
+      get: {
+        operationId: 'listRooms',
+        summary:
+          '自分の部屋のうち、終わっていないものを作った新しい順に20部屋まで返す（ADR 0018）。部屋の状態は、部屋ごとに今の値を尋ねて入れる',
+        responses: {
+          '200': { description: '開いている部屋', content: jsonBody('ListRoomsResponse') },
+          '401': response('Unauthorized'),
+        },
+      },
       post: {
         operationId: 'createRoom',
         summary: '自分の問題セットから部屋を作る（F1・ADR 0002）。セットは作ったときの中身が部屋に写る',

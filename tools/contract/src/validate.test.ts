@@ -127,7 +127,7 @@ describe('validateResponse', () => {
     await expect(validateResponse('GET /api/question-sets', text(401, 'Unauthorized'))).rejects.toThrow(/text\/plain/);
   });
 
-  it.each(['GET /api/rooms', 'PATCH /api/question-sets/{id}', 'GET /api/question-sets/abc', 'POST'])(
+  it.each(['PUT /api/rooms', 'PATCH /api/question-sets/{id}', 'GET /api/question-sets/abc', 'POST'])(
     'openapi.json にない経路（%s）はエラーにする',
     async (operation) => {
       await expect(validateResponse(operation, json(200, {}))).rejects.toThrow(/openapi\.json/);

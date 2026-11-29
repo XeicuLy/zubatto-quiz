@@ -15,6 +15,15 @@ const QUIZ: QuestionSetSummary = {
   updatedAt: '2026-12-01T03:00:00.000Z',
 };
 
+/**
+ * 問題セットの一覧の、その題名の行。進行中の部屋の行も同じ題名の見出しを持つ（部屋は問題セットの題名を写す）ので、
+ * 「問題セットの一覧」の節の中だけを探す
+ */
+const setRowOf = async (title: string) =>
+  within(await screen.findByRole('region', { name: '問題セットの一覧' }))
+    .getByRole('heading', { level: 3, name: title })
+    .closest('li')!;
+
 /** 「部屋を作る」は一覧の行にあり、押すと進行画面へ移るので、router ごと開く */
 async function openAdmin() {
   const server = new FakeRoomServer();
@@ -24,7 +33,7 @@ async function openAdmin() {
   });
   render(<RouterProvider router={router} />);
   await act(() => router.load());
-  const row = (await screen.findByRole('heading', { level: 2, name: QUIZ.title })).closest('li')!;
+  const row = await setRowOf(QUIZ.title);
   return { router, row };
 }
 
@@ -56,7 +65,7 @@ describe('部屋を作る（F1）', () => {
     // 比べるために、一覧へ戻ってもう一度押す。1つ目（部屋1）の応答を先に返し、2つ目（部屋2）で移り終えるのを待つ。
     // 応答のあとの処理は同じ長さなので、2つ目で移った時には、1つ目の応答の処理も終わっている
     await act(() => router.navigate({ to: '/admin' }));
-    const rowAgain = (await screen.findByRole('heading', { level: 2, name: QUIZ.title })).closest('li')!;
+    const rowAgain = await setRowOf(QUIZ.title);
     fireEvent.click(within(rowAgain).getByRole('button', { name: '部屋を作る' }));
     await waitFor(() => expect(roomRequests()).toHaveLength(2));
     release();
@@ -129,7 +138,7 @@ describe('部屋を作る（F1）', () => {
     await fetch(`/api/question-sets/${QUIZ.id}`, { method: 'DELETE' });
     fireEvent.click(within(row).getByRole('button', { name: '部屋を作る' }));
 
-    await waitFor(() => expect(screen.queryByRole('heading', { level: 2, name: QUIZ.title })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('heading', { level: 3, name: QUIZ.title })).toBeNull());
     expect(api.requestsTo('POST', '/api/rooms')).toHaveLength(1);
   });
 });

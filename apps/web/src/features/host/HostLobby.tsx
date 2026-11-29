@@ -1,5 +1,6 @@
 import { MAX_PARTICIPANTS, type Participants, type RoomSnapshot } from '@zubatto-quiz/protocol';
 import { cva } from 'class-variance-authority';
+import type { Ref } from 'react';
 
 import { JoinUrlCard } from './JoinUrlCard';
 
@@ -36,6 +37,8 @@ interface HostLobbyProps {
   room: RoomSnapshot;
   participants: Participants['participants'];
   joinUrl: string;
+  /** 見出しへフォーカスを移すときの ref。離れる確かめから留まったときに使う（HostPage）。渡すと tabIndex={-1} で、Tab の順番には入らずにフォーカスだけ受ける */
+  headingRef?: Ref<HTMLHeadingElement>;
 }
 
 /**
@@ -47,12 +50,18 @@ interface HostLobbyProps {
  * 折り返すと、長い名前の人が多いときに行が増えて、50人で1画面に収まらない。
  * 30人を超えたら、幅のそろった格子に並べる（LOOSE_MAX_PARTICIPANTS）
  */
-export function HostLobby({ room, participants, joinUrl }: HostLobbyProps) {
+export function HostLobby({ room, participants, joinUrl, headingRef }: HostLobbyProps) {
   const layout = participants.length > LOOSE_MAX_PARTICIPANTS ? 'dense' : 'loose';
   return (
     <main className="flex flex-1 flex-col gap-stage p-stage">
       <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <h1 className="text-stage-title font-bold wrap-anywhere">{room.title}</h1>
+        <h1
+          ref={headingRef}
+          tabIndex={headingRef ? -1 : undefined}
+          className="text-stage-title font-bold wrap-anywhere focus-target"
+        >
+          {room.title}
+        </h1>
         <p className="text-stage-label text-muted-foreground">全{room.questionCount}問</p>
       </header>
 

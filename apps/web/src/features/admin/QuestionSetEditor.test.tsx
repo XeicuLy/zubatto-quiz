@@ -113,7 +113,7 @@ describe('問題セットの編集（F4・F7・F9）', () => {
     fireEvent.click(saveAndListButton());
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
     // 一覧が出てから、その「編集」で開き直す。人が押すのと同じく、一覧の loader を待ち終えてから移る
-    await screen.findByRole('heading', { level: 2, name: '書き換えた名前' });
+    await screen.findByRole('heading', { level: 3, name: '書き換えた名前' });
     fireEvent.click(screen.getByRole('link', { name: '編集' }));
 
     expect(await screen.findByLabelText('問題セットの名前')).toHaveValue('書き換えた名前');
@@ -128,7 +128,7 @@ describe('問題セットの編集（F4・F7・F9）', () => {
     await within(toasts()).findByText('「書き換えた名前」を保存しました');
 
     fireEvent.click(screen.getByRole('link', { name: '問題セットの一覧に戻る' }));
-    await screen.findByRole('heading', { level: 2, name: '書き換えた名前' });
+    await screen.findByRole('heading', { level: 3, name: '書き換えた名前' });
     fireEvent.click(screen.getByRole('link', { name: '編集' }));
 
     expect(await screen.findByLabelText('問題セットの名前')).toHaveValue('書き換えた名前');
@@ -300,7 +300,7 @@ describe('問題セットの編集（F4・F7・F9）', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     // 一覧も、保存した名前で読み直している
-    expect(await screen.findByRole('heading', { level: 2, name: '保存する名前' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 3, name: '保存する名前' })).toBeInTheDocument();
   });
 
   it('「保存して一覧へ」は、保存してから確かめずに一覧へ移り、一覧でも toast が見える', async () => {
@@ -314,7 +314,7 @@ describe('問題セットの編集（F4・F7・F9）', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(api.requestsTo('PUT', `/api/question-sets/${SET.id}`)).toHaveLength(1);
-    expect(await screen.findByRole('heading', { level: 2, name: '書き終えた名前' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 3, name: '書き終えた名前' })).toBeInTheDocument();
     expect(within(toasts()).getByText('「書き終えた名前」を保存しました')).toBeVisible();
   });
 
@@ -501,7 +501,7 @@ describe('問題セットを作る（F4・F7）', () => {
     fireEvent.click(saveAndListButton());
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
-    expect(await screen.findByRole('heading', { level: 2, name: '書き終えた問題セット' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 3, name: '書き終えた問題セット' })).toBeInTheDocument();
     expect(within(toasts()).getByText('「書き終えた問題セット」を作りました')).toBeVisible();
     expect(api.requestsTo('POST', '/api/question-sets')).toHaveLength(1);
   });

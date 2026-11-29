@@ -1,3 +1,4 @@
+import { useBlocker } from '@tanstack/react-router';
 import type { HostCommand } from '@zubatto-quiz/protocol';
 import { useLayoutEffect, useRef } from 'react';
 import { useStore } from 'zustand';
@@ -10,6 +11,7 @@ import { settleFocus, type Stage, stageAfter } from './host-commands';
 import type { HostRoom } from './host-room';
 import { HostConnectionNotice, HostEndedBar } from './HostConnectionNotice';
 import { HostControls } from './HostControls';
+import { HostLeaveBar } from './HostLeaveBar';
 import { HostLobby } from './HostLobby';
 import { HostStage } from './HostStage';
 
@@ -18,6 +20,9 @@ import { HostStage } from './HostStage';
  * 上に投影する部分（待機・出題から最終ランキングまで）を、下に進行の操作の帯を置く。
  * 接続の開け閉めは route の onEnter・onLeave が行うので、ここでは effect を使わない
  */
+/** 離れるのを止めるかどうかは disabled で切り替える。関数は描くたびに作り直さない（作り直すと登録し直しになる） */
+const blockLeaving = () => true;
+
 export function HostPage({ host, joinUrl, sound }: { host: HostRoom; joinUrl: string; sound: SoundPlayer }) {
   const state = useStore(host.room);
   const roomEnd = roomEndOf(state);
@@ -46,6 +51,32 @@ function HostScreen({
   const pendingFocus = useRef<Stage[]>([]);
   const phase = room?.phase;
   const questionIndex = room?.questionIndex;
+
+  // 部屋が開いているうちに離れかけたら確かめる（#337・ADR 0018）。経路の移動とブラウザの「戻る」は帯で、タブを閉じるのは beforeunload で。
+  // 部屋が届く前は帯を出す場所が無く、つなぎ直しているあいだは画面が inert で帯を押せないので、止めない。
+  // 部屋が終わったか断られて閉じたら、戻れる部屋が無いので止めない
+  const blocker = useBlocker({
+    shouldBlockFn: blockLeaving,
+    disabled: connection !== 'open' || room === null,
+    withResolver: true,
+  });
+  const blocked = blocker.status === 'blocked';
+  const wasBlocked = useRef(false);
+
+  // 「進行に戻る」で帯が操作に戻ると、押したボタンは消え、フォーカスが body に落ちる。いま映している段階の見出しで拾う。
+  // reset は止めた移動の Promise を解くだけで、帯が戻るのはそのあとの描画なので、押したときではなく、戻った描画のあとに移す
+  useLayoutEffect(() => {
+    if (blocked) {
+      wasBlocked.current = true;
+      return;
+    }
+    if (wasBlocked.current) {
+      wasBlocked.current = false;
+      if (document.activeElement === null || document.activeElement === document.body) {
+        headingRef.current?.focus();
+      }
+    }
+  }, [blocked]);
 
   // 返事の前に切れたら印を捨てる。つなぎ直したあとの段階は、送った操作で変わったのか別のタブの操作で変わったのか分からない。
   // 今は HostConnectionNotice の木の形が変わってこの画面ごと作り直されるので消えるが、その形に頼らない
@@ -90,7 +121,7 @@ function HostScreen({
   return (
     <div className="flex min-h-dvh flex-col">
       {room.phase === 'lobby' ? (
-        <HostLobby room={room} participants={participants} joinUrl={joinUrl} />
+        <HostLobby room={room} participants={participants} joinUrl={joinUrl} headingRef={headingRef} />
       ) : (
         <HostStage
           room={room}
@@ -100,7 +131,9 @@ function HostScreen({
           headingRef={headingRef}
         />
       )}
-      {ended ? (
+      {blocked ? (
+        <HostLeaveBar onLeave={() => blocker.proceed?.()} onStay={() => blocker.reset?.()} />
+      ) : ended ? (
         <HostEndedBar />
       ) : (
         // 段階が変わったら作り直し、やり直し・終了を確かめている途中の表示を、次の段階へ持ち越さない

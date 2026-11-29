@@ -1,17 +1,22 @@
 import {
   createRoomResponseSchema,
+  listRoomsResponseSchema,
   type CreateQuestionSetResponse,
   type CreateRoomResponse,
   type QuestionSetInput,
 } from '@zubatto-quiz/protocol';
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
+import { asc } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createDb } from '@/db';
+import { rooms } from '@/db/schema';
 import { getQuestionSet } from '@/question-sets/repository';
+import { MAX_LISTED_ROOMS } from '@/rooms/repository';
 
 import { apiRequest, apiRequestAs, loginAs, ORIGIN, resetHosts } from '../../test/host-request';
+import { connectHost, joinPlayer } from '../../test/room-socket';
 
 beforeEach(resetHosts);
 
@@ -34,6 +39,33 @@ async function createSetAs(userId: string, set: QuestionSetInput = input): Promi
 
 /** userId のホストとして部屋を作る */
 const createRoomAs = (userId: string, body: unknown) => apiRequestAs(userId, 'POST', '/rooms', body);
+
+/** userId のホストとして部屋を作り、部屋の ID を返す */
+async function createRoomIdAs(userId: string, setId: string): Promise<string> {
+  const response = await createRoomAs(userId, { questionSetId: setId });
+  expect(response.status).toBe(201);
+  return (await response.json<CreateRoomResponse>()).roomId;
+}
+
+/** userId のホストとして部屋の一覧を読む */
+async function listRoomsAs(userId: string) {
+  const response = await apiRequestAs(userId, 'GET', '/rooms');
+  expect(response.status).toBe(200);
+  return listRoomsResponseSchema.parse(await response.json()).rooms;
+}
+
+/** D1 の rooms の行を、部屋の ID の順に読む */
+const roomRows = () =>
+  createDb(env.DB).select({ id: rooms.id, ownerId: rooms.ownerId }).from(rooms).orderBy(asc(rooms.id));
+
+const roomStub = (roomId: string) => env.ROOM.get(env.ROOM.idFromString(roomId));
+
+/** roomId の部屋を、持ち主のホストの接続から終える */
+async function endRoom(roomId: string, ownerId = 'alice') {
+  const host = await connectHost(roomStub(roomId), ownerId);
+  host.ws.send(JSON.stringify({ type: 'endRoom' }));
+  await host.closed;
+}
 
 /** roomId の部屋の DO に入っている部屋と問題を読む。roomId から DO に戻れることも、ここで確かめる */
 const readRoom = (roomId: string) =>
@@ -93,6 +125,116 @@ describe('部屋の作成（F1・ADR 0002）', () => {
     for (const roomId of roomIds) {
       expect(roomId).toMatch(/^[0-9a-f]{64}$/);
     }
+  });
+
+  it('作った部屋を、持ち主の行として D1 に残す（ADR 0018）', async () => {
+    const setId = await createSetAs('alice');
+
+    const roomId = await createRoomIdAs('alice', setId);
+
+    expect(await roomRows()).toEqual([{ id: roomId, ownerId: 'alice' }]);
+  });
+
+  it('作れなかったときは、D1 に行を残さない', async () => {
+    await createSetAs('alice');
+
+    const response = await createRoomAs('alice', { questionSetId: SOME_ID });
+
+    expect(response.status).toBe(404);
+    expect(await roomRows()).toEqual([]);
+  });
+});
+
+describe('部屋の一覧（ADR 0018）', () => {
+  it('自分の開いている部屋を、作った新しい順に、部屋の今の状態の要約と参加者の数つきで返す', async () => {
+    const setId = await createSetAs('alice');
+    const first = await createRoomIdAs('alice', setId);
+    const second = await createRoomIdAs('alice', setId);
+    await joinPlayer(roomStub(first), 'たろう');
+
+    const listed = await listRoomsAs('alice');
+
+    expect(listed.map((room) => room.roomId)).toEqual([second, first]);
+    expect(listed[1]).toMatchObject({
+      room: { title: input.title, questionCount: 2, phase: 'lobby', questionIndex: null },
+      participantCount: 1,
+    });
+    expect(Date.parse(listed[0]!.createdAt)).toBeGreaterThanOrEqual(Date.parse(listed[1]!.createdAt));
+  });
+
+  it('開いている部屋が無ければ、空の並びを返す', async () => {
+    expect(await listRoomsAs('alice')).toEqual([]);
+  });
+
+  it('ほかのホストの部屋は出さない（S1）', async () => {
+    const setId = await createSetAs('alice');
+    await createRoomIdAs('alice', setId);
+
+    expect(await listRoomsAs('mallory')).toEqual([]);
+  });
+
+  it('D1 の行が他人の部屋を指していても、部屋の DO が持ち主を確かめて出さず、その行を消す（S1）', async () => {
+    const setId = await createSetAs('alice');
+    const roomId = await createRoomIdAs('alice', setId);
+    // owner_id の外部キーを満たすよう、mallory の user の行を作っておく
+    await createSetAs('mallory');
+    // ふつうは起きない食い違い。D1 の絞り込みが外れたときの、DO の側の守りを確かめる
+    await createDb(env.DB).update(rooms).set({ ownerId: 'mallory' });
+    expect(await roomRows()).toEqual([{ id: roomId, ownerId: 'mallory' }]);
+
+    expect(await listRoomsAs('mallory')).toEqual([]);
+    expect(await roomRows()).toEqual([]);
+  });
+
+  it('終えた部屋は出さず、その行を D1 から消す。ほかの部屋の行は残す', async () => {
+    const setId = await createSetAs('alice');
+    const ended = await createRoomIdAs('alice', setId);
+    const open = await createRoomIdAs('alice', setId);
+    await endRoom(ended);
+
+    const listed = await listRoomsAs('alice');
+
+    expect(listed.map((room) => room.roomId)).toEqual([open]);
+    expect(await roomRows()).toEqual([{ id: open, ownerId: 'alice' }]);
+  });
+
+  it('ほかのホストの終えた部屋の行は、消さない（S1）', async () => {
+    const setId = await createSetAs('alice');
+    const roomId = await createRoomIdAs('alice', setId);
+    await endRoom(roomId);
+
+    await listRoomsAs('mallory');
+
+    expect(await roomRows()).toEqual([{ id: roomId, ownerId: 'alice' }]);
+  });
+
+  it('部屋の DO に尋ねられなかった行は、その回だけ省き、消さない', async () => {
+    const setId = await createSetAs('alice');
+    const open = await createRoomIdAs('alice', setId);
+    // idFromString が投げる ID で、DO への呼び出しの失敗の代わりにする
+    const broken = 'z'.repeat(64);
+    await createDb(env.DB).insert(rooms).values({ id: broken, ownerId: 'alice' });
+
+    const listed = await listRoomsAs('alice');
+
+    expect(listed.map((room) => room.roomId)).toEqual([open]);
+    expect((await roomRows()).map((row) => row.id)).toEqual([open, broken].sort());
+  });
+
+  it(`新しい${MAX_LISTED_ROOMS}部屋までを尋ねる`, async () => {
+    const setId = await createSetAs('alice');
+    for (let i = 0; i < MAX_LISTED_ROOMS + 1; i++) {
+      await createRoomIdAs('alice', setId);
+    }
+
+    expect(await listRoomsAs('alice')).toHaveLength(MAX_LISTED_ROOMS);
+  });
+
+  it('ログインしていなければ 401 を返す（S1）', async () => {
+    const response = await apiRequest('/rooms');
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: 'unauthorized' });
   });
 });
 

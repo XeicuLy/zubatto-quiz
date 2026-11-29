@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createDb } from './index';
-import { account, hostAllowlist, questions, questionSets, user } from './schema';
+import { account, hostAllowlist, questions, questionSets, rooms, user } from './schema';
 
 // マイグレーションは test/apply-migrations.ts で当たっている。
 // vitest-plugin はテストごとには D1 を戻さないので、テストの前に空にする（user を消すと問題セットと問題も消える）
@@ -31,7 +31,7 @@ const question = (setId: string, choices: string[], correctIndex = 0) => ({
 });
 
 describe('マイグレーション（ADR 0005）', () => {
-  it('Better Auth・問題セット・許可リストの表ができている', async () => {
+  it('Better Auth・問題セット・許可リスト・部屋の表ができている', async () => {
     const { results } = await env.DB.prepare(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name != 'd1_migrations' ORDER BY name",
     ).all<{ name: string }>();
@@ -41,6 +41,7 @@ describe('マイグレーション（ADR 0005）', () => {
       'host_allowlist',
       'question_sets',
       'questions',
+      'rooms',
       'session',
       'user',
       'verification',
@@ -218,5 +219,42 @@ describe('host_allowlist（ADR 0003）', () => {
       'cause.message',
       expect.stringMatching(/UNIQUE constraint failed/),
     );
+  });
+});
+
+describe('rooms（ADR 0018）', () => {
+  const ROOM_ID = 'a'.repeat(64);
+
+  beforeEach(async () => {
+    await insertUser('alice');
+  });
+
+  it('部屋の ID と持ち主を持ち、作った時刻が入る', async () => {
+    const before = Date.now();
+    const [room] = await db.insert(rooms).values({ id: ROOM_ID, ownerId: 'alice' }).returning();
+
+    expect(room).toMatchObject({ id: ROOM_ID, ownerId: 'alice' });
+    expect(room!.createdAt.getTime()).toBeGreaterThanOrEqual(before);
+  });
+
+  it('いない user.id は持ち主にできない', async () => {
+    await expect(db.insert(rooms).values({ id: ROOM_ID, ownerId: 'mallory' })).rejects.toHaveProperty(
+      'cause.message',
+      expect.stringMatching(/FOREIGN KEY constraint failed/),
+    );
+  });
+
+  it('user を消すと、その人の部屋の行も消える（ADR 0016）', async () => {
+    await db.insert(rooms).values({ id: ROOM_ID, ownerId: 'alice' });
+
+    await db.delete(user).where(eq(user.id, 'alice'));
+
+    expect(await db.select().from(rooms)).toEqual([]);
+  });
+
+  it('owner_id に索引がある', async () => {
+    const { results } = await env.DB.prepare("PRAGMA index_list('rooms')").all<{ name: string }>();
+
+    expect(results.map((row) => row.name)).toContain('rooms_owner_id_idx');
   });
 });

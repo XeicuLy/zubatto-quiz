@@ -32,7 +32,7 @@ async function openAdmin() {
   return router;
 }
 
-const rowOf = async (title: string) => (await screen.findByRole('heading', { level: 2, name: title })).closest('li')!;
+const rowOf = async (title: string) => (await screen.findByRole('heading', { level: 3, name: title })).closest('li')!;
 
 describe('問題セットの一覧（F7）', () => {
   it('保存した問題セットを、問題の数と更新した日（日本の時刻）と一緒に並べる', async () => {
@@ -47,6 +47,15 @@ describe('問題セットの一覧（F7）', () => {
       'href',
       `/admin/sets/${QUIZ.id}`,
     );
+  });
+
+  it('問題セットの並びに「問題セットの一覧」の見出しを付け、題名はその下の見出しにする（#337）', async () => {
+    stubFakeApi({ questionSets: [QUIZ] });
+
+    await openAdmin();
+
+    const list = await screen.findByRole('region', { name: '問題セットの一覧' });
+    expect(within(list).getByRole('heading', { level: 3, name: QUIZ.title })).toBeInTheDocument();
   });
 
   it('問題セットがまだなければ、作るよう促す', async () => {
@@ -122,7 +131,7 @@ describe('問題セットの一覧（F7）', () => {
 
     await waitFor(() => expect(screen.queryByRole('heading', { name: QUIZ.title })).not.toBeInTheDocument());
     expect(api.requestsTo('DELETE', `/api/question-sets/${QUIZ.id}`)).toHaveLength(1);
-    expect(screen.getByRole('heading', { level: 2, name: WELCOME.title })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: WELCOME.title })).toBeInTheDocument();
   });
 
   it('消せたら、消える行の中にあったフォーカスを、見出しへ移す', async () => {
@@ -171,7 +180,7 @@ describe('問題セットの一覧（F7）', () => {
     act(() => api.goOnline());
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(api.requestsTo('DELETE', `/api/question-sets/${QUIZ.id}`)).toHaveLength(0);
-    expect(screen.getByRole('heading', { level: 2, name: QUIZ.title })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: QUIZ.title })).toBeInTheDocument();
   });
 
   // 消しているあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、失敗しても戻らない（#331）

@@ -1,4 +1,4 @@
-import { decodeClientMessage, isHostCommand } from '@zubatto-quiz/protocol';
+import { decodeClientMessage, isHostCommand, type OpenRoom } from '@zubatto-quiz/protocol';
 import { DurableObject } from 'cloudflare:workers';
 
 import type { StoredQuestion } from '@/question-sets/repository';
@@ -18,6 +18,9 @@ import { readParticipants, readRoomSnapshot } from './snapshot';
 
 /** initialize に渡す値。部屋の作成で D1 から1回だけ読んだ、問題セットの全体（正解を含む）と持ち主 */
 export type RoomInit = { ownerId: string; title: string; questions: readonly StoredQuestion[] };
+
+/** summary が返す、一覧の1行のうち部屋の DO が知っている部分。部屋の ID と作った時刻は D1 の行にある */
+export type RoomSummary = Pick<OpenRoom, 'room' | 'participantCount'>;
 
 /**
  * 1部屋につき1つ作る Durable Object。部屋の状態・得点・回答の唯一の正本になる（ADR 0001）。
@@ -71,6 +74,29 @@ export class RoomDurableObject extends DurableObject<Env> {
         );
       }
     });
+  }
+
+  /**
+   * ホストの部屋の一覧（GET /api/rooms）が、行ごとに呼ぶ RPC（ADR 0018）。部屋の状態は D1 に写さず、ここで尋ねる。
+   *
+   * Worker は D1 を owner_id で絞ってから呼ぶが、ここでも持ち主を確かめる（S1 の二重の守り）。
+   * 部屋が無い・持ち主が違う・終えた部屋は、どれも同じ null にする。Worker は null の行を D1 から消す。
+   * 読むだけで書かないので、一覧を何度開いても部屋は変わらない
+   */
+  summary(ownerId: string): RoomSummary | null {
+    const { sql } = this.ctx.storage;
+    // initialize の済んでいない ID では、room の表が空で undefined になる
+    const room = sql
+      .exec<{ owner_id: string; ended_at: number | null }>('SELECT owner_id, ended_at FROM room')
+      .toArray()[0];
+
+    // 他人の部屋は、ない部屋と同じに見せる。終えた部屋も、もう戻れないので一覧に出さない
+    if (!room || room.owner_id !== ownerId || room.ended_at !== null) {
+      return null;
+    }
+
+    const { count } = sql.exec<{ count: number }>('SELECT count(*) AS count FROM participants').one();
+    return { room: readRoomSnapshot(sql), participantCount: count };
   }
 
   /**
