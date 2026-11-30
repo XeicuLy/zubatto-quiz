@@ -1,10 +1,10 @@
 import { MAX_CHOICES, MAX_LIMIT_MS, MIN_CHOICES, MIN_LIMIT_MS } from '@zubatto-quiz/protocol';
-import { useId, type Dispatch } from 'react';
+import { useId, useImperativeHandle, useRef, type Dispatch, type Ref } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/field';
 
-import type { DraftErrors, EditorAction, QuestionDraft } from './question-set-draft';
+import type { DraftErrors, EditorAction, QuestionDraft, QuestionField } from './question-set-draft';
 
 interface QuestionEditorProps {
   question: QuestionDraft;
@@ -15,6 +15,12 @@ interface QuestionEditorProps {
   /** 下書き全体の誤り。この問題の場所（questions.<index>.*）のものだけを出す */
   errors: DraftErrors;
   dispatch: Dispatch<EditorAction>;
+  /** 呼ぶ側が、操作や保存の誤りのあとに、この問題の中の欄へフォーカスを移すときに使う */
+  ref?: Ref<QuestionEditorHandle>;
+}
+
+export interface QuestionEditorHandle {
+  focus: (field: QuestionField) => void;
 }
 
 /** 選択肢の番号の丸。回答者画面の早押しパネルと同じ色にする。Tailwind はクラス名を文字のまま探すので、書き出しておく */
@@ -32,8 +38,22 @@ const choiceBadge = [
 const choiceExamples = ['例: 演歌', '例: アニソン', '例: 洋楽ロック', '例: 歌わない'] as const;
 
 /** 1問の編集（F4・F9）。問題文・2〜4個の選択肢・正解・制限時間を入れ、並べ替えと消すもここから行う */
-export function QuestionEditor({ question, index, count, errors, dispatch }: QuestionEditorProps) {
+export function QuestionEditor({ question, index, count, errors, dispatch, ref }: QuestionEditorProps) {
   const id = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const text = useRef<HTMLTextAreaElement>(null);
+  const choiceInputs = useRef<(HTMLInputElement | null)[]>([]);
+  const firstRadio = useRef<HTMLInputElement>(null);
+  const limit = useRef<HTMLInputElement>(null);
+  const moveUp = useRef<HTMLButtonElement>(null);
+  const moveDown = useRef<HTMLButtonElement>(null);
+  // Field は id を自分で作るので、欄は id ではなく ref で指す
+  useImperativeHandle(ref, () => ({
+    focus(field) {
+      const targets = { heading, text, correct: firstRadio, limit, moveUp, moveDown };
+      (typeof field === 'object' ? choiceInputs.current[field.choice] : targets[field].current)?.focus();
+    },
+  }));
   const number = index + 1;
   const errorOf = (place: string) => errors[`questions.${index}.${place}`];
   const hasError = Object.keys(errors).some((key) => key.startsWith(`questions.${index}.`));
@@ -47,13 +67,15 @@ export function QuestionEditor({ question, index, count, errors, dispatch }: Que
       className={`rounded-panel bg-card p-5 ${hasError ? 'border-2 border-destructive' : 'border border-border'}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h2 id={`${id}-heading`} className="text-heading font-bold">
+        {/* 前の問題を消したときの行き先。tabIndex={-1} で Tab の順番には入れず、スクリプトからだけ受ける */}
+        <h2 ref={heading} id={`${id}-heading`} tabIndex={-1} className="text-heading font-bold focus-target">
           第{number}問
         </h2>
         {/* 間はボタンの左右の余白（px-4）でとる。gap を足すと、下線の文字どうしが離れすぎる。
             -mx-4 で両端の余白を外へ出し、文字の端を見出しとカードの内側にそろえる */}
         <div className="-mx-4 flex items-center">
           <Button
+            ref={moveUp}
             variant="link"
             size="sm"
             aria-label={`第${number}問を上へ`}
@@ -63,6 +85,7 @@ export function QuestionEditor({ question, index, count, errors, dispatch }: Que
             上へ
           </Button>
           <Button
+            ref={moveDown}
             variant="link"
             size="sm"
             aria-label={`第${number}問を下へ`}
@@ -85,6 +108,7 @@ export function QuestionEditor({ question, index, count, errors, dispatch }: Que
 
       <Field label="問題文" error={textError} className="mt-item">
         <Textarea
+          ref={text}
           rows={2}
           value={question.text}
           placeholder="例: 部長の十八番は？"
@@ -125,6 +149,9 @@ export function QuestionEditor({ question, index, count, errors, dispatch }: Que
                   </span>
                   {/* 見えるラベルは番号の丸なので、Field の外に置いて aria-label で名付け、誤りも自分でつなぐ */}
                   <Input
+                    ref={(element) => {
+                      choiceInputs.current[choiceIndex] = element;
+                    }}
                     aria-label={`選択肢${choiceNumber}`}
                     value={choice}
                     placeholder={choiceExamples[choiceIndex]}
@@ -137,6 +164,7 @@ export function QuestionEditor({ question, index, count, errors, dispatch }: Que
                       className={`flex shrink-0 items-center gap-1.5 text-note ${question.correctIndex === choiceIndex ? 'font-bold' : ''}`}
                     >
                       <input
+                        ref={choiceIndex === 0 ? firstRadio : undefined}
                         type="radio"
                         name={`${id}-correct`}
                         aria-label={`選択肢${choiceNumber}を正解にする`}
@@ -185,6 +213,7 @@ export function QuestionEditor({ question, index, count, errors, dispatch }: Que
         {/* Input は context からつなぎを受け取るので、単位と並べるために包んでもよい */}
         <div className="flex items-center gap-related">
           <Input
+            ref={limit}
             type="number"
             inputMode="numeric"
             min={MIN_LIMIT_MS / 1000}

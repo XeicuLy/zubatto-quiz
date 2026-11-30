@@ -31,7 +31,9 @@ export function GuidePage() {
       <Link to="/" className="font-logo text-heading">
         ズバクイ
       </Link>
-      <h1 className="mt-related text-display font-bold">使い方</h1>
+      <h1 tabIndex={-1} className="mt-related text-display font-bold focus-target">
+        使い方
+      </h1>
       <p className="mt-item max-w-[60ch] text-body text-muted-foreground">
         ズバクイは、早く正解するほど点が高くなるクイズです。ホストが問題を映して進め、回答者は自分のスマホで答えます。
       </p>

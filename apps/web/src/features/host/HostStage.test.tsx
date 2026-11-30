@@ -186,6 +186,9 @@ describe('締切のあと（F13・F14・F15）', () => {
 
   it('結果がまだ届いていなければ、集計していることを出して読み上げる', async () => {
     render(<Announcer />);
+    // 進行の帯のボタンにフォーカスがあるときのこと。落ちていれば、文がフォーカスを拾って読まれる（StatusScreen.test.tsx）
+    render(<button type="button">進行の帯のボタン</button>);
+    screen.getByRole('button', { name: '進行の帯のボタン' }).focus();
     renderStage(room('revealed'), question({ choices: CHOICES }));
 
     expect(screen.getByText('結果を集計しています', { selector: 'p' })).toBeInTheDocument();

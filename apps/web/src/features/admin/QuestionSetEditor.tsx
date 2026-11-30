@@ -1,6 +1,7 @@
-import { Link, useLocation, useRouterState } from '@tanstack/react-router';
+import { Link, useLocation, useMatch, useRouterState } from '@tanstack/react-router';
 import { MAX_QUESTIONS, type QuestionSetDetail } from '@zubatto-quiz/protocol';
 import { useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -12,10 +13,14 @@ import {
   editorReducer,
   emptyDraft,
   errorSummaryOf,
+  firstErrorFocus,
+  focusAfter,
   newQuestionKey,
+  type EditorAction,
   validateDraft,
+  type EditorFocus,
 } from './question-set-draft';
-import { QuestionEditor } from './QuestionEditor';
+import { QuestionEditor, type QuestionEditorHandle } from './QuestionEditor';
 import { useHeightVariable } from './use-height-variable';
 import { type SaveIntent, useQuestionSetSave } from './use-question-set-save';
 
@@ -42,12 +47,21 @@ export function QuestionSetEditor({ initial }: QuestionSetEditorProps) {
   const [showErrors, setShowErrors] = useState(false);
   const { save, dirty, blocker, isPending, error } = useQuestionSetSave({ setId: initial?.id, draft });
   const saveButton = useRef<HTMLButtonElement>(null);
+  const titleInput = useRef<HTMLInputElement>(null);
+  // 問題ごとの欄へフォーカスを移す口。key で引くので、並べ替えや削除のあとでも同じ問題を指す
+  const questionEditors = useRef(new Map<string, QuestionEditorHandle>());
   const saveBar = useRef<HTMLDivElement>(null);
   useHeightVariable(saveBar, '--fixed-bar-height');
   const focusSave = useLocation({ select: (location) => location.state.focusSave === true });
   // 保存して移るあいだ（移った先の loader が読んでいるあいだ）も、この画面は残る。ここで打った分は、保存済みとして移り始めたあとなので
-  // 確かめも出ずに消える。移り終えるまで、画面ごと inert にして打てなくする。保存せずに離れるときも、打った分は消えるので同じにする
-  const leaving = useRouterState({ select: (state) => state.status === 'pending' });
+  // 確かめも出ずに消える。移り終えるまで、画面ごと inert にして打てなくする。保存せずに離れるときも、打った分は消えるので同じにする。
+  // 行き先（state.location）がこの画面の経路と違うあいだだけにする。移った先の画面も、描いた時点ではまだ pending を読むので、
+  // pending だけで決めると自分まで inert になる。ブラウザは inert の中へフォーカスを移せず、「保存する」へのフォーカス（focusSave）も、
+  // 画面を移ったあとの見出しへのフォーカスも黙って失敗する（#334）
+  const ownPath = useMatch({ strict: false, select: (match) => match.pathname });
+  const leaving = useRouterState({
+    select: (state) => state.status === 'pending' && state.location.pathname !== ownPath,
+  });
 
   // 新しい問題セットを「保存する」で作ると、この画面へ置き換えて移り、画面が作り直される。押したボタンは消えるので、
   // 同じ場所にある「保存する」へフォーカスを移し、続けて書けるようにする。もう一度押されても書き換える（PUT）だけ。
@@ -62,12 +76,35 @@ export function QuestionSetEditor({ initial }: QuestionSetEditorProps) {
   const errors = showErrors && !validation.ok ? validation.errors : {};
   const errorSummary = errorSummaryOf(errors);
 
-  function handleSave(intent: SaveIntent) {
-    setShowErrors(true);
-    // 誤りがあれば、どちらのボタンでも送らず、移らない
-    if (!validation.ok) {
+  function focusOn(target: EditorFocus | null) {
+    if (target === 'title') {
+      titleInput.current?.focus();
+    } else if (target !== null) {
+      questionEditors.current.get(target.key)?.focus(target.field);
+    }
+  }
+
+  // 編集の操作。押したボタンが消えるか押せなくなる操作と、足す操作では、描いてから行き先へフォーカスを移す（focusAfter）。
+  // 欄に打つ操作は行き先がないので、flushSync を通さない
+  function edit(action: EditorAction) {
+    const target = focusAfter(draft, action);
+    if (target === null) {
+      dispatch(action);
       return;
     }
+    flushSync(() => dispatch(action));
+    focusOn(target);
+  }
+
+  function handleSave(intent: SaveIntent) {
+    // 誤りがあれば、どちらのボタンでも送らず、移らない。誤りを描いてから、上から最初の誤りの欄へフォーカスを移す。
+    // 欄の誤りは説明としてつながっているので、移った先で読まれ、そのまま直せる。長い問題セットでも欄を探さずに済む
+    if (!validation.ok) {
+      flushSync(() => setShowErrors(true));
+      focusOn(firstErrorFocus(draft, validation.errors));
+      return;
+    }
+    setShowErrors(true);
     save(validation.input, intent);
   }
 
@@ -81,11 +118,14 @@ export function QuestionSetEditor({ initial }: QuestionSetEditorProps) {
         <Link to="/admin" className="font-bold underline focus-visible:outline-2 focus-visible:outline-ring">
           問題セットの一覧に戻る
         </Link>
-        <h1 className="mt-6 text-title font-bold">{initial === undefined ? '問題セットを作る' : '問題セットの編集'}</h1>
+        <h1 tabIndex={-1} className="mt-6 text-title font-bold focus-target">
+          {initial === undefined ? '問題セットを作る' : '問題セットの編集'}
+        </h1>
 
         <Field label="問題セットの名前" error={errors.title} className="mt-cluster">
           {/* 一覧やホストの画面に出る名前なので、問題の入力欄より大きく太く出す */}
           <Input
+            ref={titleInput}
             value={draft.title}
             placeholder="例: 2026 内輪クイズ"
             onChange={(event) => dispatch({ type: 'setTitle', title: event.target.value })}
@@ -97,11 +137,20 @@ export function QuestionSetEditor({ initial }: QuestionSetEditorProps) {
           {draft.questions.map((question, index) => (
             <QuestionEditor
               key={question.key}
+              ref={(handle) => {
+                if (handle === null) {
+                  return;
+                }
+                questionEditors.current.set(question.key, handle);
+                return () => {
+                  questionEditors.current.delete(question.key);
+                };
+              }}
               question={question}
               index={index}
               count={draft.questions.length}
               errors={errors}
-              dispatch={dispatch}
+              dispatch={edit}
             />
           ))}
         </ol>
@@ -110,7 +159,7 @@ export function QuestionSetEditor({ initial }: QuestionSetEditorProps) {
           // 破線: まだない問題の置き場所に見せる
           <Button
             variant="outline"
-            onClick={() => dispatch({ type: 'addQuestion', key: newQuestionKey() })}
+            onClick={() => edit({ type: 'addQuestion', key: newQuestionKey() })}
             className="mt-6 w-full border-dashed"
           >
             問題を追加
