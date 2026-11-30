@@ -720,6 +720,21 @@ describe('進行の画面を離れるとき（#337・ADR 0018）', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
   });
 
+  it('確かめているあいだに接続が切れて画面が作り直されたら、止めていた移動を取り消し、進行の画面に留まる', async () => {
+    stubFakeApi();
+    const { server, router } = await openHostPage(HOST_PATH, recordSounds(), fromList());
+    acceptHost(server);
+    pressBack();
+    await leaveDialog();
+
+    // つなぎ直しに入ると、HostConnectionNotice の木の形が変わり、確かめを出していた画面ごと作り直される
+    act(() => server.latest.closeFromServer(1006));
+
+    await waitFor(() => expect(window.location.pathname).toBe(HOST_PATH));
+    expect(router.state.location.pathname).toBe(HOST_PATH);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
   it('部屋が終わったあとは、確かめずに一覧へ戻れる', async () => {
     stubFakeApi();
     const { server, router } = await openHostPage(HOST_PATH, recordSounds(), fromList());

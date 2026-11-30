@@ -61,13 +61,19 @@ function HostScreen({
   const wasBlocked = useRef(false);
   const { reset } = blocker;
 
-  // 確かめているあいだに止めなくてよくなったら（最終ランキングのあとに別のタブで部屋が終わった、など）、止めていた移動を取り消す。
-  // disabled は blocker の登録を外すだけで、止めた移動の Promise は解かないので、放っておくと blocked のまま残る。
-  // 描画では先に確かめの帯を外し、終わったことの帯などを出す。移らずに留まるのは、選んでいる途中で勝手に画面を変えないため
+  // 確かめているあいだに止めなくてよくなったら、止めていた移動を取り消す。次の2つがある。
+  // - 画面が残る: 最終ランキングのあとに別のタブで部屋が終わった。disabled は blocker の登録を外すだけで、止めた移動の Promise は解かない
+  // - 画面ごと消える: つなぎ直しや途中で部屋が終わると、HostConnectionNotice の木の形が変わり、この画面が作り直される。新しい画面の blocker は何も止めていない
+  // どちらも放っておくと、URL は戻った先、画面は進行のまま残る。描画では先に確かめの帯を外す。移らずに留まるのは、選んでいる途中で勝手に画面を変えないため。
+  // 「離れる」（proceed）や「進行に戻る」のあとに cleanup の reset が呼ばれても、解いた Promise をもう一度解くだけで、何も起きない
   useEffect(() => {
-    if (leaveUnguarded && blocked) {
+    if (!blocked) {
+      return undefined;
+    }
+    if (leaveUnguarded) {
       reset?.();
     }
+    return () => reset?.();
   }, [leaveUnguarded, blocked, reset]);
 
   // 「進行に戻る」で帯が操作に戻ると、押したボタンは消え、フォーカスが body に落ちる。いま映している段階の見出しで拾う。
