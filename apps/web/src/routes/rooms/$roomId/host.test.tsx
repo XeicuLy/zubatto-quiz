@@ -625,12 +625,16 @@ describe('進行の画面を離れるとき（#337・ADR 0018）', () => {
 
   /**
    * 一覧から部屋を作って移ってきた形にする。戻ると一覧へ出る。
-   * ブラウザの「戻る」は、TanStack Router がブラウザの履歴の popstate の中で止めるので、メモリの履歴では止まらない。jsdom の履歴を使う
+   * ブラウザの「戻る」は、TanStack Router がブラウザの履歴の popstate の中で止めるので、メモリの履歴では止まらない。jsdom の履歴を使う。
+   * 進行の画面へは、TanStack の履歴の push で移る。pushState で直に積むと、どちらの項目にも TanStack の番号が付かず（どちらも0）、
+   * 止めた「戻る」を取り消すときに go(0) になって、ブラウザの履歴の位置が戻らない
    */
   const fromList = () => {
     window.history.replaceState(null, '', '/admin');
-    window.history.pushState(null, '', HOST_PATH);
-    return createBrowserHistory();
+    const history = createBrowserHistory();
+    history.push(HOST_PATH);
+    history.flush();
+    return history;
   };
 
   /** ブラウザの「戻る」を押す */
@@ -671,6 +675,8 @@ describe('進行の画面を離れるとき（#337・ADR 0018）', () => {
     expect(await screen.findByRole('button', { name: '第1問を出す' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: '内輪クイズ' })).toHaveFocus();
     expect(router.state.location.pathname).toBe(HOST_PATH);
+    // ブラウザの履歴の位置も、進行の画面へ戻っている
+    await waitFor(() => expect(window.location.pathname).toBe(HOST_PATH));
     expect(server.latest.readyState).toBe(WebSocket.OPEN);
   });
 
@@ -683,7 +689,35 @@ describe('進行の画面を離れるとき（#337・ADR 0018）', () => {
     fireEvent.click(within(await leaveDialog()).getByRole('button', { name: '離れる' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
+    expect(window.location.pathname).toBe('/admin');
     await waitFor(() => expect(server.latest.readyState).toBe(WebSocket.CLOSED));
+  });
+
+  it('最終ランキングで確かめているあいだに、別のタブで部屋が終わったら、確かめを閉じて終わったことの帯を出す', async () => {
+    stubFakeApi();
+    const { server, router } = await openHostPage(HOST_PATH, recordSounds(), fromList());
+    act(() => {
+      server.latest.open();
+      server.latest.emit({ type: 'hostReady', room: { ...ROOM, phase: 'final', questionIndex: 9 } });
+      server.latest.emit({ type: 'participants', participants: [TARO] });
+      server.latest.emit({
+        type: 'finalRanking',
+        questionCount: 10,
+        entries: [{ ...TARO, rank: 1, totalScore: 1000 }],
+      });
+    });
+    pressBack();
+    await leaveDialog();
+
+    // 最終ランキングのあとに終わると、HostConnectionNotice は画面を作り直さずに残す。止めていた移動も、ここで取り消す
+    act(() => server.latest.closeFromServer(CLOSE_CODES.room_ended));
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(screen.getByText('この部屋は終わりました', { selector: 'p' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(HOST_PATH);
+    // 終わったあとは止めないので、一覧へのリンクでそのまま離れられる
+    fireEvent.click(screen.getByRole('link', { name: '問題セットの一覧に戻る' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
   });
 
   it('部屋が終わったあとは、確かめずに一覧へ戻れる', async () => {

@@ -1,7 +1,7 @@
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { QuestionSetSummary } from '@zubatto-quiz/protocol';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createAppRouter } from '@/router';
 
@@ -73,6 +73,35 @@ describe('部屋を作る（F1）', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(secondRoom));
 
     expect(visited.filter((path) => path.startsWith('/rooms/'))).toEqual([secondRoom]);
+  });
+
+  it('部屋の作成の応答を待つあいだに一覧を離れて戻っても、作れたら進行中の部屋に出る（#337）', async () => {
+    stubFakeApi({ questionSets: [QUIZ] });
+    // 部屋の作成だけ、サーバーが受け取る前で止める。一覧へ戻って部屋の一覧を読んだ時点では、まだ部屋が無い
+    const fakeFetch = globalThis.fetch;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST' && String(input).endsWith('/api/rooms')) {
+        await held;
+      }
+      return fakeFetch(input, init);
+    });
+    const { router, row } = await openAdmin();
+
+    fireEvent.click(within(row).getByRole('button', { name: '部屋を作る' }));
+    await act(() => router.navigate({ to: '/' }));
+    await act(() => router.navigate({ to: '/admin' }));
+    await setRowOf(QUIZ.title);
+    expect(screen.queryByRole('region', { name: '進行中の部屋' })).toBeNull();
+    release();
+
+    // 押した部品は消えているので移らないが、一覧は読み直して、できた部屋を出す
+    const openRooms = await screen.findByRole('region', { name: '進行中の部屋' });
+    expect(within(openRooms).getByRole('heading', { level: 3, name: QUIZ.title })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/admin');
   });
 
   // オフラインで押した mutation を止めておくと、つながったときに勝手に送られ、押した覚えのない時に画面が変わる（#332）

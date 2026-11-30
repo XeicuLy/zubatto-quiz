@@ -1,6 +1,6 @@
 import { useBlocker } from '@tanstack/react-router';
 import type { HostCommand } from '@zubatto-quiz/protocol';
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useStore } from 'zustand';
 
 import { roomEndOf } from '@/shared/results/room-end';
@@ -55,13 +55,20 @@ function HostScreen({
   // 部屋が開いているうちに離れかけたら確かめる（#337・ADR 0018）。経路の移動とブラウザの「戻る」は帯で、タブを閉じるのは beforeunload で。
   // 部屋が届く前は帯を出す場所が無く、つなぎ直しているあいだは画面が inert で帯を押せないので、止めない。
   // 部屋が終わったか断られて閉じたら、戻れる部屋が無いので止めない
-  const blocker = useBlocker({
-    shouldBlockFn: blockLeaving,
-    disabled: connection !== 'open' || room === null,
-    withResolver: true,
-  });
+  const leaveUnguarded = connection !== 'open' || room === null;
+  const blocker = useBlocker({ shouldBlockFn: blockLeaving, disabled: leaveUnguarded, withResolver: true });
   const blocked = blocker.status === 'blocked';
   const wasBlocked = useRef(false);
+  const { reset } = blocker;
+
+  // 確かめているあいだに止めなくてよくなったら（最終ランキングのあとに別のタブで部屋が終わった、など）、止めていた移動を取り消す。
+  // disabled は blocker の登録を外すだけで、止めた移動の Promise は解かないので、放っておくと blocked のまま残る。
+  // 描画では先に確かめの帯を外し、終わったことの帯などを出す。移らずに留まるのは、選んでいる途中で勝手に画面を変えないため
+  useEffect(() => {
+    if (leaveUnguarded && blocked) {
+      reset?.();
+    }
+  }, [leaveUnguarded, blocked, reset]);
 
   // 「進行に戻る」で帯が操作に戻ると、押したボタンは消え、フォーカスが body に落ちる。いま映している段階の見出しで拾う。
   // reset は止めた移動の Promise を解くだけで、帯が戻るのはそのあとの描画なので、押したときではなく、戻った描画のあとに移す
@@ -131,7 +138,7 @@ function HostScreen({
           headingRef={headingRef}
         />
       )}
-      {blocked ? (
+      {blocked && !leaveUnguarded ? (
         <HostLeaveBar onLeave={() => blocker.proceed?.()} onStay={() => blocker.reset?.()} />
       ) : ended ? (
         <HostEndedBar />
