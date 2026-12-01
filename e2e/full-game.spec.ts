@@ -93,7 +93,7 @@ test('ホストが問題セットを作って部屋を開き、2人が最後ま�
   await expect(row).toContainText(`${QUESTIONS.length}問`);
   await row.getByRole('button', { name: '部屋を作る' }).click();
   await expect(host.page).toHaveURL(/\/rooms\/[0-9a-f]{64}\/host$/);
-  await expect(host.page.getByRole('heading', { name: TITLE })).toBeVisible();
+  await expect(host.page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
   const joinUrl = await host.page.getByRole('link', { name: '回答者としても参加する' }).getAttribute('href');
   expect(joinUrl).toMatch(/^http:\/\/localhost:4173\/r\/[0-9a-f]{64}$/);
 

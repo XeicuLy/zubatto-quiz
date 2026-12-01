@@ -55,7 +55,7 @@ async function openLobby(browser: Browser) {
   });
   const host = await context.newPage();
   await host.goto(`/rooms/${room.roomId}/host`);
-  await expect(host.getByRole('heading', { name: TITLE })).toBeVisible();
+  await expect(host.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
   return { context, host, roomId: room.roomId };
 }
 
