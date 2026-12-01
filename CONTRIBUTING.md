@@ -6,7 +6,7 @@
 
 1. 何を変えるかを Issue に書く。設計の判断が要るときは、先に ADR（`docs/adr/`）で決める
 2. main からブランチを作る。名前は `feature/issues/<Issue の番号>` にする
-3. 変える。開発環境の作り方は [README](README.md#開発環境を作る) にある
+3. 変える。開発環境の作り方は [README](README.md#開発環境を作る) にある。使えるコマンドは `make` だけを打つと一覧で出る
 4. push の前に `make check` を通す。CI と同じ確認（整形・lint・型チェック・テスト）をまとめて走らせる。画面や部屋の流れを変えたら、`make e2e` も通す
 5. main への PR を出す。題名は下の「PR の題名とコミットメッセージ」の形にし、本文に `closes #<Issue の番号>` を書く
 6. CI の `ci`・`e2e`・`pr-title` が通ったら、squash でマージする。どれかが通らない PR は、誰もマージできない（[main のルールセット](docs/runbooks/branch-protection.md)）。マージしただけでは、版もデプロイも動かない（[deploy.md](docs/runbooks/deploy.md)）

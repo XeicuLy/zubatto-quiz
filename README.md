@@ -40,12 +40,15 @@ Cloudflare の無料プランの上で、TypeScript だけで動く。画面の 
 
 ### よく使うコマンド
 
+`make` だけを打つと、使えるコマンドの一覧がグループごとに出る（`make help` と同じ）。make は日々の近道で、正本は `package.json` の pnpm のスクリプト（手順書と CI は pnpm のコマンドを書く）。
+
 ```sh
+make                # コマンドの一覧
 make dev            # 開発用のサーバー（ローカルの D1 にマイグレーションを当ててから vite dev）
 make check          # CI と同じ確認（整形・lint・型チェック・テスト）をまとめて走らせる
 make e2e            # 通しの E2E（Playwright）。ホストのログインから最終ランキングまで
-pnpm run fmt        # 整形する
-pnpm run test       # すべてのテスト
+make fmt            # 整形する
+make test           # すべてのテスト
 pnpm exec vitest run --project <名前>   # 1つのパッケージのテスト（api・api-bundle・web・protocol・scoring・loadtest・docs など）
 ```
 
