@@ -55,25 +55,34 @@ describe('全体の守りの登録', () => {
   });
 });
 
+/**
+ * 守りが断った応答は、テキストで返す。JSON の 403 forbidden は「管理者でない」の意味に取っておく（ADR 0014）ので、
+ * 守りを経路ごとに作り直して JSON で返すと、画面と Go 版が2つの 403 を見分けられなくなる
+ */
+const expectText = (response: Response) => expect(response.headers.get('content-type')).toMatch(/^text\/plain\b/);
+
 describe.each(writeOperations)('%s', (operation) => {
-  it('よそのオリジンからの要求は 403 で断る', async () => {
+  it('よそのオリジンからの要求は、テキストの 403 で断る', async () => {
     const response = await send(operation, { origin: 'https://evil.example' });
 
     expect(response.status).toBe(403);
+    expectText(response);
   });
 
-  it('Origin のない要求は 403 で断る', async () => {
+  it('Origin のない要求は、テキストの 403 で断る', async () => {
     const response = await send(operation, {});
 
     expect(response.status).toBe(403);
+    expectText(response);
   });
 
-  it('上限を1バイト超える本文は 413 で断る', async () => {
+  it('上限を1バイト超える本文は、テキストの 413 で断る', async () => {
     const path = operation.split(' ')[1] ?? '';
 
     const response = await send(operation, { origin: ORIGIN }, ' '.repeat(maxBodyBytes(concretePath(path)) + 1));
 
     expect(response.status).toBe(413);
+    expectText(response);
   });
 
   it('同じオリジンの小さな本文は、守りを通って経路まで届く', async () => {

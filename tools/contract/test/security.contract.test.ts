@@ -370,6 +370,14 @@ describe.skipIf(!origin)('安全の約束', { timeout: 30_000 }, () => {
       expect(response.headers.get('cache-control')).toBe('no-store');
     };
 
+    /**
+     * 守りが断った 403・413 は、テキストで返す。管理者の経路の 403（AdminForbidden）は JSON の forbidden（管理者でない）も許すので、
+     * validateResponse だけでは、Origin の拒否を JSON で返す実装も通ってしまう。Content-Type の charset は除いて比べる（ADR 0014・0017）
+     */
+    const expectTextPlain = (response: Response) => {
+      expect(response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()).toBe('text/plain');
+    };
+
     it.each(bodyLimitedOperations())(
       '$operation は、よそのオリジンと Origin のない要求を、管理者のログインがあっても 403 で断る',
       async ({ operation }) => {
@@ -378,6 +386,7 @@ describe.skipIf(!origin)('安全の約束', { timeout: 30_000 }, () => {
         for (const headers of [{ Origin: 'https://evil.example' }, {}] as Record<string, string>[]) {
           const response = await send(operation, admin, headers);
           expect(response.status).toBe(403);
+          expectTextPlain(response);
           expectGuardHeaders(response);
           await validateResponse(operation, response);
         }
@@ -392,6 +401,7 @@ describe.skipIf(!origin)('安全の約束', { timeout: 30_000 }, () => {
         const response = await send(operation, admin, { Origin: origin }, ' '.repeat(limit + 1));
 
         expect(response.status).toBe(413);
+        expectTextPlain(response);
         expectGuardHeaders(response);
         await validateResponse(operation, response);
       },
