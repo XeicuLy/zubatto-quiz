@@ -13,6 +13,26 @@
 - `GET /api/health` は `{ ok: true }` を返すだけの、生きているかの確かめ
 - `apps/api` は `workers_dev: false` と `preview_urls: false` にしている。本番の最中は `apps/api` をデプロイしない。部屋の WebSocket が切れるため
 
+## HTTP の守り
+
+API の全体にかける守りは、`http/guards.ts` の `apiGuards` の1か所に置く（[ADR 0017](../adr/0017-throttle-in-api-worker.md) の H1）。`index.ts` で、どのルートよりも先に `app.use(...apiGuards)` で登録する。ルートごとに書くと、ルートを足したときの付け忘れが黙って通るためである。3つの middleware を、次の順に通す。
+
+| 順  | middleware                | すること                                                                                                                                                                                                                      |
+| --- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `responseHeaders`         | `await next()` のあとで、全応答に `X-Content-Type-Options: nosniff` と `Cache-Control: no-store` を付ける。いちばん外なので、下の 403・413 とない経路の 404 にも付く。WebSocket の握手の 101 は DO が作った応答なので触らない |
+| 2   | `requireSameOriginWrites` | GET・HEAD でない要求は、`Origin` が `new URL(c.req.url).origin` と同じでなければ、テキストの 403 で断る。`Origin` がない要求も断る                                                                                            |
+| 3   | `limitBody`               | 本文を `maxBodyBytes(path)` までにし、超えたら Hono の `bodyLimit` のテキストの 413 で断る。`/api/question-sets` の下は 256 KiB、ほかは 4 KiB                                                                                 |
+
+- Origin の確認は、本文の形を問わない。Hono の `csrf()` はフォームの形の本文（と Content-Type のない要求）しか見ないので、JSON の書き込みはここが守る（所見 A13）。前は、SameSite=Lax と、CORS を返さないので preflight で止まることに頼っていた
+- `/api/auth/*` にもかける。非 GET はどれも画面から送る（ログインの開始とログアウト）ので、Better Auth 自身の確認と二重になるが、Better Auth が確かめる条件に頼らずに済む。GitHub からの callback は GET なので当たらない
+- WebSocket の入口は GET なので、ここでは Origin を見ない。`routes/ws.ts` の `requireSameOrigin` が、同じ `isSameOrigin` で確かめる
+- 本文の上限は、zod も Better Auth も本文を丸ごと読んでから検査するので、その前に止めるためにある。Better Auth の `scopes` は `z.array(z.string())` と長さの上限がなく、zod は不正な要素の数だけ誤りを作るので（4.6.7 でも同じ。2026-11-07 に確かめた）、ログインの前でも大きな本文で CPU とメモリを使わせられる。問題セットの正当な最大は約140 KB。`Content-Length` のない本文も、読みながら数えて止める。gzip の本文は展開しないので、数えるのは届いたバイト数
+- 403 と 413 の本文は、`csrf()` と同じテキストにする。JSON の 403 `forbidden` は「管理者でない」の意味に取っておく（[ADR 0014](../adr/0014-keep-api-contract-with-admin-routes.md)）。正しい画面の操作では起きないので、画面は状態コードで見分ける
+- Go 版（[ADR 0008](../adr/0008-go-migration-hosting.md)）にも同じ守りを求めるので、`openapi.json` の非 GET の操作に 403 と 413（`PayloadTooLarge`）と、本文の上限の `x-body-limit-bytes` を書き、ヘッダーは `info.description` に書く。`maxBodyBytes` と `x-body-limit-bytes` の一致は `test/route-guards.test.ts` が、Go 版を含むサーバーが同じ守りを持つことは契約テストの `security.contract.test.ts` が確かめる
+- `test/route-guards.test.ts` は `app.routes` の非 GET の操作をすべてたどり、よそのオリジンと `Origin` のない要求が 403、上限を1バイト超える本文が 413、同じオリジンの小さな本文が守りを通ることと、`apiGuards` が最初の3つの `ALL /api/*` として登録されていることを確かめる。境目の値と応答のヘッダーは `src/http/guards.test.ts` が確かめる
+- 非 GET の `Origin` を求めるので、curl などで手で書き込みを試すときは `Origin` を付ける。テストも、ログインしていないことを確かめる要求に `Origin` を付ける
+- 静的ファイル（画面）のヘッダーは `apps/web/public/_headers` が付ける（[frontend.md](frontend.md#静的ファイルのヘッダー)）。`_headers` は Worker の応答に効かないので、API の応答のヘッダーはここで付ける
+
 ## 問題セットと部屋を作る
 
 - 問題セットは D1 に置き、`owner_id` で持ち主ごとに分ける（[ADR 0002](../adr/0002-question-set-storage-and-room-handoff.md)）。D1 を読み書きする層は、どれも `owner_id` を必須の引数に取る
@@ -22,7 +42,7 @@
 - `POST /api/rooms`（`routes/rooms.ts`）は、`getQuestionSet` で問題セットを読み、`newUniqueId()` で DO を作り（S3。`idFromName` は使わない）、`initialize` の RPC を呼ぶ。この RPC は2回目の呼び出しを断り、部屋の行と問題を1つの `transactionSync` で書く。応答は `roomId`（`id.toString()` の16進64文字）と `joinUrl`（`BETTER_AUTH_URL` + `/r/:roomId`）を返す
 - 作った部屋は、`initialize` が済んだあとに D1 の `rooms` に持ち主の行として入れる（`rooms/repository.ts` の `addRoom`、[ADR 0018](../adr/0018-list-open-rooms-in-d1.md)）。順が逆だと、`initialize` が失敗したときに、一覧が初期化されていない ID へ RPC を送り、空の DO を作ってしまう。行が持つのは部屋の ID・`owner_id`・作った時刻だけで、題名・段階・参加者・終わったかは写さない（部屋の正本は DO）
 - `GET /api/rooms` は、自分の行を作った新しい順に `MAX_LISTED_ROOMS`（20）行まで読み、行ごとに部屋の DO の `summary(ownerId)` を `Promise.allSettled` で並べて呼ぶ。`summary` は、部屋が無い・持ち主が違う・終えた部屋で `null` を返し（D1 で絞ったうえで、DO でも持ち主を確かめる。S1）、ほかは `hostReady` と同じ部屋の要約と参加者の数を返す。`null` の行は、その場で `owner_id` 付きで D1 から消す（`deleteRooms`）。RPC が失敗した行は、消さずにその回だけ省く。行ごとに DO の要求を1回使うので、20行で止める（ADR 0017 の枠）
-- cookie で認証して状態を変えるルートは `.use(csrf(), requireHost)` を使う。`csrf()` を先に置くのは、セッションを読む前に断るため。`csrf()` は `Content-Type` のないリクエスト（本文のない `DELETE`）を `text/plain` として扱うので、テストではブラウザと同じく `Origin` と `Sec-Fetch-Site: same-origin` を送る
+- cookie で認証して状態を変えるルートは `.use(csrf(), requireHost)` を使う。`csrf()` を先に置くのは、セッションを読む前に断るため。`csrf()` は `Content-Type` のないリクエスト（本文のない `DELETE`）を `text/plain` として扱うので、テストではブラウザと同じく `Origin` と `Sec-Fetch-Site: same-origin` を送る。`csrf()` が見るのはフォームの形の本文だけで、JSON の書き込みの Origin は、その前の全体の守りが確かめる（[HTTP の守り](#http-の守り)）
 
 ## ホストの認証
 
@@ -46,12 +66,12 @@
 - 管理者の印は `host_allowlist.is_admin` に持つ（[ADR 0013](../adr/0013-host-admin-role.md)）。許可リストの行にあるので、管理者は必ずホストになる。印はコマンドでだけ付け外しする（[host-allowlist.md](../runbooks/host-allowlist.md#管理者)）。`auth/allowlist.ts` の `isAllowedUser`・`isAllowedSession`・`isAdminUser` は、同じ `account` と `host_allowlist` の join（`provider_id = 'github'` で絞る）を使い、`isAllowedSession` は時刻の、`isAdminUser` は `is_admin` の条件を足すだけにしている
 - 管理者だけの経路は `.use(csrf(), requireHost, requireAdmin)` を使う。`auth/require-admin.ts` の `requireAdmin` は、`requireHost` が決めた `ownerId` で、要求のたびに `isAdminUser` を D1 に問い合わせる。キャッシュしないので、印を外せば同じセッションでも次の要求から断る。管理者でないホストには 403 `{ "error": "forbidden" }` を返す。経路は `GET /api/me` と画面から分かるので、S1 の 404 では隠さない
 - `/api/admin/hosts`（`routes/admin-hosts.ts`）で、管理者がホストの一覧・追加・外すを行う。D1 には `hosts/repository.ts` だけを通して触る
-  - 追加: 本文の `login` を protocol の `githubLoginSchema`（英数字とハイフン、1〜39文字）で確かめ、`github/lookup-user.ts` の `lookupGithubUser` で数値の ID に変える。これが Worker から外へ `fetch` する唯一の経路で、送り先は `https://api.github.com/users/` に固定し、名前は形を確かめ直してから `encodeURIComponent` で入れる。未認証で呼び、`User-Agent` を付け、`AbortSignal.timeout` で5秒に区切る。404 と `type` が `User` でない応答は 404 `not_found`、403・429・5xx・時間切れ・形の違う応答は 502 `github_unavailable` にする。許可リストへは `onConflictDoNothing().returning()` で入れ、返った行がなければ 409 `already_exists`。GitHub が返した名前は `note` にメモとして入れるだけで、照らすのは数値の ID
-  - 外す: `removeHost` が、その人の `user` の行と許可リストの行を、どちらも `is_admin = false` を条件にした `db.batch`（1つのトランザクション）で消す（[ADR 0016](../adr/0016-do-not-keep-host-personal-data.md)）。`user` を消すと、外部キーの `ON DELETE cascade`（`0000_init.sql`）で `account`・`session`・`question_sets`・`questions` と `rooms`（`0002_rooms.sql`）も消える。D1 は外部キーを常に守らせるので、セッションを消す文は置かない。`user` の文は、GitHub の ID から `account` と許可リストの行を join して引くので、許可リストの行を消す文より前に置く。一度もログインしていないホストは `user` の行が無く、許可リストの行だけが消える。先に確かめずに消し、消えた行がなかったときだけ行を読んで、管理者なら 409 `admin_host`、なければ 404 にする。確かめてから消すまでの間に管理者の印が付いても消さない。元に戻せず、部屋の DO に写した問題セットには cascade が届かない
+  - 追加: 本文の `login` を protocol の `githubLoginSchema`（英数字とハイフン、1〜39文字）で確かめ、`github/lookup-user.ts` の `lookupGithubUser` で数値の ID に変える。これが Worker から外へ `fetch` する唯一の経路で、送り先は `https://api.github.com/users/` に固定し、名前は形を確かめ直してから `encodeURIComponent` で入れる。未認証で呼び、`User-Agent` を付け、`AbortSignal.timeout` で5秒に区切る。リダイレクトには `redirect: 'manual'` で従わない（所見 A12）。Workers の `fetch` は `'error'` を受け付けず TypeError を投げる（workerd 1.20261117.1 で 2026-12-01 に確かめた）。404 と `type` が `User` でない応答は 404 `not_found`、3xx・403・429・5xx・時間切れ・形の違う応答は 502 `github_unavailable` にする。許可リストへは `onConflictDoNothing().returning()` で入れ、返った行がなければ 409 `already_exists`。GitHub が返した名前は `note` にメモとして入れるだけで、照らすのは数値の ID
+  - 外す: 経路の `githubUserId` が数字だけでなければ、D1 に問い合わせずに 404 `not_found` を返す（所見 A11、`openapi.json` の `pattern`）。許可リストの ID は GitHub の数値の ID だけなので、テスト用のログイン（`test/e2e-entry.ts`）も数字だけの ID を作る。そのうえで `removeHost` が、その人の `user` の行と許可リストの行を、どちらも `is_admin = false` を条件にした `db.batch`（1つのトランザクション）で消す（[ADR 0016](../adr/0016-do-not-keep-host-personal-data.md)）。`user` を消すと、外部キーの `ON DELETE cascade`（`0000_init.sql`）で `account`・`session`・`question_sets`・`questions` と `rooms`（`0002_rooms.sql`）も消える。D1 は外部キーを常に守らせるので、セッションを消す文は置かない。`user` の文は、GitHub の ID から `account` と許可リストの行を join して引くので、許可リストの行を消す文より前に置く。一度もログインしていないホストは `user` の行が無く、許可リストの行だけが消える。先に確かめずに消し、消えた行がなかったときだけ行を読んで、管理者なら 409 `admin_host`、なければ 404 にする。確かめてから消すまでの間に管理者の印が付いても消さない。元に戻せず、部屋の DO に写した問題セットには cascade が届かない
   - 名前も ID もログに出さない
 - `GET /api/me`（`routes/me.ts`）は `requireHost` だけを通り、`{ isAdmin }` を返す。画面が管理者向けのリンクを出すかを決めるためのもので、守りの本体は `requireAdmin`。状態を変えないので `csrf()` は置かない
 - `apps/api/src/auth` の `createAuthOptions(env)` を、本番の `createAuth` と、テスト専用の `test/auth/create-test-auth.ts` で共有する。テスト用のほうは `testUtils` を足すだけ。oxlint は、テストのコードの外で `testUtils` と `better-auth/test` を import すると落とす。`testUtils.saveUser` は `validateUserInfo` を通って断られるので、テストでは drizzle で `user` と `account` の行を入れる
-- `/api/auth/*` の本文は、`bodyLimit` で4KiBまでにする。ログイン前に届く経路で、Better Auth の `scopes` は `z.array(z.string())` と長さの上限がない。zod は不正な要素の数だけ誤りを作るので（4.6.7 でも同じ。2026-11-07 に確かめた）、大きな本文で CPU とメモリを使わせられる。`Content-Length` のない本文も数えて止める
+- `/api/auth/*` の本文は、全体の守りで4KiBまでにする（[HTTP の守り](#http-の守り)）。ログイン前に届く経路なので、Better Auth が本文を検査する前に止める。`auth/body-limit.test.ts` が、ログインの開始で境目と `Content-Length` のない本文を確かめる
 - `BETTER_AUTH_URL`（画面の Worker の URL）と秘密の値は、`apps/api/wrangler.jsonc` の `secrets.required` に並べている。こうすると `wrangler types` が `.dev.vars` に頼らず、どれかを入れ忘れると `wrangler deploy` が失敗する。URL は秘密ではないが、`vars` の値はデプロイのたびにファイルの値へ戻るので、上書きを忘れると GitHub のコールバックが黙って localhost へ飛んでしまう。手元では `apps/api/.dev.vars` に、テストでは `vitest.config.ts` で値を渡す
 
 ## WebSocket の入口
@@ -133,7 +153,7 @@
 
 - `schema/openapi.json`（OpenAPI 3.1、`src/openapi.ts`）は、HTTP API（`/api/question-sets` と `POST /api/rooms`）の同じもので、同じ `schema` スクリプトで書き、同じように確かめる。リクエストの本文は `toDef(schema, 'input')`、応答は `'output'` で書く。OpenAPI 3.1 は zod の JSON Schema 2020-12 をそのまま受け取る
 - 仕様は手で書くので、ルートを足しても `openapi.json` には自動で載らない。`apps/api/test/openapi-routes.test.ts` が Hono の `app.routes` と `paths` を両方向に比べ、片方にしかない操作があれば落ちる。ルートを足したり消したりしたら、`src/openapi.ts` と `openapi.test.ts` の操作の表を直し、`schema` で書き出す。仕様に書かない経路（`/api/health`、`/api/auth/*`、WebSocket の入口）は、そのテストの `NOT_IN_SPEC` に理由と一緒に並べる。もうないルートの行が残っていても落ちる
-- ルートのステータスコードを変えたら、その `responses` と `openapi.test.ts` の表も直す。`csrf()` の 403 と、JSON として読めない本文の 400 は `text/plain` になる。JSON Schema で書けない条件（`.refine()`、`.trim()`）は、`.meta({ description })` か `info.description` に書く
+- ルートのステータスコードを変えたら、その `responses` と `openapi.test.ts` の表も直す。全体の守りの 403・413（[HTTP の守り](#http-の守り)）と、JSON として読めない本文の 400 は `text/plain` になる。非 GET の操作を足したら、403・413 と `x-body-limit-bytes` も書く（`openapi.test.ts` と `test/route-guards.test.ts` が確かめる）。JSON Schema で書けない条件（`.refine()`、`.trim()`）は、`.meta({ description })` か `info.description` に書く
 - テストは、コミットしたファイルに `@readme/openapi-parser` の `validate` をかける。`validate` は `$ref` をその場で解決して書き換えるので、呼ぶたびにファイルを読み直す
 - `@hono/zod-openapi` も Swagger UI も本番の Worker には入れない（[ADR 0011](../adr/0011-hono-api-contract.md)）。仕様を見て API を試すときは、`vite dev` か E2E の環境の Swagger UI（`/api/docs`）を使う（[testing.md の「Swagger UI で HTTP API を試す」](testing.md#swagger-ui-で-http-api-を試す)）。サーバーを動かさずに読むだけなら、リポジトリの直下で次を動かし、1つの HTML ファイルにして見る。CLI v2 の `preview` は Redocly のプロジェクト用で、1つのファイルは開けない（2.57.0 で 2026-10-18 に確かめた）
 

@@ -259,9 +259,10 @@ describe('作ったあとの問題セットの編集（F7・ADR 0002）', () => 
 
 describe('作れない要求', () => {
   it('ログインしていなければ 401 を返す（S1）', async () => {
+    // 同じオリジンの画面からの要求にして、全体の守り（Origin の確認）ではなく requireHost で止まることを見る
     const response = await apiRequest('/rooms', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { origin: ORIGIN, 'content-type': 'application/json' },
       body: JSON.stringify({ questionSetId: SOME_ID }),
     });
 

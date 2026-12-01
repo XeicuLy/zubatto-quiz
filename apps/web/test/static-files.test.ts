@@ -48,6 +48,52 @@ describe('public/_headers の CSP（ADR 0004）', () => {
   });
 });
 
+// 静的ファイルの応答に付ける守り（#349）。API の応答のヘッダーは apps/api の http/guards.ts が付ける
+describe('public/_headers のほかの守り', () => {
+  it('Referrer-Policy で、部屋の URL（部屋の ID）をリンク先へ送らない', async () => {
+    // 部屋の ID は推し量れない値で、知っていれば参加できる（S3）。外へのリンクの Referer に載せない
+    expect(await readAllPathsRules()).toMatch(/^\s+Referrer-Policy: no-referrer$/m);
+  });
+
+  it('Permissions-Policy で、使わない機能を切る。クリップボードへの書き込みは残す', async () => {
+    const policy = (await readAllPathsRules()).match(/^\s+Permissions-Policy:\s*(.+)$/m)?.[1] ?? '';
+    const features = new Map(
+      policy.split(',').map((entry) => {
+        const [name = '', allowlist = ''] = entry.trim().split('=');
+        return [name, allowlist];
+      }),
+    );
+
+    expect(
+      Object.fromEntries(
+        ['camera', 'microphone', 'geolocation', 'payment', 'usb', 'display-capture'].map((name) => [
+          name,
+          features.get(name),
+        ]),
+      ),
+    ).toEqual({
+      camera: '()',
+      microphone: '()',
+      geolocation: '()',
+      payment: '()',
+      usb: '()',
+      'display-capture': '()',
+    });
+    // 参加の URL をコピーするボタン（JoinUrlCard）が使う
+    expect(features.has('clipboard-write')).toBe(false);
+  });
+});
+
+describe('wrangler.jsonc', () => {
+  it('プレビューの URL を出さない。*.workers.dev の画面の URL は使うので workers_dev は切らない', async () => {
+    const config = await readAppFile('wrangler.jsonc');
+
+    // コメントの中の語には当てず、キーとして書いた行だけを見る
+    expect(config).toMatch(/^\s+"preview_urls": false,$/m);
+    expect(config).not.toMatch(/^\s+"workers_dev":/m);
+  });
+});
+
 // 部屋の参加画面やログイン画面が検索から見つからないようにする。
 // robots.txt でクロールを止めると noindex が読まれず、ほかのサイトのリンクから URL だけ載ることがあるので、置かない
 describe('検索エンジンに載せない', () => {

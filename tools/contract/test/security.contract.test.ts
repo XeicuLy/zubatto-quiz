@@ -11,6 +11,7 @@ import {
   type HostSession,
   type ServerMessage,
 } from '../src/client.ts';
+import { bodyLimitedOperations, validateResponse } from '../src/validate.ts';
 
 /**
  * 安全の約束を、サーバーの外から HTTP と WebSocket だけで確かめる。
@@ -345,5 +346,73 @@ describe.skipIf(!origin)('安全の約束', { timeout: 30_000 }, () => {
         expect(response.status).toBe(403);
       },
     );
+  });
+  describe('API の全体の守り（ADR 0017）', () => {
+    /**
+     * openapi.json の非 GET の操作へ、Cookie と JSON の Content-Type を付けて送る。
+     * 守りはログインと経路の確認より先に断るので、{…} はない ID で埋め、管理者の Cookie を付けて「ログインしていても断る」ことを見る
+     */
+    async function send(operation: string, session: HostSession, headers: Record<string, string>, body = '{}') {
+      const [method = '', template = ''] = operation.split(' ');
+      const path = template.replaceAll(/\{(\w+)\}/g, (_, name: string) =>
+        name === 'githubUserId' ? '0' : randomUUID(),
+      );
+      return fetch(new URL(path, origin), {
+        method,
+        headers: { Cookie: session.cookie, 'Content-Type': 'application/json', ...headers },
+        body,
+      });
+    }
+
+    /** 全応答に付けるヘッダー（openapi.json の info.description） */
+    const expectGuardHeaders = (response: Response) => {
+      expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(response.headers.get('cache-control')).toBe('no-store');
+    };
+
+    /**
+     * 守りが断った 403・413 は、テキストで返す。管理者の経路の 403（AdminForbidden）は JSON の forbidden（管理者でない）も許すので、
+     * validateResponse だけでは、Origin の拒否を JSON で返す実装も通ってしまう。Content-Type の charset は除いて比べる（ADR 0014・0017）
+     */
+    const expectTextPlain = (response: Response) => {
+      expect(response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()).toBe('text/plain');
+    };
+
+    it.each(bodyLimitedOperations())(
+      '$operation は、よそのオリジンと Origin のない要求を、管理者のログインがあっても 403 で断る',
+      async ({ operation }) => {
+        const admin = await loginAsHost(origin, { admin: true });
+
+        for (const headers of [{ Origin: 'https://evil.example' }, {}] as Record<string, string>[]) {
+          const response = await send(operation, admin, headers);
+          expect(response.status).toBe(403);
+          expectTextPlain(response);
+          expectGuardHeaders(response);
+          await validateResponse(operation, response);
+        }
+      },
+    );
+
+    it.each(bodyLimitedOperations())(
+      '$operation は、x-body-limit-bytes（$limit バイト）を超える本文を 413 で断る',
+      async ({ operation, limit }) => {
+        const admin = await loginAsHost(origin, { admin: true });
+
+        const response = await send(operation, admin, { Origin: origin }, ' '.repeat(limit + 1));
+
+        expect(response.status).toBe(413);
+        expectTextPlain(response);
+        expectGuardHeaders(response);
+        await validateResponse(operation, response);
+      },
+    );
+
+    it('ログインしていない GET の 401 にも、nosniff と no-store が付く', async () => {
+      const response = await fetch(new URL('/api/me', origin));
+
+      expect(response.status).toBe(401);
+      expectGuardHeaders(response);
+      await validateResponse('GET /api/me', response);
+    });
   });
 });

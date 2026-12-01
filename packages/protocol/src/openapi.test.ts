@@ -58,24 +58,60 @@ describe('buildOpenApiDocument', () => {
   it('実際の経路が返す状態コードを書く（apps/api/src/routes）', () => {
     expect(statusesOf('/api/me', 'get')).toEqual(['200', '401']);
     expect(statusesOf('/api/admin/hosts', 'get')).toEqual(['200', '401', '403']);
-    expect(statusesOf('/api/admin/hosts', 'post')).toEqual(['201', '400', '401', '403', '404', '409', '502']);
-    expect(statusesOf('/api/admin/hosts/{githubUserId}', 'delete')).toEqual(['204', '401', '403', '404', '409']);
+    expect(statusesOf('/api/admin/hosts', 'post')).toEqual(['201', '400', '401', '403', '404', '409', '413', '502']);
+    expect(statusesOf('/api/admin/hosts/{githubUserId}', 'delete')).toEqual(['204', '401', '403', '404', '409', '413']);
     expect(statusesOf('/api/question-sets', 'get')).toEqual(['200', '401']);
-    expect(statusesOf('/api/question-sets', 'post')).toEqual(['201', '400', '401', '403']);
+    expect(statusesOf('/api/question-sets', 'post')).toEqual(['201', '400', '401', '403', '413']);
     expect(statusesOf('/api/question-sets/{id}', 'get')).toEqual(['200', '401', '404']);
-    expect(statusesOf('/api/question-sets/{id}', 'put')).toEqual(['204', '400', '401', '403', '404']);
-    expect(statusesOf('/api/question-sets/{id}', 'delete')).toEqual(['204', '401', '403', '404']);
+    expect(statusesOf('/api/question-sets/{id}', 'put')).toEqual(['204', '400', '401', '403', '404', '413']);
+    expect(statusesOf('/api/question-sets/{id}', 'delete')).toEqual(['204', '401', '403', '404', '413']);
     expect(statusesOf('/api/rooms', 'get')).toEqual(['200', '401']);
-    expect(statusesOf('/api/rooms', 'post')).toEqual(['201', '400', '401', '403', '404']);
+    expect(statusesOf('/api/rooms', 'post')).toEqual(['201', '400', '401', '403', '404', '413']);
   });
 
-  it('csrf() の 403 と壊れた JSON の 400 は、テキストで返ることも書く', () => {
+  it('Origin の確認の 403 と壊れた JSON の 400 は、テキストで返ることも書く', () => {
     const { responses } = document.components;
     expect(Object.keys(responses.Forbidden.content)).toEqual(['text/plain']);
     expect(Object.keys(responses.BadRequest.content).sort()).toEqual(['application/json', 'text/plain']);
   });
 
-  it('管理者だけの経路の 403 は、forbidden の JSON と csrf() のテキストの両方を書く（ADR 0014）', () => {
+  describe('API の全体の守り（ADR 0017）。Go 版にも同じ守りを求める（ADR 0008）', () => {
+    /** 非 GET の操作。全体の守りが Origin と本文の大きさを確かめる */
+    const writeOperations = Object.entries(document.paths).flatMap(([path, item]) =>
+      (['post', 'put', 'delete'] as const)
+        .filter((method) => item[method] !== undefined)
+        .map((method) => ({ path, method, operation: item[method] })),
+    );
+
+    it.each(writeOperations)('$method $path は、Origin の 403 と本文の上限の 413 を書く', ({ operation }) => {
+      expect(operation?.responses['403']).toBeDefined();
+      expect(operation?.responses['413']).toEqual({ $ref: '#/components/responses/PayloadTooLarge' });
+    });
+
+    it.each(writeOperations)(
+      '$method $path は、本文の上限を x-body-limit-bytes に書く（問題セットは 256 KiB、ほかは 4 KiB）',
+      ({ path, operation }) => {
+        expect(operation?.['x-body-limit-bytes']).toBe(path.startsWith('/api/question-sets') ? 256 * 1024 : 4 * 1024);
+      },
+    );
+
+    it('Origin の確認と本文の上限で断るときは、テキストで返す', () => {
+      const { responses } = document.components;
+      expect(responses.Forbidden.description).toContain('Origin');
+      expect(Object.keys(responses.PayloadTooLarge.content)).toEqual(['text/plain']);
+    });
+
+    it('全応答に付けるヘッダーを、説明に書く', () => {
+      expect(document.info.description).toContain('X-Content-Type-Options: nosniff');
+      expect(document.info.description).toContain('Cache-Control: no-store');
+    });
+  });
+
+  it('外すホストの githubUserId は、数字だけの形にする（所見 A11）', () => {
+    expect(document.components.parameters.GithubUserId.schema).toEqual({ type: 'string', pattern: '^[0-9]+$' });
+  });
+
+  it('管理者だけの経路の 403 は、forbidden の JSON と Origin の確認のテキストの両方を書く（ADR 0014）', () => {
     expect(Object.keys(document.components.responses.AdminForbidden.content).sort()).toEqual([
       'application/json',
       'text/plain',

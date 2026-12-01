@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { validateResponse, validateServerMessage } from './validate.ts';
+import { bodyLimitedOperations, validateResponse, validateServerMessage } from './validate.ts';
 
 const participantId = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const questionSetId = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
@@ -89,7 +89,7 @@ describe('validateResponse', () => {
     );
   });
 
-  it('テキストで返ると書いた応答（csrf() の 403）は、charset が付いていても通す', async () => {
+  it('テキストで返ると書いた応答（Origin の確認の 403）は、charset が付いていても通す', async () => {
     await expect(validateResponse('POST /api/question-sets', text(403, 'Forbidden'))).resolves.toBe('Forbidden');
   });
 
@@ -133,4 +133,26 @@ describe('validateResponse', () => {
       await expect(validateResponse(operation, json(200, {}))).rejects.toThrow(/openapi\.json/);
     },
   );
+});
+
+describe('bodyLimitedOperations', () => {
+  it('openapi.json の非 GET の操作と、x-body-limit-bytes に書いた本文の上限を返す', () => {
+    expect(bodyLimitedOperations()).toEqual(
+      expect.arrayContaining([
+        { operation: 'POST /api/question-sets', limit: 256 * 1024 },
+        { operation: 'DELETE /api/admin/hosts/{githubUserId}', limit: 4 * 1024 },
+        { operation: 'POST /api/rooms', limit: 4 * 1024 },
+      ]),
+    );
+  });
+
+  it('GET の操作は含めない', () => {
+    expect(bodyLimitedOperations().map(({ operation }) => operation.split(' ')[0])).not.toContain('GET');
+  });
+
+  it('413 は、本文を読まないテキストの応答として調べる', async () => {
+    await expect(validateResponse('POST /api/rooms', text(413, 'Payload Too Large'))).resolves.toBe(
+      'Payload Too Large',
+    );
+  });
 });

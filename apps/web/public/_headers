@@ -3,7 +3,12 @@
 # connect-src の 'self' は、同じホストへの ws:・wss: も含む（WebSocket は /api/ の下につなぐ）
 # X-Robots-Tag は、全ページと画像を検索エンジンに載せない。/api/* は JSON と WebSocket だけなので付けない。
 # robots.txt の Disallow は使わない。クロールを止めると noindex が読まれず、URL だけ載ることがある
+# Referrer-Policy は、部屋の URL（部屋の ID、S3）を外へのリンクの Referer に載せない。画面の書き込みは fetch（mode: cors）なので、
+# no-referrer でも Origin は付き、API の Origin の確認（ADR 0017）を通る。フォームで API へ POST すると Origin: null になり、断られる
+# Permissions-Policy は、使わない機能を切る。clipboard-write（参加の URL のコピー）と autoplay（音）は使うので書かない
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'
   X-Content-Type-Options: nosniff
   X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), display-capture=(), browsing-topics=()

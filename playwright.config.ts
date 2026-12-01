@@ -1,7 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
-/** E2E の画面のオリジン。apps/web の e2e:serve のポートと、apps/api/.dev.vars.e2e の BETTER_AUTH_URL と同じ */
-const baseURL = 'http://localhost:4173';
+import { E2E_ORIGIN } from './e2e/helpers/api';
+
+/** E2E の画面のオリジン（e2e/helpers/api.ts の E2E_ORIGIN） */
+const baseURL = E2E_ORIGIN;
 
 /**
  * 通しの E2E（T33）。本番と同じビルドを vite preview で動かし、public/_headers の CSP も効かせる（vite dev では効かない）。

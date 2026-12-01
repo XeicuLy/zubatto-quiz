@@ -10,6 +10,9 @@ import { addHost, listHosts, removeHost, type HostRow } from '@/hosts/repository
 
 import { jsonBody, notFound } from './common';
 
+/** 許可リストの githubUserId の形。GitHub の数値の ID を10進の文字列にしたもの */
+const GITHUB_USER_ID = /^[0-9]+$/;
+
 const toHost = ({ createdAt, ...row }: HostRow): Host => ({ ...row, createdAt: createdAt.toISOString() });
 
 /**
@@ -41,7 +44,12 @@ export const adminHostRoutes = new Hono<HostEnv>()
     return c.json(toHost(added) satisfies Host, 201);
   })
   .delete('/:githubUserId', async (c) => {
-    const result = await removeHost(createDb(c.env.DB), c.req.param('githubUserId'));
+    const githubUserId = c.req.param('githubUserId');
+    // 許可リストの ID は GitHub の数値の ID だけ。形の違う値は D1 に問い合わせず、許可リストにない ID と同じ 404 にする（所見 A11、openapi.json の pattern）
+    if (!GITHUB_USER_ID.test(githubUserId)) {
+      return c.json(notFound, 404);
+    }
+    const result = await removeHost(createDb(c.env.DB), githubUserId);
     if (result === 'notFound') {
       return c.json(notFound, 404);
     }

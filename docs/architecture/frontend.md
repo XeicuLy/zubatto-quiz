@@ -42,7 +42,7 @@
 回答者の秘密は localStorage に置く（[ADR 0004](../adr/0004-player-identification-and-reconnection.md)）。XSS が起きると、HttpOnly の cookie にしても、開いている WebSocket から本人として回答できてしまう。そのため、ここでは HttpOnly のかわりに、XSS そのものを起こさない対策で守る。
 
 - CSP は `script-src 'self'` で、`apps/web/public/_headers` に書く。`apps/web/index.html` には、インラインのスクリプト・スタイル・イベントハンドラを置かない。`test/static-files.test.ts` が両方のファイルを確かめる
-- `_headers` が効くのは `vite build`/`vite preview`/デプロイだけで、`vite dev` では効かない。Worker の応答（`/api/*`）にも効かない
+- `_headers` が効くのは `vite build`/`vite preview`/デプロイだけで、`vite dev` では効かない。Worker の応答（`/api/*`）にも効かない。API の応答の `nosniff` と `no-store` は、API の Worker が付ける（[backend.md](backend.md#http-の守り)）
 - 問題文もただの文字列として扱う。F5 は Markdown だったが、改行だけに変えた（#44）。`question.text` は JSX の文字としてそのまま描き、Markdown として読んだり、改行で `<br>` に分けたりしない。こうすると、利用者の入力が要素になることはない
 - 改行は、`question.text` を出す要素にすべて付けた `whitespace-pre-line` で見せる。これは空白と改行の見せ方を決める CSS で、XSS を防ぐのは上の「文字のまま描く」ほう
 - 利用者が入れた名前に、`innerHTML` のような API を使わない。oxlint が `dangerouslySetInnerHTML` と `innerHTML` のような DOM の API を断る
@@ -56,6 +56,17 @@
 - `/api/*` は Worker の応答なので `_headers` が付かない（ADR 0006）。API は JSON と WebSocket だけで、ページとして載ることはないので、付けない
 - `robots.txt` の `Disallow: /` は使わない。クロールを止めると、クローラーが noindex を読めなくなり、ほかのサイトからのリンクで URL だけ載ることがある。`public/robots.txt` がないことも `test/static-files.test.ts` が確かめる
 - `vite dev` では `_headers` が効かない。確かめるときは `e2e:serve` に `curl -sI` を送る
+
+## 静的ファイルのヘッダー
+
+CSP と noindex のほかに、`apps/web/public/_headers` の `/*` に次の2つを書く（#349）。どちらも静的ファイルの応答だけに付き、API の応答（`/api/*`）のヘッダーは API の Worker の全体の守りが付ける（[backend.md](backend.md#http-の守り)）。`test/static-files.test.ts` が確かめる。
+
+- `Referrer-Policy: no-referrer`: 部屋の URL には部屋の ID が入る（S3）。画面から外へのリンクをたどっても、Referer に載せない
+- `Permissions-Policy`: カメラ・マイク・位置情報・支払い・USB などの、使わない機能を切る。`clipboard-write`（参加の URL のコピー、`JoinUrlCard`）と `autoplay`（音）は使うので書かない。ブラウザが知らない機能の名前を書くとコンソールに警告が出るので、足すときは e2e:serve で確かめる
+
+`no-referrer` のもとでも、画面の書き込みは API の Origin の確認（[ADR 0017](../adr/0017-throttle-in-api-worker.md)）を通る。`fetch()` の既定の mode は `cors` で、Fetch の仕様では、mode が `cors` の要求には本当の Origin が付くためである。mode が `cors` でない要求（`<form>` の送信など）は、`no-referrer` のもとでは `Origin: null` を送るので、API に断られる。画面から API へは `fetch` だけで送り、フォームで直に送らない。
+
+画面の Worker の `wrangler.jsonc` は `"preview_urls": false` にする。画面は `*.workers.dev` の URL で配るので `workers_dev` は切らないが、版ごとのプレビューの URL は画面と別のオリジンになり、Origin の確認とログインの戻り先（`BETTER_AUTH_URL`）に合わないので出さない。設定を変えたら `pnpm --filter @zubatto-quiz/web run types` を流す。
 
 ## 色の役割
 
