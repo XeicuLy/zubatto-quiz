@@ -24,14 +24,15 @@ Before you design or implement anything, read the documents below. They are the 
 ## Commands
 
 ```sh
-make setup          # mise install (node/pnpm/uv/shellcheck pinned in .mise.toml) + pnpm install --frozen-lockfile
+make                # = make help: the make targets by group (はじめに / 開発 / 確認), read from the Makefile's `## …` comments
+make setup          # mise install (node/pnpm/uv/shellcheck pinned in .mise.toml) + pnpm install --frozen-lockfile + Workers types for the editor
 make dev            # db:migrate:local, then vite dev (http://localhost:5173); stops first when apps/api/.dev.vars is missing
 make check          # everything CI runs: fmt:check, lint, tsc, test
-pnpm run fmt        # oxfmt (printWidth 120, single quotes, sorted imports/Tailwind classes/package.json)
+make fmt            # `pnpm run fmt`: oxfmt (printWidth 120, single quotes, sorted imports/Tailwind classes/package.json)
 pnpm run fmt:check
-pnpm run lint       # oxlint --deny-warnings over the whole repo (.oxlintrc.json), then shellcheck .github/scripts/*.sh (pinned in .mise.toml)
-pnpm run tsc        # root tsc --noEmit, then each package's own `tsc` script
-pnpm run test       # vitest run; root vitest.config.ts bundles apps/*, packages/* and tools/* as projects
+make lint           # `pnpm run lint`: oxlint --deny-warnings over the whole repo (.oxlintrc.json), then shellcheck .github/scripts/*.sh (pinned in .mise.toml)
+make tsc            # `pnpm run tsc`: root tsc --noEmit, then each package's own `tsc` script
+make test           # `pnpm run test`: vitest run; root vitest.config.ts bundles apps/*, packages/* and tools/* as projects
 pnpm exec vitest run --project <name>   # one package; the project name is its vitest config `name`, else its package.json `name`, else its directory name
 make e2e            # pnpm run e2e (Playwright, e2e/); first run needs `pnpm exec playwright install chromium`
 pnpm run guide:shots   # retake /guide's screenshots against e2e:serve (e2e/guide-screenshots/, not in CI)
@@ -39,6 +40,7 @@ pnpm --filter @zubatto-quiz/web run storybook   # Storybook on port 6006; storyb
 mkdir -p logs && pnpm -s run logs:api >> "logs/api-$(date +%Y%m%d-%H%M%S).json"   # O1 backup: wrangler tail --format json of zubakui-api (also logs:web); keep the files 7 days after the last entry (O1)
 ```
 
+- `make` is the everyday shortcut; the pnpm scripts in `package.json` are the source, so runbooks, `docs/architecture/` and CI write the `pnpm` commands. `make help` lists only lines shaped `target: … ## description` under a `## group ##` heading, so a new target gets its `## description` and goes below its group's `.PHONY:`. The help is one awk line that must run on GNU Make 3.81 and BSD awk (macOS): no `.ONESHELL`, `.RECIPEPREFIX`, non-greedy `.*?` or `gensub`, and pad only the ASCII target names, because `printf %-Ns` counts bytes.
 - A Claude Code PostToolUse hook runs `oxfmt` on every file after Edit/Write, so don't format by hand.
 - `pnpm-workspace.yaml` sets `saveExact: true`, so `pnpm add` pins exact versions; a hand-written range in `package.json` fails `pnpm-exact-versions.test.ts`. pnpm 11+ reads only auth and registry settings from `.npmrc`, so don't put other settings there ([why](docs/architecture/operations.md#npm-の依存の更新)).
 - CI (`.github/workflows/ci.yaml`) runs the same four checks plus `gh actions-lock --verify` (network, so not in `make check`) on every PR to `main` and every push to `main` in the `ci` job, and the Playwright E2E in the `e2e` job. `pr-title.yaml`'s `pr-title` job lints the PR title (also on `edited`, so it isn't in `ci.yaml`) and, on a push, the `main` commit message. The `main` repository ruleset requires all three (GitHub Actions only) and has no bypass actors, so not even admins can merge a failing PR. Keep those job names. `storybook.yaml`'s `storybook` job runs `storybook:build` on the same triggers but is not required, so a broken catalogue never blocks a production fix: keep it out of `main-ruleset.json`, with no secrets or token (`ci-workflow.test.ts`). A required check's workflow must run on both PRs to `main` and pushes to `main`, because `verify-ci` looks for it on the `main` commit; `main-ruleset.test.ts` checks this across `.github/workflows/`. `ci-workflow.test.ts` also fails any `run:` that embeds `github.event.*` or `github.head_ref` in `${{ }}`; pass such values through `env:`.
