@@ -1,7 +1,7 @@
-import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createBrowserHistory, createMemoryHistory, type RouterHistory, RouterProvider } from '@tanstack/react-router';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { CLOSE_CODES, type ServerMessage } from '@zubatto-quiz/protocol';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { createAppRouter } from '@/router';
 
@@ -14,10 +14,14 @@ const ROOM_ID = 'a'.repeat(64);
 const ROOM = { title: '内輪クイズ', questionCount: 10, phase: 'lobby', questionIndex: null } as const;
 const TARO = { participantId: '6f1c1c2e-2b8a-4c55-9d5e-1a2b3c4d5e61', name: 'たろう' };
 
-async function openHostPage(path = `/rooms/${ROOM_ID}/host`, sound = recordSounds()) {
+async function openHostPage(
+  path = `/rooms/${ROOM_ID}/host`,
+  sound = recordSounds(),
+  history: RouterHistory = createMemoryHistory({ initialEntries: [path] }),
+) {
   const server = new FakeRoomServer();
   const router = createAppRouter({
-    history: createMemoryHistory({ initialEntries: [path] }),
+    history,
     createRoomSocket: server.createSocket,
     sound,
   });
@@ -166,14 +170,17 @@ describe('ホストの待機画面の入口（F1・F3・ADR 0003）', () => {
     await waitFor(() => expect(liveRegion('assertive')).toHaveTextContent(/^部屋が見つかりません。URL が正しいか/));
   });
 
-  it('画面を離れたら接続を閉じる', async () => {
+  it('画面を離れたら接続を閉じる。部屋が開いているうちは、離れる前に確かめる（#337）', async () => {
     stubFakeApi();
     const { server, router } = await openHostPage();
     acceptHost(server);
 
-    await act(() => router.navigate({ to: '/admin' }));
+    act(() => void router.navigate({ to: '/admin' }));
+    fireEvent.click(await screen.findByRole('button', { name: '離れる' }));
 
-    expect(server.latest.readyState).toBe(WebSocket.CLOSED);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
+    // 移った先の読み込みが終わってから、route の onLeave が閉じる
+    await waitFor(() => expect(server.latest.readyState).toBe(WebSocket.CLOSED));
   });
 });
 
@@ -610,5 +617,158 @@ describe('効果音（F18）', () => {
 
     expect(sound.cues).toEqual(['question']);
     expect(sound.muted).toEqual([true]);
+  });
+});
+
+describe('進行の画面を離れるとき（#337・ADR 0018）', () => {
+  const HOST_PATH = `/rooms/${ROOM_ID}/host`;
+
+  /**
+   * 一覧から部屋を作って移ってきた形にする。戻ると一覧へ出る。
+   * ブラウザの「戻る」は、TanStack Router がブラウザの履歴の popstate の中で止めるので、メモリの履歴では止まらない。jsdom の履歴を使う。
+   * 進行の画面へは、TanStack の履歴の push で移る。pushState で直に積むと、どちらの項目にも TanStack の番号が付かず（どちらも0）、
+   * 止めた「戻る」を取り消すときに go(0) になって、ブラウザの履歴の位置が戻らない
+   */
+  const fromList = () => {
+    window.history.replaceState(null, '', '/admin');
+    const history = createBrowserHistory();
+    history.push(HOST_PATH);
+    history.flush();
+    return history;
+  };
+
+  /** ブラウザの「戻る」を押す */
+  const pressBack = () => act(() => window.history.back());
+
+  const leaveDialog = () => screen.findByRole('alertdialog', { name: '部屋の進行を離れます' });
+
+  afterEach(() => {
+    // ブラウザの履歴のテストが、jsdom の URL を替える
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('つながっているあいだに「戻る」を押すと、操作の帯の場所で確かめ、「進行に戻る」にフォーカスする', async () => {
+    stubFakeApi();
+    const { server, router } = await openHostPage(HOST_PATH, recordSounds(), fromList());
+    acceptHost(server);
+
+    pressBack();
+
+    const dialog = await leaveDialog();
+    expect(dialog).toHaveAccessibleDescription(
+      '部屋は開いたまま残り、回答者は待ち続けます。問題セットの一覧の「進行中の部屋」から戻れます。',
+    );
+    expect(within(dialog).getByRole('button', { name: '進行に戻る' })).toHaveFocus();
+    // 確かめているあいだは、進行の操作を出さない
+    expect(screen.queryByRole('button', { name: '第1問を出す' })).toBeNull();
+    expect(router.state.location.pathname).toBe(HOST_PATH);
+  });
+
+  it('「進行に戻る」なら、画面に留まって操作の帯を戻し、見出しへフォーカスする。接続は閉じない', async () => {
+    stubFakeApi();
+    const { server, router } = await openHostPage(HOST_PATH, recordSounds(), fromList());
+    acceptHost(server);
+    pressBack();
+
+    fireEvent.click(within(await leaveDialog()).getByRole('button', { name: '進行に戻る' }));
+
+    expect(await screen.findByRole('button', { name: '第1問を出す' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: '内輪クイズ' })).toHaveFocus();
+    expect(router.state.location.pathname).toBe(HOST_PATH);
+    // ブラウザの履歴の位置も、進行の画面へ戻っている
+    await waitFor(() => expect(window.location.pathname).toBe(HOST_PATH));
+    expect(server.latest.readyState).toBe(WebSocket.OPEN);
+  });
+
+  it('「離れる」なら一覧へ移り、接続を閉じる', async () => {
+    stubFakeApi();
+    const { server, router } = await openHostPage(HOST_PATH, recordSounds(), fromList());
+    acceptHost(server);
+    pressBack();
+
+    fireEvent.click(within(await leaveDialog()).getByRole('button', { name: '離れる' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
+    expect(window.location.pathname).toBe('/admin');
+    await waitFor(() => expect(server.latest.readyState).toBe(WebSocket.CLOSED));
+  });
+
+  it('最終ランキングで確かめているあいだに、別のタブで部屋が終わったら、確かめを閉じて終わったことの帯を出す', async () => {
+    stubFakeApi();
+    const { server, router } = await openHostPage(HOST_PATH, recordSounds(), fromList());
+    act(() => {
+      server.latest.open();
+      server.latest.emit({ type: 'hostReady', room: { ...ROOM, phase: 'final', questionIndex: 9 } });
+      server.latest.emit({ type: 'participants', participants: [TARO] });
+      server.latest.emit({
+        type: 'finalRanking',
+        questionCount: 10,
+        entries: [{ ...TARO, rank: 1, totalScore: 1000 }],
+      });
+    });
+    pressBack();
+    await leaveDialog();
+
+    // 最終ランキングのあとに終わると、HostConnectionNotice は画面を作り直さずに残す。止めていた移動も、ここで取り消す
+    act(() => server.latest.closeFromServer(CLOSE_CODES.room_ended));
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(screen.getByText('この部屋は終わりました', { selector: 'p' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(HOST_PATH);
+    // 終わったあとは止めないので、一覧へのリンクでそのまま離れられる
+    fireEvent.click(screen.getByRole('link', { name: '問題セットの一覧に戻る' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
+  });
+
+  it('確かめているあいだに接続が切れて画面が作り直されたら、止めていた移動を取り消し、進行の画面に留まる', async () => {
+    stubFakeApi();
+    const { server, router } = await openHostPage(HOST_PATH, recordSounds(), fromList());
+    acceptHost(server);
+    pressBack();
+    await leaveDialog();
+
+    // つなぎ直しに入ると、HostConnectionNotice の木の形が変わり、確かめを出していた画面ごと作り直される
+    act(() => server.latest.closeFromServer(1006));
+
+    await waitFor(() => expect(window.location.pathname).toBe(HOST_PATH));
+    expect(router.state.location.pathname).toBe(HOST_PATH);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('部屋が終わったあとは、確かめずに一覧へ戻れる', async () => {
+    stubFakeApi();
+    const { server, router } = await openHostPage(HOST_PATH, recordSounds(), fromList());
+    acceptHost(server);
+    act(() => server.latest.closeFromServer(CLOSE_CODES.room_ended));
+
+    fireEvent.click(screen.getByRole('link', { name: '問題セットの一覧に戻る' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('つながる前は止めない。確かめの帯を出す場所がまだ無いため', async () => {
+    stubFakeApi();
+    const { router } = await openHostPage(HOST_PATH, recordSounds(), fromList());
+
+    pressBack();
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
+  });
+
+  it('タブを閉じる・読み込み直すときは、つながっているあいだだけブラウザの確かめを出す（beforeunload）', async () => {
+    stubFakeApi();
+    const { server } = await openHostPage(HOST_PATH, recordSounds(), fromList());
+    acceptHost(server);
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    await waitFor(() => expect(unload()).toBe(true));
+
+    act(() => server.latest.closeFromServer(CLOSE_CODES.room_ended));
+    await waitFor(() => expect(unload()).toBe(false));
   });
 });

@@ -32,7 +32,7 @@ describe('buildOpenApiDocument', () => {
   const statusesOf = (path: string, method: 'get' | 'post' | 'put' | 'delete') =>
     Object.keys(document.paths[path]?.[method]?.responses ?? {}).sort();
 
-  it('自分のことを返す1本、ホストの管理の3本、問題セットの5本、部屋を作る1本の経路を持つ', () => {
+  it('自分のことを返す1本、ホストの管理の3本、問題セットの5本、部屋の2本の経路を持つ', () => {
     const operations = Object.entries(document.paths).flatMap(([path, item]) =>
       Object.keys(item)
         .filter((key) => key !== 'parameters')
@@ -49,6 +49,7 @@ describe('buildOpenApiDocument', () => {
         'GET /api/question-sets/{id}',
         'PUT /api/question-sets/{id}',
         'DELETE /api/question-sets/{id}',
+        'GET /api/rooms',
         'POST /api/rooms',
       ].sort(),
     );
@@ -64,6 +65,7 @@ describe('buildOpenApiDocument', () => {
     expect(statusesOf('/api/question-sets/{id}', 'get')).toEqual(['200', '401', '404']);
     expect(statusesOf('/api/question-sets/{id}', 'put')).toEqual(['204', '400', '401', '403', '404', '413']);
     expect(statusesOf('/api/question-sets/{id}', 'delete')).toEqual(['204', '401', '403', '404', '413']);
+    expect(statusesOf('/api/rooms', 'get')).toEqual(['200', '401']);
     expect(statusesOf('/api/rooms', 'post')).toEqual(['201', '400', '401', '403', '404', '413']);
   });
 

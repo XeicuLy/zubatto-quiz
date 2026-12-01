@@ -139,7 +139,7 @@ describe('画面を移ったあとのフォーカスと読み上げ（#334）', 
   it('「部屋を作る」で移ったら、つないでいるあいだの文で拾い、待機の画面に替わったらその見出しで拾う', async () => {
     stubFakeApi({ questionSetDetails: [QUIZ] });
     const { server } = await openAt('/admin');
-    const row = (await screen.findByRole('heading', { level: 2, name: QUIZ.title })).closest('li')!;
+    const row = (await screen.findByRole('heading', { level: 3, name: QUIZ.title })).closest('li')!;
 
     press(within(row).getByRole('button', { name: '部屋を作る' }));
 

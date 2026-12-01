@@ -1,11 +1,15 @@
 import * as z from 'zod';
 
+import { MAX_PARTICIPANTS, roomSnapshotSchema } from '../ws/server-messages.ts';
+
 /**
  * 部屋を作る HTTP API（/api/rooms）の要求と応答の形（F1・ADR 0002）。ホストだけが使える（S1）。
  *
+ * - GET  /api/rooms  → 200 ListRoomsResponse
  * - POST /api/rooms  CreateRoomRequest → 201 CreateRoomResponse
  *
  * 自分の問題セットから部屋を作る。他人のセットとないセットは、どちらも 404 にする。
+ * 一覧は、自分の部屋のうち、終わっていないものだけを返す（ADR 0018）。
  * エラーは http/errors.ts の形で返す
  */
 
@@ -25,3 +29,19 @@ export const createRoomResponseSchema = z.object({
   joinUrl: z.url(),
 });
 export type CreateRoomResponse = z.infer<typeof createRoomResponseSchema>;
+
+/**
+ * 一覧の1行（ADR 0018）。部屋の状態は D1 に写さず、一覧を返すたびに部屋の DO に尋ねる。
+ * room は hostReady などと同じ要約なので、進行の画面と同じ言葉で段階を出せる
+ */
+export const openRoomSchema = z.object({
+  roomId: roomIdSchema,
+  room: roomSnapshotSchema,
+  participantCount: z.int().min(0).max(MAX_PARTICIPANTS),
+  createdAt: z.iso.datetime(),
+});
+export type OpenRoom = z.infer<typeof openRoomSchema>;
+
+/** 作った新しい順に並べる */
+export const listRoomsResponseSchema = z.object({ rooms: z.array(openRoomSchema) });
+export type ListRoomsResponse = z.infer<typeof listRoomsResponseSchema>;

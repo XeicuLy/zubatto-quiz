@@ -36,7 +36,7 @@ test.afterAll(async () => {
 test('参加フォーム・回答中・ホストのロビーと進行に、WCAG 2 の A と AA の違反がない', async ({ browser }) => {
   const host = await hostContext.newPage();
   await host.goto(`/rooms/${room.roomId}/host`);
-  await expect(host.getByRole('heading', { name: TITLE })).toBeVisible();
+  await expect(host.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
 
   const playerContext = await browser.newContext({ viewport: PHONE });
   const player = await playerContext.newPage();

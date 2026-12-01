@@ -1,6 +1,6 @@
 import { MAX_PARTICIPANTS, type Participants, type RoomSnapshot } from '@zubatto-quiz/protocol';
 import { cva } from 'class-variance-authority';
-import { useRef } from 'react';
+import { type RefObject, useRef } from 'react';
 
 import { usePickUpDroppedFocus } from '@/components/a11y/focus';
 
@@ -39,6 +39,8 @@ interface HostLobbyProps {
   room: RoomSnapshot;
   participants: Participants['participants'];
   joinUrl: string;
+  /** 見出しの ref。離れる確かめから留まったときに、HostPage がここへフォーカスを移す。省くと自分の ref を使う */
+  headingRef?: RefObject<HTMLHeadingElement | null>;
 }
 
 /**
@@ -51,8 +53,10 @@ interface HostLobbyProps {
  * 30人を超えたら、幅のそろった格子に並べる（LOOSE_MAX_PARTICIPANTS）。
  * 「部屋につないでいます…」の画面と入れ替わって現れるので、一覧の「部屋を作る」から来たフォーカスは body へ落ちる。部屋の名前の見出しで拾う（#334）
  */
-export function HostLobby({ room, participants, joinUrl }: HostLobbyProps) {
-  const heading = useRef<HTMLHeadingElement>(null);
+export function HostLobby({ room, participants, joinUrl, headingRef }: HostLobbyProps) {
+  // 外から見出しの ref を渡されたら（HostPage）、それを使う。どちらでも、待機画面が出たときに落ちたフォーカスを拾う
+  const ownHeading = useRef<HTMLHeadingElement>(null);
+  const heading = headingRef ?? ownHeading;
   usePickUpDroppedFocus(heading);
   const layout = participants.length > LOOSE_MAX_PARTICIPANTS ? 'dense' : 'loose';
   return (

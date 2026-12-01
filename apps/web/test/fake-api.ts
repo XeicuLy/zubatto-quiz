@@ -3,6 +3,7 @@ import {
   createRoomRequestSchema,
   questionSetSchema,
   type Host,
+  type OpenRoom,
   type QuestionSetDetail,
   type QuestionSetSummary,
 } from '@zubatto-quiz/protocol';
@@ -30,11 +31,13 @@ interface FakeApiOptions {
   githubUsers?: Record<string, string>;
   /** GitHub が答えない（POST /api/admin/hosts が 502 github_unavailable を返す） */
   githubUnavailable?: boolean;
+  /** 開いている部屋（GET /api/rooms）。作った新しい順に並べる。POST /api/rooms で作ると先頭に増える */
+  openRooms?: OpenRoom[];
 }
 
 /**
  * 画面のテスト用の、偽の API。グローバルの fetch を差し替えて、Better Auth（/api/auth/*）と
- * 問題セットの HTTP API（/api/question-sets）と部屋の作成（POST /api/rooms）、
+ * 問題セットの HTTP API（/api/question-sets）と部屋の作成と一覧（/api/rooms）、
  * ホスト自身のこと（GET /api/me）と管理者のホストの管理（/api/admin/hosts）に答える。作成と更新の本文は、本物と同じく protocol のスキーマで確かめ、
  * 通らなければ 400 を返す。Better Auth のクライアントも fetch を通るので、
  * 本物のクライアントの要求の形のまま確かめられる。
@@ -49,12 +52,14 @@ export function stubFakeApi({
   hosts = [],
   githubUsers = {},
   githubUnavailable = false,
+  openRooms = [],
 }: FakeApiOptions = {}) {
   const state = {
     hostName,
     questionSets: [...questionSetDetails.map((set) => summaryOf(set.id, set)), ...questionSets],
     details: new Map(questionSetDetails.map((set) => [set.id, set])),
     hosts: [...hosts],
+    openRooms: [...openRooms],
   };
   const received: ReceivedRequest[] = [];
   const holds: Hold[] = [];
@@ -98,6 +103,9 @@ export function stubFakeApi({
       state.questionSets.unshift(summaryOf(id, input.data));
       return Response.json({ id }, { status: 201 });
     }
+    if (path === '/api/rooms' && method === 'GET') {
+      return Response.json({ rooms: state.openRooms });
+    }
     if (path === '/api/rooms' && method === 'POST') {
       const input = createRoomRequestSchema.safeParse(body);
       if (!input.success) {
@@ -108,6 +116,14 @@ export function stubFakeApi({
         return Response.json({ error: 'not_found' }, { status: 404 });
       }
       const roomId = String(nextRoom++).padStart(64, '0');
+      // 本物と同じく、作った部屋は待機中で、一覧の先頭に出る
+      const set = state.questionSets.find((summary) => summary.id === input.data.questionSetId)!;
+      state.openRooms.unshift({
+        roomId,
+        room: { title: set.title, questionCount: set.questionCount, phase: 'lobby', questionIndex: null },
+        participantCount: 0,
+        createdAt: new Date().toISOString(),
+      });
       return Response.json({ roomId, joinUrl: `http://localhost:3000/r/${roomId}` }, { status: 201 });
     }
     const setId = /^\/api\/question-sets\/([^/]+)$/.exec(path)?.[1];

@@ -286,7 +286,7 @@ props だけで見た目が決まる表示部品を、Storybook の autodocs（p
 ## ホストの部屋
 
 - `/rooms/$roomId/host`（`features/host/`）: 問題セットの一覧の `CreateRoomButton`（`features/admin/`）が `createRoom`（`src/api/rooms.ts`）を呼び、`roomId` を持ってそこへ移る
-- 部屋の作成の応答を待つあいだに一覧を離れたら（部品が消えたら）、できた部屋へは移さず、知らせもしない（#328）。自分で離れたのに連れ戻さないため。部屋の一覧はなく、toast にはリンクを置かないので、知らせてもその部屋へは行けない。部屋の ID は推測できず（S3）誰にも届かないので、使われないまま残っても害はない。移るのは `mutate(undefined, { onSuccess })` に渡したコールバックで、`useMutation` のオプションの `onSuccess` には書かない。前者は部品が消えると呼ばれず、後者は消えても呼ばれる（TanStack Query の Mutation Side Effects。2026-11-15 に確かめた）。404 で一覧を読み直す `onError` は、離れたあとでもしてよいのでオプションに残す。問題セットの保存（`use-question-set-save.ts`）も、移るのは `mutate` 側で行う
+- 部屋の作成の応答を待つあいだに一覧を離れたら（部品が消えたら）、できた部屋へは移さず、知らせもしない（#328）。自分で離れたのに連れ戻さないため。できた部屋は、一覧へ戻ると「進行中の部屋」に出るので、入りたければそこから入れる。ただし一覧に出るのは、終わっていない部屋のうち新しい20部屋まで（`MAX_LISTED_ROOMS`、[ADR 0018](../adr/0018-list-open-rooms-in-d1.md)）なので、それより新しい部屋が20あると出ない。部屋の ID は推測できず（S3）誰にも届かないので、使われないまま残っても害はない。移るのは `mutate(undefined, { onSuccess })` に渡したコールバックで、`useMutation` のオプションの `onSuccess` には書かない。前者は部品が消えると呼ばれず、後者は消えても呼ばれる（TanStack Query の Mutation Side Effects。2026-11-15 に確かめた）。404 で一覧を読み直す `onError` は、離れたあとでもしてよいのでオプションに残す。問題セットの保存（`use-question-set-save.ts`）も、移るのは `mutate` 側で行う
 - `beforeLoad` は、`requireHost` より先に `roomIdSchema` を確かめる。そのため、形の悪い ID で `get-session` を呼ぶことはない
 - loader は1つの `createHostRoom`（`host-room.ts`）を作り、回答者と同じく `onEnter`/`onLeave` が `connect`/`leave` を呼ぶ。ホストは最初のメッセージを送らない
 - 参加の URL は `roomJoinUrl(roomId, location)` で、API の `joinUrl` と同じ値（同じオリジン、ADR 0006）。そのため、再読み込みしても出せる
@@ -300,6 +300,16 @@ props だけで見た目が決まる表示部品を、Storybook の autodocs（p
 - ③ 途中経過（`StandingsRanking`）の投影の行は、見出しと同じ `text-stage-title`。列の幅（`col` の `em`）は表の文字の大きさで決まるので、大きさは表全体に付け、列の名前（`thead`）だけを `text-stage-label` に戻す。10行でも 1440×900 の1画面に収まる
 - ホストが持ち主でない部屋と、ない部屋は 4404 で閉じ、`HostConnectionNotice` が「部屋が見つかりません」と一覧へ戻るリンクを出す
 - `HostPage` は、映す部分（`lobby` では `HostLobby`、そのあとは `HostStage`）を、`HostControls` の帯（`sticky bottom-0`）の上に重ねる
+- 問題セットの一覧（`/admin`）の上に、`OpenRoomList`（`features/admin/`）が「進行中の部屋」を出す（#337、[ADR 0018](../adr/0018-list-open-rooms-in-d1.md)）。`GET /api/rooms`（`openRoomsQueryOptions`）を `/admin/` の loader が問題セットと並べて先に読み、行ごとに題名・段階（`参加の受付中`・`第N問 / 全M問`・`最終ランキング`）・参加者の数・作った時刻（日本の時刻）と、`/rooms/$roomId/host` への「進行に戻る」を出す。部屋の ID は文字として出さず、リンクの行き先にだけ入れる（S3）。開いている部屋が無い・読んでいるあいだは、節ごと出さない
+  - 2つの節を見分けられるよう、問題セットの並びにも「問題セットの一覧」の `h2` を付け、どちらの行の題名も `h3` にする。部屋の題名は問題セットの題名を写すので、同じ文字の見出しが2つ並ぶことがある。テストで行を探すときは、節（`region`）の中に絞る
+  - 読めなかったら、節の中に `LoadErrorCard` を出し、問題セットの一覧はそのまま出す。401 では節を出さない。問題セットの一覧が同じ「ログインが切れました」を出すので、同じ知らせを2つ並べないため
+  - 部屋の状態は API が部屋ごとに DO に尋ねて返すので、`staleTime` は既定の0のまま、一覧を開くたびに読み直す
+  - 部屋を作れたら、`CreateRoomButton` の `useMutation` 側の `onSuccess`（部品が消えても呼ばれる）で部屋の一覧を無効にする。応答を待つあいだに一覧を離れて戻ると、戻ったときの読み込みは作る前の空の一覧で、`mutate` に渡した `onSuccess` も呼ばれないため。一覧を開いたままなら移る前にもう1回読む（DO の要求を部屋の数だけ使う）が、部屋を作るのはまれなので受け入れる。読み終えるのは待たない（Promise を返すと、進行の画面へ移るのが読み終えるまで遅れる）
+- 部屋が開いているうちに進行の画面を離れかけたら確かめる（#337）。`HostScreen` が `useBlocker`（`withResolver`）を持ち、止めたら操作の帯を `HostLeaveBar`（`ConfirmDialog`）に入れ替える。「進行に戻る」に初めからフォーカスし、部屋は開いたまま残って一覧から戻れることを添える。編集画面の「保存していない変更があります」と同じ形
+  - 止めるのは、接続が `open` で部屋の要約が届いているあいだだけ。届く前は帯を出す場所が無く、つなぎ直しているあいだは画面が `inert` で帯を押せない。部屋が終わったか断られて閉じたら、戻れる部屋が無いので止めない
+  - 確かめているあいだに止めなくてよくなったら、止めていた移動を `reset` で取り消し、移らずに留まる（選んでいる途中で勝手に画面を変えないため）。`useBlocker` の `disabled` も部品が消えることも、止めた移動の Promise を解かないので、放っておくと URL は戻った先、画面は進行のまま残る。画面が残る場合（最終ランキングのあとに別のタブで部屋が終わると、`HostConnectionNotice` は画面を作り直さずに残す）は、描画ですぐ確かめの帯を外して effect で取り消す。画面ごと消える場合（つなぎ直しや途中で部屋が終わると、木の形が変わって `HostScreen` が作り直される）は、`blocked` のあいだ effect の cleanup に置いた `reset` で取り消す。「離れる」のあとに cleanup の `reset` が呼ばれても、解いた Promise をもう一度解くだけで何も起きない
+  - タブを閉じる・読み込み直すときは、`useBlocker` の `enableBeforeUnload`（既定で有効）がブラウザの確かめを出す。文は変えられない
+  - TanStack Router は、ブラウザの「戻る」をブラウザの履歴の `popstate` の中で止める。メモリの履歴の `back()` は blocker を通らないので、「戻る」のテストは `createBrowserHistory`（jsdom の履歴）で書く。進行の画面へは、その履歴の `push` と `flush` で移る。`pushState` で直に積むと TanStack の履歴の番号が付かず、取り消すときに `go(0)` になって、ブラウザの履歴の位置が戻らない（`window.location` も確かめる）
 
 ## ホストの進行とフォーカス
 
@@ -318,6 +328,7 @@ props だけで見た目が決まる表示部品を、Storybook の autodocs（p
 - `reconnecting`/`closed` になったら印を消す。つなぎ直したあとの送り直しでは、ホスト自身の操作とほかのタブの操作を見分けられないため。今は `HostConnectionNotice` の木が変わることで、たまたま `HostScreen` が作り直されるが、それに頼らない
 - 確認は帯の中に `ConfirmDialog` で出す。開いたときに「やめる」にフォーカスを当て、Esc で閉じ、作り直さずに閉じたときは開いたボタンへフォーカスを戻す（`useConfirm`。[UI の部品](#ui-の部品)）
 - 一覧の「部屋を作る」で移ると、押したボタンは一覧ごと消え、「部屋につないでいます…」（`StatusScreen`）が文でフォーカスを拾う。`hostReady` で待機（`HostLobby`）に替わると、部屋の名前の見出しが拾う（#334）
+- 離れる確かめで「進行に戻る」を押すと、帯が操作に戻り、押したボタンと一緒にフォーカスが `body` へ落ちる。`HostPage` は `blocker.status` が `blocked` から戻った描画のあとで、いま映している段階の見出し（`headingRef`。待機では `HostLobby` の題名）で拾う。`reset` は止めた移動の Promise を解くだけで、帯が戻るのはそのあとの描画なので、押したときには移さない
 - 「部屋を終える」を確かめて部屋が終わると、操作の帯が `HostEndedBar`（最終ランキングのあと）か `MessageScreen`（途中で終えたとき）に替わり、フォーカスが `body` へ落ちる。どちらも「この部屋は終わりました」の文（見出し）で拾い、何が起きたかを先に読ませる。次の Tab で「問題セットの一覧に戻る」へ進む（#331。[文字と余白とフォーカス](#文字と余白とフォーカス)）
 - `HostStage` は段階を振り分けるだけにし、出題・受付中・① は `stage/` の `QuestionStage`・`AcceptingStage`・`RevealedStage` が、問題の番号の帯（`StageFrame`）の中に描く。`AcceptingStage` は `useCountdown` を呼んで残りを数えるだけで、描くのは props だけで見た目が決まる `AcceptingStageView`（ストーリーにするのはこちら）
 - ① は `AnswerDistribution`（`shared/results/`）で描く（映す画面だけなので `variant` はない。棒は回答した人のうちの割合で、回答が0なら `NaN%` にせず棒を描かない。ブラウザは `NaN%` を捨てるため）。②③ と最終順位は T28 の `projector` の部品で描く

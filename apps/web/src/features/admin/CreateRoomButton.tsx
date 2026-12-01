@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 
 import { questionSetsQueryOptions } from '@/api/question-sets';
-import { createRoom } from '@/api/rooms';
+import { createRoom, openRoomsQueryOptions } from '@/api/rooms';
 import { Button } from '@/components/ui/button';
 import { ActionError } from '@/shared/feedback/ActionError';
 import { describeApiError } from '@/shared/feedback/api-error';
@@ -16,7 +16,13 @@ export function CreateRoomButton({ questionSetId }: { questionSetId: string }) {
   const navigate = useNavigate();
   const create = useMutation({
     mutationFn: () => createRoom(questionSetId),
-    // 一覧を読み直すのは、部品が消えたあとでもしてよいので、ここ（部品が消えても呼ばれる側）に書く
+    // 一覧を読み直すのは、部品が消えたあとでもしてよいので、ここ（部品が消えても呼ばれる側）に書く。
+    // 作れたら、進行中の部屋の一覧を読み直す。応答を待つあいだに一覧を離れて戻っていると、戻ったときの読み込みは作る前の空の一覧なので（ADR 0018）。
+    // 一覧を開いたままなら、進行の画面へ移る前にもう1回読む（DO の要求を部屋の数だけ使う）が、部屋を作るのはまれなので受け入れる。
+    // 読み終えるのは待たない。Promise を返すと、mutate に渡した onSuccess（進行の画面へ移る）が、読み終えるまで遅れる
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: openRoomsQueryOptions.queryKey });
+    },
     onError: async (error) => {
       // 別のタブで消した（404）なら、一覧を読み直して行を消す。消すときの 404 と同じ扱い
       if (describeApiError(error) === 'notFound') {

@@ -121,7 +121,7 @@ test('使い方の画像を撮る', async ({ browser }) => {
   // 部屋の画面は投影する大きさにする
   await host.page.setViewportSize(GUIDE_VIEWPORTS.projector);
   await row.getByRole('button', { name: '部屋を作る' }).click();
-  await expect(host.page.getByRole('heading', { name: TITLE })).toBeVisible();
+  await expect(host.page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
   const joinUrl = await host.page.getByRole('link', { name: '回答者としても参加する' }).getAttribute('href');
 
   // 回答者が入る。撮るのは最初の1人（たろう）の画面
