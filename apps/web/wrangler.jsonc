@@ -4,6 +4,9 @@
   "name": "zubakui-web",
   "main": "src/server.ts",
   "compatibility_date": "2026-10-01",
+  // 画面は *.workers.dev の URL で配るので workers_dev は切らない。版ごとのプレビューの URL は出さない。
+  // プレビューの URL は画面と別のオリジンなので、Origin の確認（ADR 0017）とログインの戻り先（BETTER_AUTH_URL）に合わず、使えない
+  "preview_urls": false,
   "assets": {
     // directory は書かない。Cloudflare の Vite プラグインが、ビルドした画面の出力先を入れる
     // 見つからない経路には /index.html を返し、画面の経路は TanStack Router が決める

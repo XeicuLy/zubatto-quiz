@@ -126,6 +126,7 @@ E2E の環境での開き方（GitHub の OAuth App がないときや、空の�
 - 回答者の選択肢のボタンの名前は、番号と文（`1富士山`）になる。`choiceButton` は `^<n>\s*<text>$` で探す
 - `collectCspViolations(context)` は、`Content Security Policy` を含むコンソールのエラーを集める
 - `player-reconnect.spec.ts` と `a11y.spec.ts` は、`beforeAll` で HTTP API から部屋を1つ作る（`e2e/helpers/room.ts` の `createRoom(context, questionSet)`）。画面から部屋を作る流れは `full-game` が確かめる。`player-reconnect` は、ケースごとに context と回答者の名前を分ける
+- 下ごしらえの書き込みは、`e2e/helpers/api.ts` の `postFromScreen(context, path, data)` で送る。`context.request` はブラウザのページではないので Origin を付けず、API の全体の守り（[backend.md](backend.md#http-の守り)）に 403 で断られるため、画面と同じ `E2E_ORIGIN` を付ける。`playwright.config.ts` の `extraHTTPHeaders` で一律に付けると、ページの要求が送る本当の Origin まで上書きし、画面からの書き込みが守りを通ることを確かめられなくなるので使わない
 - `host-lobby-fit.spec.ts` は、回答者を `tools/loadtest` の `Bot.join` で入れる。30人と50人は、待機画面の参加者の並べ方が切り替わる両側（`HostLobby` の `LOOSE_MAX_PARTICIPANTS`）。Node の WebSocket は `Origin` を付けられるので、Origin の確かめ（ADR 0006）を本物の回答者と同じく通る。画面の高さは、`document.fonts.ready` のあとに `document.documentElement.scrollHeight` と `innerHeight` を比べる。収まっていれば両者は等しい（`scrollHeight` は画面の高さより小さくならない）
 - `e2e/helpers/player.ts` には、`joinRoom`（`full-game` と共有）、`countWebSockets`（`page.on('websocket')`）、`relayPlayerSocket` がある。`relayPlayerSocket` は `page.routeWebSocket` と `connectToServer()` で本物の DO へ中継し、`cut()` でサーバーの側を閉じ、`restore()` でつなぎ直しをまた通す。この関門がないと、最初のつなぎ直しは 250〜500 ms で終わり、「再接続中」が `toBeVisible` に見つかる前に消えてしまう
 - ルートの `package.json` は `@zubatto-quiz/protocol` に頼っているので、spec は API の応答を protocol のスキーマで読む。秘密を置く localStorage のキーは、`apps/web` の `tokenKey` を import して使う

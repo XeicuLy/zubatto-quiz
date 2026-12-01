@@ -10,7 +10,7 @@ interface ResponseObject {
 }
 
 interface OpenApiDocument {
-  paths: Record<string, Record<string, { responses?: Record<string, ResponseObject> }>>;
+  paths: Record<string, Record<string, { responses?: Record<string, ResponseObject>; 'x-body-limit-bytes'?: number }>>;
   components: { responses: Record<string, ResponseObject> };
 }
 
@@ -110,4 +110,19 @@ export async function validateResponse(operation: string, response: Response): P
   const body = contentType === 'application/json' ? parseJson(await response.text(), label) : await response.text();
   check(`openapi.json#${pointer}/content/${escapePointer(contentType)}/schema`, label, body);
   return body;
+}
+
+/**
+ * openapi.json の非 GET の操作と、その本文の上限（x-body-limit-bytes、ADR 0017）。
+ * 上限を超えた本文の 413 と、Origin の確認の 403 を確かめる操作の一覧に使う。operation は request() と同じ `'POST /api/rooms'` の形
+ */
+export function bodyLimitedOperations(): { operation: string; limit: number }[] {
+  return Object.entries(openApi.paths).flatMap(([path, item]) =>
+    Object.entries(item).flatMap(([method, operation]) => {
+      const limit = operation['x-body-limit-bytes'];
+      return method !== 'get' && typeof limit === 'number'
+        ? [{ operation: `${method.toUpperCase()} ${path}`, limit }]
+        : [];
+    }),
+  );
 }

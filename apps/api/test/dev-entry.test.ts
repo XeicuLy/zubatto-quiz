@@ -17,7 +17,8 @@ describe('開発の入口（vite dev）', () => {
   });
 
   it('E2E 用のログインの経路はない。開発では本物の GitHub のログインを使う', async () => {
-    const response = await request(E2E_LOGIN_PATH, { method: 'POST' });
+    // Origin を付け、全体の守り（ADR 0017）ではなく、経路がないことで 404 になるのを見る
+    const response = await request(E2E_LOGIN_PATH, { method: 'POST', headers: { origin: ORIGIN } });
 
     expect(response.status).toBe(404);
   });

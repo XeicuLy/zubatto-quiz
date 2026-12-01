@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDb } from '@/db';
 import { hostAllowlist } from '@/db/schema';
 
+import { allowGithubUser } from '../../test/auth/create-test-auth';
 import { stubGithub, stubGithubUsers } from '../../test/github-stub';
 import { apiRequest, apiRequestAs, loginAs, resetHosts } from '../../test/host-request';
 
@@ -176,7 +177,21 @@ describe('DELETE /api/admin/hosts/:githubUserId（ADR 0013）', () => {
     expect(await response.json()).toEqual({ error: 'not_found' });
   });
 
-  it('本文のない DELETE も、同じオリジンを示さなければ csrf() が断る', async () => {
+  it.each(['x1001', '1001x', '-1', '1e3', '１００１'])(
+    '数字だけでない ID（%s）は、許可リストにその行があっても外さず 404 を返す（所見 A11）',
+    async (githubUserId) => {
+      // 許可リストの ID は GitHub の数値の ID だけ。手で入れた形の違う行も、画面からは外せない（D1 にも問い合わせない）
+      await allowGithubUser(createDb(env.DB), githubUserId);
+
+      const response = await requestAs('admin', 'DELETE', `/${encodeURIComponent(githubUserId)}`);
+
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ error: 'not_found' });
+      expect((await listAsAdmin()).map((host) => host.githubUserId)).toContain(githubUserId);
+    },
+  );
+
+  it('Origin のない DELETE は、全体の守りが断る', async () => {
     const headers = await loginAs('admin');
 
     const response = await apiRequest('/admin/hosts/1001', { method: 'DELETE', headers });

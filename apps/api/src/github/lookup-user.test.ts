@@ -31,6 +31,21 @@ describe('lookupGithubUser（ADR 0013）', () => {
     expect(request?.signal.aborted).toBe(false);
   });
 
+  it.each([301, 302, 307, 308])(
+    'GitHub が %i でリダイレクトしても、転送先へ要求を出さず不調として返す（所見 A12）',
+    async (status) => {
+      // redirect: 'manual' なので、fetch は 3xx の応答をそのまま返す。'follow' なら、ここで転送先への2回目の要求が出る
+      const github = stubGithub((request) =>
+        request.redirect === 'manual'
+          ? new Response(null, { status, headers: { location: 'https://evil.example/users/octocat' } })
+          : githubUser(583231, 'octocat'),
+      );
+
+      expect(await lookupGithubUser('octocat')).toEqual({ kind: 'unavailable' });
+      expect(github.requests.map((request) => request.url)).toEqual(['https://api.github.com/users/octocat']);
+    },
+  );
+
   it('前後の空白を取り除いてから問い合わせる', async () => {
     const github = stubGithubUsers({ octocat: { id: 583231 } });
 
