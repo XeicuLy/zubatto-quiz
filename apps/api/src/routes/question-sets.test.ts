@@ -41,9 +41,10 @@ describe('ログインしていない人（S1）', () => {
     ['PUT', `/${SOME_ID}`],
     ['DELETE', `/${SOME_ID}`],
   ])('%s %s は 401 を返す', async (method, path) => {
+    // 同じオリジンの画面からの要求にして、全体の守り（Origin の確認）ではなく requireHost で止まることを見る
     const response = await request(path, {
       method,
-      headers: { 'content-type': 'application/json' },
+      headers: { origin: ORIGIN, 'content-type': 'application/json' },
       body: method === 'POST' || method === 'PUT' ? '{}' : undefined,
     });
 

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { postFromScreen } from './helpers/api';
 import { a11yViolations } from './helpers/axe';
 import { collectCspViolations } from './helpers/csp';
 import { loginAsHost } from './helpers/login';
@@ -47,11 +48,9 @@ test('使い方のページは、画像をすべて同じオリジンから読�
 test('問題セットを消したときの toast は、<style> を足さず、CSP の違反を出さない', async ({ context, page }) => {
   const violations = collectCspViolations(context);
   await loginAsHost(context);
-  const created = await context.request.post('/api/question-sets', {
-    data: {
-      title: '消す問題セット',
-      questions: [{ text: '1 + 1 は？', choices: ['1', '2'], correctIndex: 1, limitMs: 10_000 }],
-    },
+  const created = await postFromScreen(context, '/api/question-sets', {
+    title: '消す問題セット',
+    questions: [{ text: '1 + 1 は？', choices: ['1', '2'], correctIndex: 1, limitMs: 10_000 }],
   });
   expect(created.status()).toBe(201);
   await page.goto('/admin');

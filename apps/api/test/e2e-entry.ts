@@ -35,7 +35,10 @@ const loginBodySchema = z.object({ name: z.string().optional(), admin: z.boolean
 e2e.post(E2E_LOGIN_PATH, async (c) => {
   const db = createDb(c.env.DB);
   const userId = crypto.randomUUID();
-  const githubUserId = crypto.randomUUID();
+  // 本物の GitHub の ID と同じく数字だけにする。管理画面から外す経路は、数字だけの ID しか受け付けない（所見 A11）。
+  // 64ビットの乱数なので、並んで走るテストの間で重ならない
+  const [random = 0n] = crypto.getRandomValues(new BigUint64Array(1));
+  const githubUserId = random.toString();
   const { name, admin } = loginBodySchema.parse(await c.req.json().catch(() => ({})));
   await insertGithubUser(db, { userId, githubUserId, name });
   await allowGithubUser(db, githubUserId, { admin });

@@ -3,7 +3,7 @@
   "info": {
     "title": "ズバクイの HTTP API",
     "version": "1.0.0",
-    "description": "ホストだけが使う HTTP API（S1）。/api/admin/ の下は、ホストのうち管理者だけが使える（ADR 0013）。部屋の進行は WebSocket で、その仕様は ws.schema.json にある。\n\nJSON Schema に出ない条件は、packages/protocol の zod のコードも合わせて読む。\n- 文字列は前後の空白を取り除いてから長さを数え、取り除いた値を保存する\n- 正解の番号は選択肢の数より小さい（Question の description にも書く）"
+    "description": "ホストだけが使う HTTP API（S1）。/api/admin/ の下は、ホストのうち管理者だけが使える（ADR 0013）。部屋の進行は WebSocket で、その仕様は ws.schema.json にある。\n\nJSON Schema に出ない条件は、packages/protocol の zod のコードも合わせて読む。\n- 文字列は前後の空白を取り除いてから長さを数え、取り除いた値を保存する\n- 正解の番号は選択肢の数より小さい（Question の description にも書く）\n\nすべての経路の前に、次の守りを置く（ADR 0017）。\n- すべての応答に X-Content-Type-Options: nosniff と Cache-Control: no-store を付ける（WebSocket の握手の 101 は除く）\n- GET・HEAD でない要求は、Origin が画面と同じオリジンでなければ 403（テキスト）で断る。Origin のない要求も断る\n- 本文が操作の x-body-limit-bytes を超えたら 413（テキスト）で断る"
   },
   "servers": [
     {
@@ -74,6 +74,7 @@
             }
           }
         },
+        "x-body-limit-bytes": 4096,
         "responses": {
           "201": {
             "description": "足した",
@@ -114,6 +115,9 @@
               }
             }
           },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
           "502": {
             "description": "GitHub が答えなかった（github_unavailable）。上限や不調のときに起きるので、時間をおいて入れ直す",
             "content": {
@@ -136,6 +140,7 @@
       "delete": {
         "operationId": "removeHost",
         "summary": "ホストを許可リストから外し、その人のセッションも一緒に消す（ADR 0013）。管理者の行は外せない",
+        "x-body-limit-bytes": 4096,
         "responses": {
           "204": {
             "description": "外した"
@@ -165,6 +170,9 @@
                 }
               }
             }
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           }
         }
       }
@@ -202,6 +210,7 @@
             }
           }
         },
+        "x-body-limit-bytes": 262144,
         "responses": {
           "201": {
             "description": "作った",
@@ -221,6 +230,9 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           }
         }
       }
@@ -266,6 +278,7 @@
             }
           }
         },
+        "x-body-limit-bytes": 262144,
         "responses": {
           "204": {
             "description": "置き換えた"
@@ -281,12 +294,16 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           }
         }
       },
       "delete": {
         "operationId": "deleteQuestionSet",
         "summary": "問題セットを消す",
+        "x-body-limit-bytes": 262144,
         "responses": {
           "204": {
             "description": "消した"
@@ -299,6 +316,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           }
         }
       }
@@ -317,6 +337,7 @@
             }
           }
         },
+        "x-body-limit-bytes": 4096,
         "responses": {
           "201": {
             "description": "作った",
@@ -339,6 +360,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           }
         }
       }
@@ -358,9 +382,10 @@
         "name": "githubUserId",
         "in": "path",
         "required": true,
-        "description": "許可リストの GitHub のユーザー ID（数の文字列）。一覧の githubUserId をそのまま使う",
+        "description": "許可リストの GitHub のユーザー ID（数の文字列）。一覧の githubUserId をそのまま使う。数字だけでない値は、許可リストにない ID と同じく 404 になる",
         "schema": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[0-9]+$"
         }
       },
       "QuestionSetId": {
@@ -675,7 +700,7 @@
         }
       },
       "Forbidden": {
-        "description": "csrf() が別のオリジンからのフォームの形の要求を断った。Hono がテキストで返す。本文が JSON の要求と、同じオリジンの要求では起きない",
+        "description": "Origin が画面と同じオリジンでない（Origin がない要求も含む）。本文の形を問わず、ログインより前にテキストで断る（ADR 0017）。同じオリジンの画面からの要求では起きない",
         "content": {
           "text/plain": {
             "schema": {
@@ -685,13 +710,23 @@
         }
       },
       "AdminForbidden": {
-        "description": "管理者でないホストには forbidden の JSON を返す（ADR 0013）。csrf() が別のオリジンからのフォームの形の要求を断ったときは、Hono がテキストで返す（ADR 0014）",
+        "description": "管理者でないホストには forbidden の JSON を返す（ADR 0013）。Origin が画面と同じオリジンでないときは、テキストで返す（ADR 0014・0017）",
         "content": {
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/HttpError"
             }
           },
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PayloadTooLarge": {
+        "description": "本文が x-body-limit-bytes を超えた。ログインより前に、本文を検査せずテキストで断る（ADR 0017）。Content-Length のない本文も、読みながら数えて止める",
+        "content": {
           "text/plain": {
             "schema": {
               "type": "string"

@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 
 import { requireHost, type HostEnv } from '@/auth/require-host';
+import { isSameOrigin } from '@/http/guards';
 import { refuseConnection, roomRequest } from '@/room/connections';
 
 type WsEnv = { Bindings: Env; Variables: HostEnv['Variables'] & { room: DurableObjectStub } };
@@ -9,13 +10,14 @@ type WsEnv = { Bindings: Env; Variables: HostEnv['Variables'] & { room: DurableO
 /**
  * Origin が画面の Worker のオリジンと同じでなければ、Cookie を読む前に 403 で断る（S1・ADR 0003・0004・0006）。
  *
- * 転送された要求の URL は画面の Worker のものなので、許可リストを持たずに要求の URL のオリジンと比べればよい。
+ * 転送された要求の URL は画面の Worker のものなので、許可リストを持たずに要求の URL のオリジンと比べればよい（isSameOrigin。非 GET の全体の守りと同じ比べ方）。
+ * WebSocket の握手は GET なので、全体の守り（http/guards.ts）は Origin を見ない。ここで確かめる。
  * SameSite=Lax は同じサイトの別のオリジン（同じアカウントの別の Worker、localhost の別のポート）を止められないので、ここが主な守りになる。
  * ブラウザは WebSocket に必ず Origin を付けるので、Origin のない要求も断る。
  * ブラウザは WebSocket の失敗の応答を読めないので、本文は付けない
  */
 const requireSameOrigin = createMiddleware<WsEnv>(async (c, next) => {
-  if (c.req.header('origin') !== new URL(c.req.url).origin) {
+  if (!isSameOrigin(c)) {
     return c.body(null, 403);
   }
   await next();

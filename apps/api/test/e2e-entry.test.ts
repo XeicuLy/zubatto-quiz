@@ -92,6 +92,13 @@ describe('E2E 用のログインの入口（ADR 0003）', () => {
     ]);
   });
 
+  it('作るホストの GitHub のユーザー ID は、本物と同じく数字だけにする。管理画面から外せる形（所見 A11）', async () => {
+    const response = await request(E2E_LOGIN_PATH, { method: 'POST' });
+    const { githubUserId } = await response.json<{ githubUserId: string }>();
+
+    expect(githubUserId).toMatch(/^[0-9]+$/);
+  });
+
   it('本番の経路もそのまま通る', async () => {
     const response = await request('/api/health');
 
