@@ -55,11 +55,15 @@ make test P=<名前>  # 1つのパッケージのテスト（api・api-bundle・
 make types          # エディタ用の Workers の型を作り直す（wrangler.jsonc を変えたあと）
 make schema         # protocol の ws.schema.json と openapi.json を書き出す
 make guide-shots    # 使い方のページ（/guide）の画像を撮り直す
+make contract       # 契約テストをサーバーに向けて走らせる（先に別のターミナルで make e2e-serve）
+make loadtest       # O2 のボット（先に make e2e-serve と、環境変数 ZUBAKUI_HOST_COOKIE）
 ```
 
 - E2E を初めて走らせる前に、`pnpm exec playwright install chromium` でブラウザを入れる。E2E は本番と同じビルドを `vite preview`（`http://localhost:4173`）で動かすので、CSP の `_headers` も効く。ログインは GitHub を通らず、テスト専用の API の入口（`apps/api/test/e2e-entry.ts`、`wrangler.jsonc` の `env.e2e`）で行う。本番のデプロイには入らない（ADR 0003）
 - E2E の D1 と DO は `apps/web/.wrangler/e2e` に置き、走らせるたびに空から始める。`vite dev` のデータ（`.wrangler/state`）には触れない
 - `make e2e` と `make guide-shots` は、4173 に自分でサーバーを立てる。`make e2e-serve` を動かしたままだと「is already used」で落ちるので、先に止める。`make guide-shots` も初めては `pnpm exec playwright install chromium` が要る
+- `make contract` と `make loadtest` は、`ORIGIN`（初期値は `http://localhost:4173`）の `/api/health` が応えないと、案内を出して止まる。`make contract` は `CONTRACT_ORIGIN` を必ず付けて走らせるので、シナリオが飛ばされて成功に見えることはない
+- `make loadtest` の Cookie は環境変数 `ZUBAKUI_HOST_COOKIE` だけで受け取る。取り方は [tools/loadtest/README.md](tools/loadtest/README.md#手元で試す) にある。部屋とボットの数は `make loadtest ROOMS=1 BOTS=20` のように変える。標準出力には表だけが出るので、`make loadtest > result.md` で表を残せる
 
 - テストは `.dev.vars` も Cloudflare のアカウントも要らない。D1 と DO は、ローカルの Workers の実行環境で動く
 - D1 のスキーマを変えたら `make db-generate NAME=<名前>` でマイグレーションを作る。次の `make dev` が手元の D1 に当てる
