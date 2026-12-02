@@ -89,6 +89,25 @@ schema: ## protocol の zod から ws.schema.json と openapi.json を書き出�
 guide-shots: ## /guide の画像を撮り直す。make e2e-serve は止めておく。初回は先に pnpm exec playwright install chromium
 	mise exec -- pnpm run guide:shots
 
+## 運用・本番を読む ##
+.PHONY: logs-api logs-web host-data-check
+
+# 本番に書き込むコマンド（deploy:*・db:migrate:remote・host-data:scrub）は載せない。手順書（docs/runbooks/）どおり pnpm で打つ
+# ログは >>（追記）で書く。> だと名前がぶつかったとき前のログが消える。-s で pnpm 自身の出力をファイルに混ぜない（docs/runbooks/logs.md）
+logs-api: ## 本番につなぎ、API の Worker のログを logs/ に残す（Ctrl-C で止める）。先に wrangler login。最後の記録から7日は消さない
+	mkdir -p logs
+	mise exec -- pnpm -s run logs:api >> "logs/api-$$(date +%Y%m%d-%H%M%S).json"
+
+logs-web: ## 本番につなぎ、web の Worker のログを logs/ に残す（Ctrl-C で止める）。先に wrangler login。最後の記録から7日は消さない
+	mkdir -p logs
+	mise exec -- pnpm -s run logs:web >> "logs/web-$$(date +%Y%m%d-%H%M%S).json"
+
+# 何も付けない host-data:check は apps/api/.wrangler/state を読むが、make dev の D1 は apps/web/.wrangler/state にある。
+# 本番は REMOTE=1 のときだけ。REMOTE=0 も $(if) では真になるので、1 以外の値は入口で止める（docs/runbooks/host-data.md）
+host-data-check: ## D1 にホストの個人情報が残っていないか読む（SELECT だけ）。既定は make dev の D1、REMOTE=1 で本番につなぐ
+	@case '$(REMOTE)' in ''|1) ;; *) echo 'REMOTE は 1 だけを受け取る（本番を読むときは make host-data-check REMOTE=1）' >&2; exit 1;; esac
+	mise exec -- pnpm --filter @zubatto-quiz/api run host-data:check $(if $(REMOTE),--remote,--local --persist-to ../web/.wrangler/state)
+
 ## 負荷 ##
 .PHONY: loadtest
 
