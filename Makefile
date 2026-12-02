@@ -32,6 +32,10 @@ e2e-serve: ## E2E と同じビルドを vite preview で動かす（http://local
 # contract と loadtest が向けるサーバー。make contract ORIGIN=… のように上書きできる
 ORIGIN ?= http://localhost:4173
 
+# ORIGIN の /api/health が応えなければ、案内を出して止める。curl は既定では待つ時間に限りが無く、
+# つながったまま応えないサーバーだと黙って待ち続けるので、--max-time で全体の時間を区切る
+check_origin = curl -sf --max-time 5 '$(ORIGIN)/api/health' > /dev/null || { echo '$(ORIGIN) が応えない。別のターミナルで make e2e-serve を動かしておく' >&2; exit 1; }
+
 ## 確認 ##
 .PHONY: check fmt fmt-check lint tsc test e2e contract
 
@@ -63,7 +67,7 @@ e2e: ## 通しの E2E（Playwright）。make e2e-serve は止めておく。初�
 
 # CONTRACT_ORIGIN が無いとシナリオは黙って飛ばされ、成功に見える。だからサーバーが応えるのを確かめてから、必ず付けて走らせる
 contract: ## 契約テストをサーバーに向けて走らせる。先に別のターミナルで make e2e-serve（ORIGIN= で向け先を変える）
-	@curl -sf '$(ORIGIN)/api/health' > /dev/null || { echo '$(ORIGIN) が応えない。別のターミナルで make e2e-serve を動かしておく' >&2; exit 1; }
+	@$(check_origin)
 	CONTRACT_ORIGIN='$(ORIGIN)' mise exec -- pnpm run test --project contract
 
 ## 生成 ##
@@ -94,6 +98,6 @@ BOTS ?= 20
 # Cookie は環境変数だけで受け取る。$$ でシェルの変数として読み、make の変数・引数・出力には入れない（tools/loadtest/README.md の「秘密の扱い」）。
 # 表だけを標準出力に出すため、コマンド行を出さず（@）pnpm も黙らせる（-s）。make loadtest > result.md で表だけが残る
 loadtest: ## O2 のボット。先に make e2e-serve と、環境変数 ZUBAKUI_HOST_COOKIE。ROOMS= BOTS= ORIGIN= で変える（既定 1部屋・20体）
-	@curl -sf '$(ORIGIN)/api/health' > /dev/null || { echo '$(ORIGIN) が応えない。別のターミナルで make e2e-serve を動かしておく' >&2; exit 1; }
+	@$(check_origin)
 	@test -n "$$ZUBAKUI_HOST_COOKIE" || { echo 'ZUBAKUI_HOST_COOKIE を環境変数で渡す。取り方は tools/loadtest/README.md の「手元で試す」' >&2; exit 1; }
 	@mise exec -- pnpm -s --filter @zubatto-quiz/loadtest start --origin '$(ORIGIN)' --rooms '$(ROOMS)' --bots '$(BOTS)'
