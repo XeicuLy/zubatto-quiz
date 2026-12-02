@@ -24,7 +24,7 @@ Before you design or implement anything, read the documents below. They are the 
 ## Commands
 
 ```sh
-make                # = make help: the make targets by group (はじめに / 開発 / 確認 / 生成), read from the Makefile's `## …` comments
+make                # = make help: the make targets by group (はじめに / 開発 / 確認 / 生成 / 負荷), read from the Makefile's `## …` comments
 make setup          # mise install (node/pnpm/uv/shellcheck pinned in .mise.toml) + pnpm install --frozen-lockfile + `make types`
 make dev            # db:migrate:local, then vite dev (http://localhost:5173); stops first when apps/api/.dev.vars is missing
 make storybook      # web's `storybook` on port 6006; storybook:build writes apps/web/storybook-static/ (not published)
@@ -41,10 +41,13 @@ make types          # `pnpm -r --if-present run types` (wrangler types) for the 
 make db-generate NAME=<name>   # api's `db:generate --name <name>` (drizzle-kit); stops when NAME is missing
 make schema         # protocol's `schema`: rewrites ws.schema.json and openapi.json from the zod schemas
 make guide-shots    # `pnpm run guide:shots`: retake /guide's screenshots against e2e:serve (e2e/guide-screenshots/, not in CI)
+make contract       # contract tests against ORIGIN (default http://localhost:4173, so `make e2e-serve` first): stops when /api/health doesn't answer, then `pnpm run test --project contract` with CONTRACT_ORIGIN set
+make loadtest       # O2 bots (`ROOMS=` 1, `BOTS=` 20, `ORIGIN=`): stops when /api/health doesn't answer or ZUBAKUI_HOST_COOKIE is empty; stdout is only the table (`make loadtest > result.md`)
 mkdir -p logs && pnpm -s run logs:api >> "logs/api-$(date +%Y%m%d-%H%M%S).json"   # O1 backup: wrangler tail --format json of zubakui-api (also logs:web); keep the files 7 days after the last entry (O1)
 ```
 
 - `make e2e`, `make guide-shots` and `make e2e-serve` all use port 4173, and Playwright's `webServer` starts its own `e2e:serve` with `reuseExistingServer: false`, so stop `make e2e-serve` before the other two ("is already used"). A retake by `guide-shots` changes PNGs even when the screen didn't, because the room ID and its QR code are random: commit them only with a screen change.
+- A make recipe reads `ZUBAKUI_HOST_COOKIE` only as the shell's `$$ZUBAKUI_HOST_COOKIE`, never `$(ZUBAKUI_HOST_COOKIE)`, a make argument or `$(shell …)`: make prints each expanded command line, so the value would land in the output (S3). `contract` must always pass `CONTRACT_ORIGIN`, or its scenarios skip and pass.
 - `make` is the everyday shortcut; the pnpm scripts in `package.json` are the source, so runbooks, `docs/architecture/` and CI write the `pnpm` commands. `make help` lists only lines shaped `target: … ## description` under a `## group ##` heading, so a new target gets its `## description` and goes below its group's `.PHONY:`. The help is one awk line that must run on GNU Make 3.81 and BSD awk (macOS): no `.ONESHELL`, `.RECIPEPREFIX`, non-greedy `.*?` or `gensub`, and pad only the ASCII target names, because `printf %-Ns` counts bytes.
 - A Claude Code PostToolUse hook runs `oxfmt` on every file after Edit/Write, so don't format by hand.
 - `pnpm-workspace.yaml` sets `saveExact: true`, so `pnpm add` pins exact versions; a hand-written range in `package.json` fails `pnpm-exact-versions.test.ts`. pnpm 11+ reads only auth and registry settings from `.npmrc`, so don't put other settings there ([why](docs/architecture/operations.md#npm-の依存の更新)).
