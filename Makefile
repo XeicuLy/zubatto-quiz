@@ -29,8 +29,11 @@ storybook: ## UI の部品のカタログ（http://localhost:6006）
 e2e-serve: ## E2E と同じビルドを vite preview で動かす（http://localhost:4173）。起動のたびに E2E の D1 と DO を空にする
 	mise exec -- pnpm --filter @zubatto-quiz/web run e2e:serve
 
+# contract と loadtest が向けるサーバー。make contract ORIGIN=… のように上書きできる
+ORIGIN ?= http://localhost:4173
+
 ## 確認 ##
-.PHONY: check fmt fmt-check lint tsc test e2e
+.PHONY: check fmt fmt-check lint tsc test e2e contract
 
 check: ## CI と同じ確認（整形・lint・型チェック・テスト）をまとめて走らせる。E2E は入らない
 	mise exec -- pnpm run fmt:check
@@ -58,6 +61,11 @@ test: ## テスト（vitest）。P=<project> で1つだけ（例: make test P=sc
 e2e: ## 通しの E2E（Playwright）。make e2e-serve は止めておく。初回は先に pnpm exec playwright install chromium
 	mise exec -- pnpm run e2e
 
+# CONTRACT_ORIGIN が無いとシナリオは黙って飛ばされ、成功に見える。だからサーバーが応えるのを確かめてから、必ず付けて走らせる
+contract: ## 契約テストをサーバーに向けて走らせる。先に別のターミナルで make e2e-serve（ORIGIN= で向け先を変える）
+	@curl -sf '$(ORIGIN)/api/health' > /dev/null || { echo '$(ORIGIN) が応えない。別のターミナルで make e2e-serve を動かしておく' >&2; exit 1; }
+	CONTRACT_ORIGIN='$(ORIGIN)' mise exec -- pnpm run test --project contract
+
 ## 生成 ##
 .PHONY: types db-generate schema guide-shots
 
@@ -76,3 +84,16 @@ schema: ## protocol の zod から ws.schema.json と openapi.json を書き出�
 # e2e と同じく 4173 で自分のサーバーを立てる
 guide-shots: ## /guide の画像を撮り直す。make e2e-serve は止めておく。初回は先に pnpm exec playwright install chromium
 	mise exec -- pnpm run guide:shots
+
+## 負荷 ##
+.PHONY: loadtest
+
+ROOMS ?= 1
+BOTS ?= 20
+
+# Cookie は環境変数だけで受け取る。$$ でシェルの変数として読み、make の変数・引数・出力には入れない（tools/loadtest/README.md の「秘密の扱い」）。
+# 表だけを標準出力に出すため、コマンド行を出さず（@）pnpm も黙らせる（-s）。make loadtest > result.md で表だけが残る
+loadtest: ## O2 のボット。先に make e2e-serve と、環境変数 ZUBAKUI_HOST_COOKIE。ROOMS= BOTS= ORIGIN= で変える（既定 1部屋・20体）
+	@curl -sf '$(ORIGIN)/api/health' > /dev/null || { echo '$(ORIGIN) が応えない。別のターミナルで make e2e-serve を動かしておく' >&2; exit 1; }
+	@test -n "$$ZUBAKUI_HOST_COOKIE" || { echo 'ZUBAKUI_HOST_COOKIE を環境変数で渡す。取り方は tools/loadtest/README.md の「手元で試す」' >&2; exit 1; }
+	@mise exec -- pnpm -s --filter @zubatto-quiz/loadtest start --origin '$(ORIGIN)' --rooms '$(ROOMS)' --bots '$(BOTS)'
