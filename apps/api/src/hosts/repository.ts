@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
 
 import type { Db } from '@/db';
 import { account, hostAllowlist, user } from '@/db/schema';
@@ -18,12 +18,31 @@ const hostColumns = {
   createdAt: hostAllowlist.createdAt,
 };
 
+/** 一覧の1行。読んだホスト自身の行かを添える */
+export interface HostListRow extends HostRow {
+  isYou: boolean;
+}
+
 /**
  * 許可リストを、足した順（古い順）に返す（ADR 0013）。管理者だけの経路から使う。
- * 同じミリ秒に足した行の順が揺れないよう、ID でも並べる
+ * 同じミリ秒に足した行の順が揺れないよう、ID でも並べる。
+ *
+ * ownerId（読んだホストの user の ID）の GitHub の account を LEFT JOIN し、結べた行を自分の行（isYou）にする。
+ * 結び方は isAdminUser と同じで、providerId でも絞る。クエリは1つのまま
  */
-export const listHosts = (db: Db): Promise<HostRow[]> =>
-  db.select(hostColumns).from(hostAllowlist).orderBy(asc(hostAllowlist.createdAt), asc(hostAllowlist.githubUserId));
+export const listHosts = (db: Db, ownerId: string): Promise<HostListRow[]> =>
+  db
+    .select({ ...hostColumns, isYou: isNotNull(account.userId).mapWith(Boolean) })
+    .from(hostAllowlist)
+    .leftJoin(
+      account,
+      and(
+        eq(account.accountId, hostAllowlist.githubUserId),
+        eq(account.providerId, 'github'),
+        eq(account.userId, ownerId),
+      ),
+    )
+    .orderBy(asc(hostAllowlist.createdAt), asc(hostAllowlist.githubUserId));
 
 /**
  * 管理者でない行として許可リストに足し、足した行を返す。すでにある ID なら何も変えずに undefined を返す。

@@ -35,10 +35,26 @@ describe('listHosts', () => {
       .set({ createdAt: new Date(1000) })
       .where(eq(hostAllowlist.githubUserId, '1002'));
 
-    expect(await listHosts(db)).toEqual([
-      { githubUserId: '1002', note: null, isAdmin: false, createdAt: new Date(1000) },
-      { githubUserId: '1001', note: null, isAdmin: false, createdAt: new Date(2000) },
-      { githubUserId: '1000', note: null, isAdmin: true, createdAt: new Date(3000) },
+    expect(await listHosts(db, 'admin')).toEqual([
+      { githubUserId: '1002', note: null, isAdmin: false, isYou: false, createdAt: new Date(1000) },
+      { githubUserId: '1001', note: null, isAdmin: false, isYou: false, createdAt: new Date(2000) },
+      { githubUserId: '1000', note: null, isAdmin: true, isYou: true, createdAt: new Date(3000) },
+    ]);
+  });
+
+  it('読んだホスト自身の行にだけ isYou を付ける', async () => {
+    const youOf = async (ownerId: string) =>
+      (await listHosts(db, ownerId)).filter((host) => host.isYou).map((host) => host.githubUserId);
+
+    expect(await youOf('admin')).toEqual(['1000']);
+    expect(await youOf('alice')).toEqual(['1001']);
+  });
+
+  it('GitHub 以外のログインの ID が許可リストの ID と同じでも、自分の行にしない', async () => {
+    await db.insert(account).values({ id: 'admin-other', userId: 'admin', providerId: 'other', accountId: '1001' });
+
+    expect((await listHosts(db, 'admin')).filter((host) => host.isYou).map((host) => host.githubUserId)).toEqual([
+      '1000',
     ]);
   });
 });
@@ -48,14 +64,14 @@ describe('addHost', () => {
     const added = await addHost(db, { githubUserId: '2000', note: 'octocat' });
 
     expect(added).toEqual({ githubUserId: '2000', note: 'octocat', isAdmin: false, createdAt: expect.any(Date) });
-    expect(await listHosts(db)).toContainEqual(added);
+    expect(await listHosts(db, 'admin')).toContainEqual({ ...added, isYou: false });
   });
 
   it('すでにある ID なら undefined を返し、行（管理者の印とメモ）を変えない', async () => {
     await db.update(hostAllowlist).set({ note: 'admin' }).where(eq(hostAllowlist.githubUserId, '1000'));
 
     expect(await addHost(db, { githubUserId: '1000', note: 'renamed' })).toBeUndefined();
-    expect(await listHosts(db)).toContainEqual(
+    expect(await listHosts(db, 'admin')).toContainEqual(
       expect.objectContaining({ githubUserId: '1000', note: 'admin', isAdmin: true }),
     );
   });
@@ -109,7 +125,7 @@ describe('removeHost', () => {
     expect(await rowCounts('alice', sets.alice)).toEqual(GONE);
     expect(await rowCounts('mallory', sets.mallory)).toEqual(KEPT);
     expect(await rowCounts('admin', sets.admin)).toEqual(KEPT);
-    expect(await listHosts(db)).toHaveLength(2);
+    expect(await listHosts(db, 'admin')).toHaveLength(2);
   });
 
   it('一度もログインしていない人（user も account もない）も外せる。ほかの人の行は残す', async () => {
@@ -118,7 +134,7 @@ describe('removeHost', () => {
 
     expect(await removeHost(db, '2000')).toBe('removed');
     expect(await db.select().from(hostAllowlist).where(eq(hostAllowlist.githubUserId, '2000'))).toEqual([]);
-    expect(await listHosts(db)).toHaveLength(3);
+    expect(await listHosts(db, 'admin')).toHaveLength(3);
     expect(await rowCounts('alice', aliceSet)).toEqual(KEPT);
   });
 
@@ -134,7 +150,7 @@ describe('removeHost', () => {
     const aliceSet = await seedHost('alice');
 
     expect(await removeHost(db, '9999')).toBe('notFound');
-    expect(await listHosts(db)).toHaveLength(3);
+    expect(await listHosts(db, 'admin')).toHaveLength(3);
     expect(await rowCounts('alice', aliceSet)).toEqual(KEPT);
   });
 

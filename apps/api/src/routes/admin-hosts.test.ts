@@ -33,6 +33,18 @@ describe('GET /api/admin/hosts（ADR 0013）', () => {
       { githubUserId: '1002', isAdmin: false },
     ]);
   });
+
+  it('要求したホスト自身の行にだけ isYou: true を付ける', async () => {
+    const youOf = async (userId: string) => {
+      const { hosts } = listHostsResponseSchema.parse(await (await requestAs(userId, 'GET', '')).json());
+      return hosts.filter((host) => host.isYou).map((host) => host.githubUserId);
+    };
+
+    expect(await youOf('admin')).toEqual(['1000']);
+    // 2人目の管理者からは、その人の行が自分になる
+    await createDb(env.DB).update(hostAllowlist).set({ isAdmin: true }).where(eq(hostAllowlist.githubUserId, '1001'));
+    expect(await youOf('alice')).toEqual(['1001']);
+  });
 });
 
 describe('POST /api/admin/hosts（ADR 0013）', () => {
@@ -44,7 +56,8 @@ describe('POST /api/admin/hosts（ADR 0013）', () => {
     expect(response.status).toBe(201);
     const host = hostSchema.parse(await response.json());
     expect(host).toEqual({ githubUserId: '583231', note: 'Octocat', isAdmin: false, createdAt: expect.any(String) });
-    expect(await listAsAdmin()).toContainEqual(host);
+    // 足した人は、足した管理者自身ではない
+    expect(await listAsAdmin()).toContainEqual({ ...host, isYou: false });
     expect(github.requests.map((request) => request.url)).toEqual(['https://api.github.com/users/Octocat']);
   });
 

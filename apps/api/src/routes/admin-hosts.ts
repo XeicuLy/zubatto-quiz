@@ -13,7 +13,7 @@ import { jsonBody, notFound } from './common';
 /** 許可リストの githubUserId の形。GitHub の数値の ID を10進の文字列にしたもの */
 const GITHUB_USER_ID = /^[0-9]+$/;
 
-const toHost = ({ createdAt, ...row }: HostRow): Host => ({ ...row, createdAt: createdAt.toISOString() });
+const toHost = <Row extends HostRow>({ createdAt, ...row }: Row) => ({ ...row, createdAt: createdAt.toISOString() });
 
 /**
  * 管理者がホストを足し・外す HTTP API（ADR 0013）。index.ts で /api/admin/hosts に置く。要求と応答の形は protocol の http/hosts.ts にある。
@@ -25,7 +25,7 @@ const toHost = ({ createdAt, ...row }: HostRow): Host => ({ ...row, createdAt: c
 export const adminHostRoutes = new Hono<HostEnv>()
   .use(csrf(), requireHost, requireAdmin)
   .get('/', async (c) => {
-    const hosts = await listHosts(createDb(c.env.DB));
+    const hosts = await listHosts(createDb(c.env.DB), c.get('ownerId'));
     return c.json({ hosts: hosts.map(toHost) } satisfies ListHostsResponse);
   })
   .post('/', jsonBody(addHostRequestSchema), async (c) => {

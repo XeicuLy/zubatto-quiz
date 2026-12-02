@@ -172,7 +172,7 @@ describe.skipIf(!origin)('安全の約束', { timeout: 30_000 }, () => {
 
   describe('S1: 管理者だけの経路（ADR 0013）', () => {
     // 一覧にはほかのファイルのテストが作ったホストも並ぶので、自分のホストはログインが返した githubUserId で見分ける
-    type Host = { githubUserId: string; isAdmin: boolean };
+    type Host = { githubUserId: string; isAdmin: boolean; isYou: boolean };
     const listHosts = async (admin: HostSession) => {
       const listed = await request(admin, 'GET /api/admin/hosts');
       expect(listed.status).toBe(200);
@@ -191,6 +191,17 @@ describe.skipIf(!origin)('安全の約束', { timeout: 30_000 }, () => {
         expect(await request({ origin }, operation, options)).toEqual({ status: 401, body: { error: 'unauthorized' } });
         expect(await request(host, operation, options)).toEqual({ status: 403, body: { error: 'forbidden' } });
       }
+    });
+
+    it('一覧は、読んだ管理者自身の行にだけ isYou: true を付ける', async () => {
+      const admin = await loginAsHost(origin, { admin: true });
+      const other = await loginAsHost(origin, { admin: true });
+
+      const youOf = async (session: HostSession) =>
+        (await listHosts(session)).filter((host) => host.isYou).map((host) => host.githubUserId);
+
+      expect(await youOf(admin)).toEqual([admin.githubUserId]);
+      expect(await youOf(other)).toEqual([other.githubUserId]);
     });
 
     it('画面から外したホストは、そのときのセッションで次の要求から 401 になる', async () => {

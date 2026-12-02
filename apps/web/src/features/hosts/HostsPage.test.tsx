@@ -116,6 +116,30 @@ describe('ホストの一覧（ADR 0013）', () => {
     expect(within(await rowOf('alice')).getByRole('button', { name: '外す' })).toBeInTheDocument();
   });
 
+  it('自分の行にだけ「あなた」の印を出し、見出しの名前でも自分の行と分かる', async () => {
+    stubFakeApi({ isAdmin: true, hosts: [ADMIN, ALICE], selfGithubUserId: ADMIN.githubUserId });
+
+    await openAt('/admin/hosts');
+
+    const list = await screen.findByRole('list', { name: 'ホスト' });
+    // 見出しで移る読み上げでも分かるよう、印は見出しの名前に入る
+    expect(
+      within(list)
+        .getAllByRole('heading', { level: 2 })
+        .map((h) => h.textContent),
+    ).toEqual(['XeicuLyあなた', 'alice']);
+    expect(await rowOf('XeicuLyあなた')).toHaveTextContent('管理者');
+  });
+
+  it('メモのない自分の行でも、「あなた」の印で自分と分かる', async () => {
+    const self: Host = { ...ADMIN, note: null };
+    stubFakeApi({ isAdmin: true, hosts: [self, ALICE], selfGithubUserId: self.githubUserId });
+
+    await openAt('/admin/hosts');
+
+    expect(await rowOf('メモなしあなた')).toHaveTextContent(`GitHub ID ${self.githubUserId}`);
+  });
+
   it('外すときは確かめ、ログインが切れ、問題セットも消えて元に戻せないことを伝える。「やめる」なら何も外さず、「外す」へフォーカスを戻す', async () => {
     const api = stubFakeApi({ isAdmin: true, hosts: [ADMIN, ALICE] });
     await openAt('/admin/hosts');
