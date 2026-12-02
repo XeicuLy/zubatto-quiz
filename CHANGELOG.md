@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.8.0
+
+[compare changes](https://github.com/XeicuLy/zubatto-quiz/compare/v1.7.1...v1.8.0)
+
+### 🚀 Enhancements
+
+- 進行中の部屋を見失わないようにする ([#408](https://github.com/XeicuLy/zubatto-quiz/pull/408))
+- ホストの管理で、自分の行に「あなた」の印を付ける ([#418](https://github.com/XeicuLy/zubatto-quiz/pull/418))
+
+### 🩹 Fixes
+
+- API の入口で、よそのオリジンの書き込みと大きすぎる本文を断る ([#410](https://github.com/XeicuLy/zubatto-quiz/pull/410))
+
 ## v1.7.1
 
 [compare changes](https://github.com/XeicuLy/zubatto-quiz/compare/v1.7.0...v1.7.1)
