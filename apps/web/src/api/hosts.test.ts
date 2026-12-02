@@ -24,10 +24,13 @@ describe('fetchMe', () => {
 });
 
 describe('fetchHosts', () => {
-  it('許可リストを、足した順に返す', async () => {
-    stubFakeApi({ isAdmin: true, hosts: [ADMIN, ALICE] });
+  it('許可リストを足した順に返し、読んだ管理者自身の行に isYou を付ける', async () => {
+    stubFakeApi({ isAdmin: true, hosts: [ADMIN, ALICE], selfGithubUserId: ADMIN.githubUserId });
 
-    expect(await fetchHosts()).toEqual([ADMIN, ALICE]);
+    expect(await fetchHosts()).toEqual([
+      { ...ADMIN, isYou: true },
+      { ...ALICE, isYou: false },
+    ]);
   });
 
   it('管理者でなければ、403 forbidden の ApiError を投げる', async () => {
@@ -47,7 +50,10 @@ describe('addHost', () => {
     expect(api.requestsTo('POST', '/api/admin/hosts')).toEqual([
       expect.objectContaining({ body: { login: 'octocat' } }),
     ]);
-    expect(await fetchHosts()).toEqual([ADMIN, added]);
+    expect(await fetchHosts()).toEqual([
+      { ...ADMIN, isYou: false },
+      { ...added, isYou: false },
+    ]);
   });
 
   it.each([
@@ -68,7 +74,7 @@ describe('removeHost', () => {
     await removeHost(ALICE.githubUserId);
 
     expect(api.requestsTo('DELETE', '/api/admin/hosts/1001')).toHaveLength(1);
-    expect(await fetchHosts()).toEqual([ADMIN]);
+    expect(await fetchHosts()).toEqual([{ ...ADMIN, isYou: false }]);
   });
 
   it('ID を URL に入れるときは、経路を書き換えないよう符号にする', async () => {

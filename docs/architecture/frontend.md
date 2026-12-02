@@ -371,7 +371,7 @@ props だけで見た目が決まる表示部品を、Storybook の autodocs（p
 - `/admin/hosts`（`src/routes/admin/hosts.tsx` と `src/features/hosts/`）は、管理者が許可リストを見て、GitHub のユーザー名でホストを足し、外す画面（ADR 0013、#293）。HTTP は `src/api/hosts.ts`（`/api/admin/hosts`）と `src/api/me.ts`（`/api/me`）が呼び、応答は protocol のスキーマで読む（ADR 0011）
 - `beforeLoad` は `requireAdmin`（`src/shared/auth/require-admin.ts`）。親の `/admin` の `requireHost` のあとに動き、`queryClient.query(meQueryOptions)` で移るたびに読み直す。管理者でなければ `/admin` へ、401 なら `/login` へ移し、それ以外の失敗は投げてエラーの画面を出す。これは画面を隠すだけで、守りは API の `requireAdmin`（毎回 D1 を読む）
 - 上の帯（`AdminLayout`）のロゴは入口（`/`）へのリンクにする。帯の下の段（`<nav aria-label="管理画面">`）には、どのホストにも「問題セット」と「使い方」のリンクを出し、`useQuery(meQueryOptions)` で読んで管理者にだけ「ホストの管理」を間に足す。読めないあいだと失敗したときは出さない。「使い方」は管理画面の外へ出るので最後に置く。いまの画面のリンクには TanStack Router が `aria-current="page"` を付ける。「問題セット」は `activeOptions: { exact: true }` にし、`/admin/sets/…` では印を付けない。`features/hosts` は `features/admin` を読まず、帯からは `<Link to="/admin/hosts">` だけでつなぐ
-- 一覧は足した順（API の順）。見出しは `note`（足したときの GitHub の名前）で、コマンドで足してメモがなければ、薄い色の「メモなし」。GitHub の名前は変えられるので、どの行にも「GitHub ID ○○ / 足した日」を添える。日は日本の時刻で、年も出す。管理者の行には「管理者」の印を出し、外すボタンは出さない
+- 一覧は足した順（API の順）。見出しは `note`（足したときの GitHub の名前）で、コマンドで足してメモがなければ、薄い色の「メモなし」。GitHub の名前は変えられるので、どの行にも「GitHub ID ○○ / 足した日」を添える。日は日本の時刻で、年も出す。管理者の行には「管理者」の印を出し、外すボタンは出さない。読んでいる管理者自身の行（API の `isYou`、#383）には、見出しの中に「あなた」の印を出す。見出しで移る読み上げでも名前と一緒に読まれるよう、見出しの外には置かない。自分の行はメモがないこと（コマンドで足した最初の管理者）が多く、「メモなし」だけでは見分けられないため。形は最終ランキングの「あなた」（`shared/results/RankRow.tsx` の `MeChip`）にそろえるが、結果の画面の部品なので読まずに、行がカードの上にあるぶん色を反転させて `bg-primary`・`text-primary-foreground` にする。自分かどうかを画面で比べないのは、画面が自分の GitHub ID を持たず、名前やメモでは外れるため
 - 追加のフォーム（`AddHostForm`）は、`normalizeLogin` で前後の空白を除き、先頭の `@` を1つ外し、そのあとの空白（`@ octocat`）も除いてから、protocol の `githubLoginSchema` で確かめる。GitHub のページは名前を `@octocat` と出すため。送るのはこの整えた値そのもので、スキーマは確かめるだけ。欄を空にするか・誤りを出すかは、この値と送った名前を比べて決めるので、2つは同じ関数から出す。誤りは直す場所で出し分ける
   - 入れた名前で直せるもの（空、形の誤り、GitHub にいない 404、もういる 409）: `Field` の `error`（欄の下）。入れた名前は残す
   - やり直せば通るかもしれないもの（GitHub が答えない 502、通信の失敗、401 など）: ボタンのそばの `ActionError`。502 は本文の `code`（`github_unavailable`）を見て、「少し待ってから」と添える
@@ -380,7 +380,7 @@ props だけで見た目が決まる表示部品を、Storybook の autodocs（p
 - mutation の後始末で一覧を読み直すのは、サーバーの一覧が画面とずれたと分かるときだけ（足せた、外せた、外すときの 404、足すときの 409）。401 などで読み直すと、一覧の場所にも同じ誤りが出て、外すときは行ごと消えて誤りとフォーカスも流れる。問題セットの一覧の「消す」も同じにする。タブに戻ったときやつなぎ直したときの TanStack Query の読み直し（`refetchOnWindowFocus`・`refetchOnReconnect`）は残す。別のタブや別の管理者の変更を一覧に出すためで、セッションが切れていれば、一覧の場所に「ログインが切れました」とログインし直す導線が出るのは正しい知らせ
 - 足せたら欄を空にするのは、欄の値（整えたもの）が送った名前のままのときだけ。送っているあいだに打ち替えた名前は、まだ送っていないので残す
 - 欄の下の誤りも、いまの欄の名前についてのものだけを出す。形の誤りは打ったら消し、API の誤り（404・409）は、送った名前（mutation の `variables`）が欄の値（整えたもの）と同じときだけ出す。送っているあいだに打ち替えたあとで届いた誤りも出さない。ボタンのそばの `ActionError` は、次に押すまで残す
-- テストの偽の API（`test/fake-api.ts`）は `isAdmin`・`hosts`・`githubUsers`・`githubUnavailable` を受け取る。管理者でなければ `/api/admin/*` は 403 `forbidden` を返す。e2e の `loginAsHost(context, { admin: true })` は管理者のホストでログインし、`a11y.spec.ts` がこの画面を両方の幅で調べる。e2e では GitHub に問い合わせないよう、足す操作は形の誤りまでにする
+- テストの偽の API（`test/fake-api.ts`）は `isAdmin`・`hosts`・`selfGithubUserId`・`githubUsers`・`githubUnavailable` を受け取る。一覧では、`selfGithubUserId` の行にだけ `isYou: true` を付ける（渡さなければどの行も自分でない）。管理者でなければ `/api/admin/*` は 403 `forbidden` を返す。e2e の `loginAsHost(context, { admin: true })` は管理者のホストでログインし、`a11y.spec.ts` がこの画面を両方の幅で調べる。e2e では GitHub に問い合わせないよう、足す操作は形の誤りまでにする
 
 ## 問題セットの編集
 

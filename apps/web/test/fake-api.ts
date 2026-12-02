@@ -27,6 +27,8 @@ interface FakeApiOptions {
   isAdmin?: boolean;
   /** 許可リスト（GET /api/admin/hosts）。足した順に並べる */
   hosts?: Host[];
+  /** ログインしているホストの GitHub ID。一覧（GET /api/admin/hosts）で、この行にだけ isYou: true を付ける。なければどの行も自分でない */
+  selfGithubUserId?: string;
   /** GitHub にいるユーザー。GitHub のログイン名から数値の ID（文字列）を引く。名前の大文字と小文字は区別しない */
   githubUsers?: Record<string, string>;
   /** GitHub が答えない（POST /api/admin/hosts が 502 github_unavailable を返す） */
@@ -50,6 +52,7 @@ export function stubFakeApi({
   questionSetDetails = [],
   isAdmin = false,
   hosts = [],
+  selfGithubUserId,
   githubUsers = {},
   githubUnavailable = false,
   openRooms = [],
@@ -155,7 +158,9 @@ export function stubFakeApi({
   /** 本物（apps/api の routes/admin-hosts.ts）と同じ順に確かめる。GitHub に問い合わせる前に、本文の形を確かめる */
   function handleAdmin(method: string, path: string, body: unknown): Response {
     if (path === '/api/admin/hosts' && method === 'GET') {
-      return Response.json({ hosts: state.hosts });
+      return Response.json({
+        hosts: state.hosts.map((host) => ({ ...host, isYou: host.githubUserId === selfGithubUserId })),
+      });
     }
     if (path === '/api/admin/hosts' && method === 'POST') {
       const input = addHostRequestSchema.safeParse(body);

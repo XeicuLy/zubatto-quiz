@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Host } from '@zubatto-quiz/protocol';
+import type { HostListItem } from '@zubatto-quiz/protocol';
 import { useRef } from 'react';
 
 import { hostsQueryOptions, removeHost } from '@/api/hosts';
@@ -13,7 +13,7 @@ import { notify } from '@/shared/feedback/notify';
 const addedDate = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'long', timeZone: 'Asia/Tokyo' });
 
 interface HostRowProps {
-  host: Host;
+  host: HostListItem;
   /** 外せて行が消えるとき、フォーカスが行の中にあれば呼ぶ。呼ぶ側が、行の外（画面の見出し）へフォーカスを移す */
   onRemoved: () => void;
 }
@@ -21,7 +21,8 @@ interface HostRowProps {
 /**
  * 許可リストの1行。見出しは名前のメモ（足したときの GitHub の名前）で、コマンドで足してメモがなければ「メモなし」。
  * GitHub の名前は変えられるので、どの行にも GitHub ID を添えて見分けられるようにする。
- * 管理者の行には印を出し、外すボタンは出さない（API も 409 admin_host で断る）
+ * 管理者の行には印を出し、外すボタンは出さない（API も 409 admin_host で断る）。
+ * 読んでいる管理者自身の行（isYou、比べるのはサーバー）には「あなた」の印を出す。見出しで移る読み上げでも分かるよう、見出しの中に置く
  */
 export function HostRow({ host, onRemoved }: HostRowProps) {
   const queryClient = useQueryClient();
@@ -64,6 +65,12 @@ export function HostRow({ host, onRemoved }: HostRowProps) {
             }
           >
             {host.note ?? 'メモなし'}
+            {/* 形は最終ランキングの「あなた」にそろえる。見出しの色（メモなしの薄い色）によらず、印の色で出す */}
+            {host.isYou && (
+              <span className="ml-2 inline-block rounded-full bg-primary px-2 align-middle text-note text-primary-foreground">
+                あなた
+              </span>
+            )}
           </h2>
           {host.isAdmin && (
             <span className="rounded-chip border-2 border-foreground px-2 text-note font-bold">管理者</span>

@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { hostSchema, listHostsResponseSchema, type Host } from '@zubatto-quiz/protocol';
+import { hostSchema, listHostsResponseSchema, type Host, type HostListItem } from '@zubatto-quiz/protocol';
 
 import { request, retryUnlessClientError } from './request';
 
@@ -8,8 +8,8 @@ import { request, retryUnlessClientError } from './request';
  * 管理者でないホストには、API が 403 forbidden を返す
  */
 
-/** 許可リストを、足した順（古い順）に返す */
-export async function fetchHosts(): Promise<Host[]> {
+/** 許可リストを、足した順（古い順）に返す。読んだ管理者自身の行には isYou が付く */
+export async function fetchHosts(): Promise<HostListItem[]> {
   const response = await request('GET', '/api/admin/hosts');
   return listHostsResponseSchema.parse(await response.json()).hosts;
 }

@@ -32,8 +32,18 @@ export const hostSchema = z.object({
 });
 export type Host = z.infer<typeof hostSchema>;
 
+/**
+ * 一覧の1行。読んだ管理者自身の行かを添える。どれが自分かは、画面の持つ値（名前やメモ）では確かに見分けられないので、
+ * サーバーがログインの GitHub の ID と比べる。追加の応答の行は、自分になりえない（自分はもう許可リストにいて 409）ので持たない
+ */
+export const hostListItemSchema = hostSchema.extend({
+  /** 要求したホスト自身の行か。画面はこの行に「あなた」の印を出す */
+  isYou: z.boolean(),
+});
+export type HostListItem = z.infer<typeof hostListItemSchema>;
+
 /** 足した順（古い順）に並べる */
-export const listHostsResponseSchema = z.object({ hosts: z.array(hostSchema) });
+export const listHostsResponseSchema = z.object({ hosts: z.array(hostListItemSchema) });
 export type ListHostsResponse = z.infer<typeof listHostsResponseSchema>;
 
 export const addHostRequestSchema = z.object({ login: githubLoginSchema });
