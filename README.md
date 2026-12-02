@@ -45,18 +45,24 @@ Cloudflare の無料プランの上で、TypeScript だけで動く。画面の 
 ```sh
 make                # コマンドの一覧
 make dev            # 開発用のサーバー（ローカルの D1 にマイグレーションを当ててから vite dev）
+make storybook      # UI の部品のカタログ（http://localhost:6006）
+make e2e-serve      # E2E と同じビルドを vite preview で動かす（http://localhost:4173）
 make check          # CI と同じ確認（整形・lint・型チェック・テスト）をまとめて走らせる
 make e2e            # 通しの E2E（Playwright）。ホストのログインから最終ランキングまで
 make fmt            # 整形する
 make test           # すべてのテスト
-pnpm exec vitest run --project <名前>   # 1つのパッケージのテスト（api・api-bundle・web・protocol・scoring・loadtest・docs など）
+make test P=<名前>  # 1つのパッケージのテスト（api・api-bundle・web・protocol・scoring・contract・docs・loadtest・release）
+make types          # エディタ用の Workers の型を作り直す（wrangler.jsonc を変えたあと）
+make schema         # protocol の ws.schema.json と openapi.json を書き出す
+make guide-shots    # 使い方のページ（/guide）の画像を撮り直す
 ```
 
 - E2E を初めて走らせる前に、`pnpm exec playwright install chromium` でブラウザを入れる。E2E は本番と同じビルドを `vite preview`（`http://localhost:4173`）で動かすので、CSP の `_headers` も効く。ログインは GitHub を通らず、テスト専用の API の入口（`apps/api/test/e2e-entry.ts`、`wrangler.jsonc` の `env.e2e`）で行う。本番のデプロイには入らない（ADR 0003）
 - E2E の D1 と DO は `apps/web/.wrangler/e2e` に置き、走らせるたびに空から始める。`vite dev` のデータ（`.wrangler/state`）には触れない
+- `make e2e` と `make guide-shots` は、4173 に自分でサーバーを立てる。`make e2e-serve` を動かしたままだと「is already used」で落ちるので、先に止める。`make guide-shots` も初めては `pnpm exec playwright install chromium` が要る
 
 - テストは `.dev.vars` も Cloudflare のアカウントも要らない。D1 と DO は、ローカルの Workers の実行環境で動く
-- D1 のスキーマを変えたら `pnpm --filter @zubatto-quiz/api run db:generate --name <名前>` でマイグレーションを作り、`db:migrate:local` で当て直す
+- D1 のスキーマを変えたら `make db-generate NAME=<名前>` でマイグレーションを作る。次の `make dev` が手元の D1 に当てる
 
 ## 本番の環境を一から作る
 

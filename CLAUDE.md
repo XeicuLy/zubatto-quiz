@@ -24,22 +24,27 @@ Before you design or implement anything, read the documents below. They are the 
 ## Commands
 
 ```sh
-make                # = make help: the make targets by group (はじめに / 開発 / 確認), read from the Makefile's `## …` comments
-make setup          # mise install (node/pnpm/uv/shellcheck pinned in .mise.toml) + pnpm install --frozen-lockfile + Workers types for the editor
+make                # = make help: the make targets by group (はじめに / 開発 / 確認 / 生成), read from the Makefile's `## …` comments
+make setup          # mise install (node/pnpm/uv/shellcheck pinned in .mise.toml) + pnpm install --frozen-lockfile + `make types`
 make dev            # db:migrate:local, then vite dev (http://localhost:5173); stops first when apps/api/.dev.vars is missing
+make storybook      # web's `storybook` on port 6006; storybook:build writes apps/web/storybook-static/ (not published)
+make e2e-serve      # web's `e2e:serve`: the E2E build on vite preview (port 4173), with empty e2e D1 and DOs on every start
 make check          # everything CI runs: fmt:check, lint, tsc, test
 make fmt            # `pnpm run fmt`: oxfmt (printWidth 120, single quotes, sorted imports/Tailwind classes/package.json)
-pnpm run fmt:check
+make fmt-check      # `pnpm run fmt:check`
 make lint           # `pnpm run lint`: oxlint --deny-warnings over the whole repo (.oxlintrc.json), then shellcheck .github/scripts/*.sh (pinned in .mise.toml)
 make tsc            # `pnpm run tsc`: root tsc --noEmit, then each package's own `tsc` script
 make test           # `pnpm run test`: vitest run; root vitest.config.ts bundles apps/*, packages/* and tools/* as projects
-pnpm exec vitest run --project <name>   # one package; the project name is its vitest config `name`, else its package.json `name`, else its directory name
+make test P=<name>  # one project (`--project`); the name is its vitest config `name`, else its package.json `name`, else its directory name
 make e2e            # pnpm run e2e (Playwright, e2e/); first run needs `pnpm exec playwright install chromium`
-pnpm run guide:shots   # retake /guide's screenshots against e2e:serve (e2e/guide-screenshots/, not in CI)
-pnpm --filter @zubatto-quiz/web run storybook   # Storybook on port 6006; storybook:build writes apps/web/storybook-static/ (not published)
+make types          # `pnpm -r --if-present run types` (wrangler types) for the editor; rerun after changing a wrangler.jsonc
+make db-generate NAME=<name>   # api's `db:generate --name <name>` (drizzle-kit); stops when NAME is missing
+make schema         # protocol's `schema`: rewrites ws.schema.json and openapi.json from the zod schemas
+make guide-shots    # `pnpm run guide:shots`: retake /guide's screenshots against e2e:serve (e2e/guide-screenshots/, not in CI)
 mkdir -p logs && pnpm -s run logs:api >> "logs/api-$(date +%Y%m%d-%H%M%S).json"   # O1 backup: wrangler tail --format json of zubakui-api (also logs:web); keep the files 7 days after the last entry (O1)
 ```
 
+- `make e2e`, `make guide-shots` and `make e2e-serve` all use port 4173, and Playwright's `webServer` starts its own `e2e:serve` with `reuseExistingServer: false`, so stop `make e2e-serve` before the other two ("is already used"). A retake by `guide-shots` changes PNGs even when the screen didn't, because the room ID and its QR code are random: commit them only with a screen change.
 - `make` is the everyday shortcut; the pnpm scripts in `package.json` are the source, so runbooks, `docs/architecture/` and CI write the `pnpm` commands. `make help` lists only lines shaped `target: … ## description` under a `## group ##` heading, so a new target gets its `## description` and goes below its group's `.PHONY:`. The help is one awk line that must run on GNU Make 3.81 and BSD awk (macOS): no `.ONESHELL`, `.RECIPEPREFIX`, non-greedy `.*?` or `gensub`, and pad only the ASCII target names, because `printf %-Ns` counts bytes.
 - A Claude Code PostToolUse hook runs `oxfmt` on every file after Edit/Write, so don't format by hand.
 - `pnpm-workspace.yaml` sets `saveExact: true`, so `pnpm add` pins exact versions; a hand-written range in `package.json` fails `pnpm-exact-versions.test.ts`. pnpm 11+ reads only auth and registry settings from `.npmrc`, so don't put other settings there ([why](docs/architecture/operations.md#npm-の依存の更新)).
