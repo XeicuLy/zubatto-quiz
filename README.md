@@ -56,6 +56,8 @@ make types          # エディタ用の Workers の型を作り直す（wrangle
 make schema         # protocol の ws.schema.json と openapi.json を書き出す
 make guide-shots    # 使い方のページ（/guide）の画像を撮り直す
 make contract       # 契約テストをサーバーに向けて走らせる（先に別のターミナルで make e2e-serve）
+make logs-api       # 本番につなぎ、API の Worker のログを logs/ に残す（logs-web は web の Worker）
+make host-data-check  # D1 にホストの個人情報が残っていないか読む（REMOTE=1 で本番）
 make loadtest       # O2 のボット（先に make e2e-serve と、環境変数 ZUBAKUI_HOST_COOKIE）
 ```
 
@@ -64,6 +66,7 @@ make loadtest       # O2 のボット（先に make e2e-serve と、環境変数
 - `make e2e` と `make guide-shots` は、4173 に自分でサーバーを立てる。`make e2e-serve` を動かしたままだと「is already used」で落ちるので、先に止める。`make guide-shots` も初めては `pnpm exec playwright install chromium` が要る
 - `make contract` と `make loadtest` は、`ORIGIN`（初期値は `http://localhost:4173`）の `/api/health` が応えないと、案内を出して止まる。`make contract` は `CONTRACT_ORIGIN` を必ず付けて走らせるので、シナリオが飛ばされて成功に見えることはない
 - `make loadtest` の Cookie は環境変数 `ZUBAKUI_HOST_COOKIE` だけで受け取る。取り方は [tools/loadtest/README.md](tools/loadtest/README.md#手元で試す) にある。部屋とボットの数は `make loadtest ROOMS=1 BOTS=20` のように変える。標準出力には表だけが出るので、`make loadtest > result.md` で表を残せる
+- `make logs-api`・`make logs-web` と `make host-data-check REMOTE=1` は本番につなぐので、先に `apps/api` で `pnpm exec wrangler login` する。ログは `logs/<api か web>-<日時>.json` に追記で書き、最後に記録してから7日は消さない（[docs/runbooks/logs.md](docs/runbooks/logs.md#本番中に手元のファイルに残す)）。`make host-data-check` は SELECT だけで、`REMOTE=1` が無いと `make dev` の D1 を読む。本番に書き込むコマンド（デプロイ、`host-data:scrub` など）は make に無いので、手順書のとおり pnpm で打つ
 
 - テストは `.dev.vars` も Cloudflare のアカウントも要らない。D1 と DO は、ローカルの Workers の実行環境で動く
 - D1 のスキーマを変えたら `make db-generate NAME=<名前>` でマイグレーションを作る。次の `make dev` が手元の D1 に当てる
