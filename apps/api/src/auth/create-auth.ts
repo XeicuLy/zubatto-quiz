@@ -39,9 +39,23 @@ export function createAuthOptions(env: Env) {
         mapProfileToUser: hostUserFromGithub,
       },
     },
-    // トークンは account の hook で空にする。空にできなかったとき（Better Auth の版を上げて hook が効かなくなったときなど）に
-    // 平文で残らないよう、暗号化も残しておく（ADR 0016）
-    account: { encryptOAuthTokens: true },
+    account: {
+      // トークンは account の hook で空にする。空にできなかったとき（Better Auth の版を上げて hook が効かなくなったときなど）に
+      // 平文で残らないよう、暗号化も残しておく（ADR 0016）
+      encryptOAuthTokens: true,
+      // ログインの state を、D1 の verification ではなく、暗号化した Cookie（better-auth.oauth_state、10分）に入れる。
+      // 既定（database があれば database）では、ログインを始めるたびに D1 へ1行書き、ログイン前の誰でも D1 の枠を使えてしまう（ADR 0017）
+      storeStateStrategy: 'cookie',
+      // ホストは GitHub の1つのアカウントでだけログインする。ほかのアカウントを同じ user に結ぶ経路は使わないので切る
+      accountLinking: { enabled: false },
+    },
+    // Better Auth の絞り込みは使わない。既定は NODE_ENV === 'production' のときだけ効くが、Worker の実行時には NODE_ENV が無い。
+    // true にしても、disableIpTracking（ADR 0016）のもとでは IP を読めず、どの要求も数えずに通す（better-auth 1.7.28 の
+    // resolveRateLimitConfig）。効かない true を書いて守っているように見せず、ログインの開始は API の Worker の絞り込み（#356）で数える（ADR 0017）
+    rateLimit: { enabled: false },
+    // state の Cookie が無い・壊れているなど、画面が頼んだ戻り先（errorCallbackURL）を読めない失敗も、ログイン画面へ ?error= を付けて戻す。
+    // 書かないと、Better Auth の HTML のエラーの画面（/api/auth/error）をアプリのオリジンで返す。/api/auth/error を開いたときもここへ戻す
+    onAPIError: { errorURL: '/login' },
     // 本番の約2時間とその前の準備の間にログインが切れないよう、7日にし、使っていれば1日ごとに延ばす（ADR 0003）
     session: { expiresIn: 7 * DAY_SECONDS, updateAge: DAY_SECONDS },
     // 既定と同じ値でも書いておき、Better Auth の既定が変わってもこの判断のとおりに動かす。
