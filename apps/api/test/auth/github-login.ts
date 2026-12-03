@@ -61,26 +61,37 @@ const BROWSER_HEADERS = {
 };
 
 /**
+ * /api/auth/sign-in/social でログインを始め、GitHub への URL と state の Cookie を受け取る。
+ * 画面（apps/web の auth-client.ts）と同じく、拒否されたらログイン画面へ戻すよう頼む
+ */
+export async function startGithubSignIn() {
+  const signIn = await exports.default.fetch(`${BASE_URL}/api/auth/sign-in/social`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: BASE_URL, ...BROWSER_HEADERS },
+    body: JSON.stringify({ provider: 'github', callbackURL: '/host', errorCallbackURL: '/login' }),
+  });
+  expect(signIn.status).toBe(200);
+  const { url } = await signIn.json<{ url: string }>();
+  const authorizationUrl = new URL(url);
+  return { signIn, authorizationUrl, state: authorizationUrl.searchParams.get('state') };
+}
+
+/** GitHub から戻ってきたことにして、/api/auth/callback/github を開く。cookie を省くと、state の Cookie が無い戻りになる */
+export const openGithubCallback = (state: string | null, cookie = '') =>
+  exports.default.fetch(`${BASE_URL}/api/auth/callback/github?code=test-code&state=${state}`, {
+    headers: { cookie, ...BROWSER_HEADERS },
+    redirect: 'manual',
+  });
+
+/**
  * ブラウザが行う GitHub のログインの流れを、画面の Worker の URL で通す。
  * 1. /api/auth/sign-in/social で GitHub への URL と state の Cookie を受け取る
  * 2. GitHub から戻ってきたことにして、state と Cookie を付けて /api/auth/callback/github を開く
  */
 export async function signInWithGithub() {
-  const signIn = await exports.default.fetch(`${BASE_URL}/api/auth/sign-in/social`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', origin: BASE_URL, ...BROWSER_HEADERS },
-    // 画面（apps/web の auth-client.ts）と同じく、拒否されたらログイン画面へ戻すよう頼む
-    body: JSON.stringify({ provider: 'github', callbackURL: '/host', errorCallbackURL: '/login' }),
-  });
-  expect(signIn.status).toBe(200);
-  const { url } = await signIn.json<{ url: string }>();
-  const state = new URL(url).searchParams.get('state');
-
-  const callback = await exports.default.fetch(`${BASE_URL}/api/auth/callback/github?code=test-code&state=${state}`, {
-    headers: { cookie: toCookieHeader(signIn), ...BROWSER_HEADERS },
-    redirect: 'manual',
-  });
-  return { signIn, callback, authorizationUrl: new URL(url) };
+  const { signIn, authorizationUrl, state } = await startGithubSignIn();
+  const callback = await openGithubCallback(state, toCookieHeader(signIn));
+  return { signIn, callback, authorizationUrl };
 }
 
 export const sessionCookieOf = (response: Response) =>
