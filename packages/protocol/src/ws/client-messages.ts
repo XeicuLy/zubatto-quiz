@@ -13,8 +13,30 @@ import { choiceIndexSchema, questionIndexSchema } from '../question-set.ts';
 /** 名前の長さの上限。JSON Schema の maxLength と同じく、コードポイントで数える */
 export const NAME_MAX_LENGTH = 32;
 
+/**
+ * 名前の1文字に続けて重ねてよい結合文字（\p{M}）の数。これを超えると、上下にはみ出して投影の画面の行を崩す。
+ * 濁点を結合文字で付けた仮名とキーキャップの絵文字は1つ、ベトナム語やタイ語の声調の記号は2つ重ねる
+ */
+export const NAME_MAX_COMBINING_MARKS = 3;
+
 /** 1つのメッセージの長さの上限（UTF-16 の文字数）。JSON として読む前に確かめる */
 export const MAX_CLIENT_MESSAGE_LENGTH = 1_024;
+
+/**
+ * 名前の中の見えない文字。Unicode の Default_Ignorable_Code_Point（ZWJ、異体字セレクタ、ハングルのフィラーなど、
+ * 表示しなくてよいと決まっている文字）と、記号（So）だが空白に見える点字の空白（U+2800）
+ */
+const INVISIBLE_CHARACTERS = /[\p{Default_Ignorable_Code_Point}\u2800]/gu;
+
+const STACKED_COMBINING_MARKS = new RegExp(`\\p{M}{${NAME_MAX_COMBINING_MARKS + 1},}`, 'u');
+
+/**
+ * 名前から見えない文字を取り除く。playerNameSchema が空の名前を見分けるときと、部屋の DO の normalizeName が
+ * かぶりを比べるときの両方が使う。片方だけで除くと、検査を通った名前が正規化で空になる（またはその逆になる）
+ */
+export function removeInvisibleCharacters(name: string): string {
+  return name.replace(INVISIBLE_CHARACTERS, '');
+}
 
 /**
  * 回答者の名前。前後の空白を除いてから確かめる。
@@ -24,21 +46,26 @@ export const playerNameSchema = z
   .string()
   .trim()
   .min(1)
-  // 改行やタブなどの制御文字（Cc）は、ランキングの1行の表示を崩すので拒む。
+  // 改行やタブなどの制御文字（Cc）と、行や段落を区切る文字（Zl の U+2028、Zp の U+2029）は、ランキングの1行の表示を崩すので拒む。
   // ゼロ幅スペースや文字の向きを変える文字などの書式の文字（Cf）は、同じ見た目の別の名前を作れるので拒む。
   // 名前のかぶりの確認（NFKC）をすり抜けて、他人のふりができてしまうため。
   // ただし、ZWJ（U+200D）は家族の絵文字などをつなぐのに要るので通す。
   // ZWJ だけを足した「たろう」も同じ見た目になるので、部屋の DO のかぶりの確認では ZWJ も除いて比べる（T19）
-  .regex(/^(?:[^\p{Cc}\p{Cf}]|\u200D)*$/u, '制御文字や見えない書式の文字は使えない')
-  // ZWJ は見えないので、ZWJ と空白だけの名前は空の名前と同じ扱いにする。
-  // '\u200D \u200D' は外側が ZWJ なので、最初の trim では間の空白が残る。ZWJ を除いてからもう一度 trim する
-  .refine((name) => name.replaceAll('\u200D', '').trim().length > 0, '名前が空')
+  .regex(/^(?:[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|\u200D)*$/u, '制御文字や見えない書式の文字は使えない')
+  // 見えない文字（ZWJ、点字の空白など）と空白だけの名前は、空の名前と同じ扱いにする。
+  // '\u200D \u200D' は外側が ZWJ なので、最初の trim では間の空白が残る。見えない文字を除いてからもう一度 trim する
+  .refine((name) => removeInvisibleCharacters(name).trim().length > 0, '名前が空')
+  // 結合文字を重ねすぎた名前（Zalgo）は拒む。ZWJ や異体字セレクタを間にはさんでも同じ文字の上に重なるので、
+  // 見えない文字を除いてから数える
+  .refine(
+    (name) => !STACKED_COMBINING_MARKS.test(removeInvisibleCharacters(name)),
+    `結合文字は${NAME_MAX_COMBINING_MARKS}つまで`,
+  )
   // .max() は UTF-16 の長さで数えるので、絵文字が2文字分になる。JSON Schema の maxLength（コードポイント）にそろえる
   .refine((name) => [...name].length <= NAME_MAX_LENGTH, `名前は${NAME_MAX_LENGTH}文字まで`)
   .meta({
     maxLength: NAME_MAX_LENGTH,
-    description:
-      '前後の空白を除いてから、長さ（コードポイント）と制御文字を確かめる。ZWJ（U+200D）と空白だけの名前は拒む',
+    description: `前後の空白を除いてから、長さ（コードポイント）と制御文字を確かめる。見えない文字（Default_Ignorable_Code_Point と U+2800）と空白だけの名前は拒む。見えない文字を除いて、結合文字（\\p{M}）が${NAME_MAX_COMBINING_MARKS + 1}つ以上続く名前も拒む`,
   });
 
 /**

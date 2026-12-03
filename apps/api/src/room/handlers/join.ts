@@ -19,7 +19,8 @@ type InsertResult =
  * DO は1つのスレッドで動くので、同時に来た2件の join が、両方とも49名を見て50名を超えることがない
  */
 export async function handleJoin(ctx: DurableObjectState, ws: WebSocket, { name, token }: Join): Promise<void> {
-  // 見えない文字だけの名前は、protocol の検査を通っても、画面では空に見える。仕様に合わない名前として断る
+  // 見えない文字だけの名前は、画面では空に見える。protocol の検査も同じ文字の集合（removeInvisibleCharacters）を除いて断るが、
+  // 空の normalized_name を一意制約に入れないよう、ここでも仕様に合わない名前として断る
   const normalizedName = normalizeName(name);
   if (normalizedName === '') {
     send(ws, { type: 'error', code: 'invalid_message' });

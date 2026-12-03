@@ -1,4 +1,4 @@
-import { NAME_MAX_LENGTH, playerNameSchema } from '@zubatto-quiz/protocol';
+import { NAME_MAX_LENGTH, playerNameSchema, removeInvisibleCharacters } from '@zubatto-quiz/protocol';
 import { useLayoutEffect, useRef, useState, type SubmitEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -91,7 +91,8 @@ function nameTakenMessage(name: string): string {
 /** playerNameSchema に通らなかった理由を、入れた人に分かる言葉にする */
 function invalidNameMessage(raw: string): string {
   const name = raw.trim();
-  if (name.replaceAll('\u200D', '').trim() === '') {
+  // 見えない文字（ZWJ、点字の空白など）だけの名前は、空に見えるので空と同じ文を出す。集合は playerNameSchema と同じ
+  if (removeInvisibleCharacters(name).trim() === '') {
     return '名前を入れてください。';
   }
   if ([...name].length > NAME_MAX_LENGTH) {

@@ -14,9 +14,9 @@
             "name": {
               "type": "string",
               "minLength": 1,
-              "pattern": "^(?:[^\\p{Cc}\\p{Cf}]|\\u200D)*$",
+              "pattern": "^(?:[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]|\\u200D)*$",
               "maxLength": 32,
-              "description": "前後の空白を除いてから、長さ（コードポイント）と制御文字を確かめる。ZWJ（U+200D）と空白だけの名前は拒む"
+              "description": "前後の空白を除いてから、長さ（コードポイント）と制御文字を確かめる。見えない文字（Default_Ignorable_Code_Point と U+2800）と空白だけの名前は拒む。見えない文字を除いて、結合文字（\\p{M}）が4つ以上続く名前も拒む"
             },
             "token": {
               "type": "string",
