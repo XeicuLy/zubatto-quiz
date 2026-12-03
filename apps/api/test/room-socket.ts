@@ -97,16 +97,20 @@ export async function connectHost(stub: RoomStub, ownerId = 'alice') {
   return { ...socket, closed };
 }
 
-/** drain が送る、仕様に合わない文字列への返事 */
-const syncReply = JSON.stringify({ type: 'error', code: 'invalid_message' });
+/** drain が区切りに送る resume への返事 */
+const syncReply = JSON.stringify({ type: 'error', code: 'invalid_state' });
 
 /**
  * これまでの処理でこの接続へ届いたメッセージを、まとめて返す。
- * 送るものがない処理もあるので、仕様に合わない文字列を送り、その invalid_message が届くまでを1回分とみなす。
- * 同じ接続のメッセージは、部屋の DO が届いた順に1つずつ処理する
+ * 送るものがない処理もあるので、区切りに resume を送り、その invalid_state が届くまでを1回分とみなす。
+ * 確かめ済みの接続（ホストと、入室した回答者）は resume をいつも invalid_state で断り、状態を変えない。
+ * 壊れたメッセージを区切りにすると、部屋の DO が違反として数えて接続を閉じる（violations.ts）。
+ * 同じ接続のメッセージは、部屋の DO が届いた順に1つずつ処理する。
+ *
+ * invalid_state が返る操作のあとには使えない（その返事を区切りと見分けられない）。そういう操作は exchangeRefused で送る
  */
 export async function drain(socket: Socket): Promise<ServerMessage[]> {
-  socket.ws.send('sync');
+  socket.ws.send(JSON.stringify({ type: 'resume', token: newToken() }));
   const received: ServerMessage[] = [];
   for (;;) {
     const reply = await socket.next();
@@ -121,6 +125,22 @@ export async function drain(socket: Socket): Promise<ServerMessage[]> {
 export async function exchange(socket: Socket, message: ClientMessage): Promise<ServerMessage[]> {
   socket.ws.send(JSON.stringify(message));
   return drain(socket);
+}
+
+/**
+ * invalid_state で断られるはずのメッセージを送り、その断りまでにこの接続へ届いたメッセージを返す（断りも含む）。
+ * drain は invalid_state を区切りにするので、断られる操作には exchange の代わりにこれを使う
+ */
+export async function exchangeRefused(socket: Socket, message: ClientMessage): Promise<ServerMessage[]> {
+  socket.ws.send(JSON.stringify(message));
+  const received: ServerMessage[] = [];
+  for (;;) {
+    const reply = (await socket.next()) as ServerMessage;
+    received.push(reply);
+    if (JSON.stringify(reply) === syncReply) {
+      return received;
+    }
+  }
 }
 
 /** 端末が作るのと同じ、32バイトの乱数を base64url（= なし）にした秘密 */

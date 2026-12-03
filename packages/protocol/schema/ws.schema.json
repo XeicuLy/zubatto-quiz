@@ -1024,6 +1024,11 @@
         },
         {
           "type": "number",
+          "const": 4429,
+          "title": "message_violation"
+        },
+        {
+          "type": "number",
           "const": 4503,
           "title": "connection_limit"
         }
