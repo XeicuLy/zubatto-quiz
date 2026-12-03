@@ -83,6 +83,7 @@ describe('join（F2・ADR 0004）', () => {
 
   it.each([
     ['ハングルのフィラー', '\u3164'],
+    ['点字の空白', '\u2800'],
     ['異体字セレクタと空白', '\uFE0F \uFE0F'],
   ])('見えない文字（%s）だけの名前は invalid_message で断り、参加者を登録しない', async (_case, name) => {
     const stub = await newRoom();

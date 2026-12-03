@@ -1,3 +1,4 @@
+import { playerNameSchema } from '@zubatto-quiz/protocol';
 import { describe, expect, it } from 'vitest';
 
 import { normalizeName } from './normalize-name';
@@ -16,6 +17,8 @@ describe('名前のかぶりを確かめるための正規化（F2・ADR 0004）
     ['ハングルのフィラー（U+3164）を足した名前', 'たろう\u3164', 'たろう'],
     ['半角のハングルのフィラー（U+FFA0）を足した名前', '\uFFA0たろう', 'たろう'],
     ['結合書記素接続子（U+034F）をはさんだ名前', 'た\u034Fろう', 'たろう'],
+    // 記号（So）で Default_Ignorable_Code_Point でもないが、空白に見える
+    ['点字の空白（U+2800）をはさんだ名前', 'た\u2800ろう', 'たろう'],
   ])('%s は同じ名前とみなす', (_case, name, expected) => {
     expect(normalizeName(name)).toBe(normalizeName(expected));
   });
@@ -26,5 +29,26 @@ describe('名前のかぶりを確かめるための正規化（F2・ADR 0004）
 
   it('間の空白は残す', () => {
     expect(normalizeName('山田 太郎')).toBe('山田 太郎');
+  });
+
+  // 片方だけが見えない文字を除くと、検査を通った名前が DO で invalid_message になる（画面は理由を出せない）。
+  // 両方が protocol の removeInvisibleCharacters を使うことを、すべての文字で確かめる
+  it('1文字の名前は、protocol の検査を通るときだけ、正規化しても空にならない', () => {
+    const mismatches: string[] = [];
+    for (let codePoint = 0; codePoint <= 0x10ffff; codePoint++) {
+      // サロゲートは1つでは文字にならない
+      if (codePoint >= 0xd800 && codePoint <= 0xdfff) {
+        continue;
+      }
+      const name = String.fromCodePoint(codePoint);
+      // 制御文字と書式の文字は、見えるかどうかにかかわらず検査が断る
+      if (/[\p{Cc}\p{Cf}]/u.test(name)) {
+        continue;
+      }
+      if (playerNameSchema.safeParse(name).success !== (normalizeName(name) !== '')) {
+        mismatches.push(`U+${codePoint.toString(16).toUpperCase().padStart(4, '0')}`);
+      }
+    }
+    expect(mismatches).toEqual([]);
   });
 });

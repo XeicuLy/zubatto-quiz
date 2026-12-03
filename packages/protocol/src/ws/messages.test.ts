@@ -6,6 +6,7 @@ import {
   clientMessageSchema,
   decodeClientMessage,
   isHostCommand,
+  NAME_MAX_COMBINING_MARKS,
   NAME_MAX_LENGTH,
 } from './client-messages.ts';
 import { CLOSE_CODES } from './close-codes.ts';
@@ -71,6 +72,12 @@ describe('clientMessageSchema: 不正な入力を拒む（S4・ADR 0004）', () 
     expect(clientMessageSchema.safeParse({ type: 'join', name: 'たろう\nはなこ', token }).success).toBe(false);
   });
 
+  it('行や段落を区切る文字（U+2028、U+2029）を含む名前を拒む（改行と同じく、ランキングの1行の表示を崩す）', () => {
+    const token = makeToken();
+    expect(clientMessageSchema.safeParse({ type: 'join', name: 'たろう\u2028はなこ', token }).success).toBe(false);
+    expect(clientMessageSchema.safeParse({ type: 'join', name: 'たろう\u2029はなこ', token }).success).toBe(false);
+  });
+
   it('見えない書式の文字を含む名前を拒む（名前のかぶりの確認をすり抜けて、他人のふりをさせない）', () => {
     const token = makeToken();
     // ゼロ幅スペース: 「たろう」と同じに見えるが、NFKC で正規化しても別の名前になる
@@ -87,6 +94,48 @@ describe('clientMessageSchema: 不正な入力を拒む（S4・ADR 0004）', () 
     expect(clientMessageSchema.safeParse({ type: 'join', name: '\u200D\u200D', token }).success).toBe(false);
     // 外側が ZWJ なので、trim では間の空白が除かれない
     expect(clientMessageSchema.safeParse({ type: 'join', name: '\u200D \u200D', token }).success).toBe(false);
+  });
+
+  it.each([
+    // 記号（So）なので Cc・Cf の検査は通るが、空のチップに見える
+    ['点字の空白（U+2800）', '\u2800'],
+    ['点字の空白と全角の空白', '\u2800\u3000\u2800'],
+    // Cf ではないが、Default_Ignorable_Code_Point（表示しなくてよい文字）
+    ['ハングルのフィラー（U+3164）', '\u3164'],
+    ['異体字セレクタ（U+FE0F）と空白', '\uFE0F \uFE0F'],
+  ])('%s だけの名前を拒む（画面には空の名前に見える）', (_case, name) => {
+    expect(clientMessageSchema.safeParse({ type: 'join', name, token: makeToken() }).success).toBe(false);
+  });
+
+  it(`結合文字は、続けて${NAME_MAX_COMBINING_MARKS}つまで重ねられる`, () => {
+    const token = makeToken();
+    const marks = (count: number) => `た${'\u0301'.repeat(count)}ろう`;
+    expect(clientMessageSchema.safeParse({ type: 'join', name: marks(NAME_MAX_COMBINING_MARKS), token }).success).toBe(
+      true,
+    );
+    expect(
+      clientMessageSchema.safeParse({ type: 'join', name: marks(NAME_MAX_COMBINING_MARKS + 1), token }).success,
+    ).toBe(false);
+  });
+
+  it.each([
+    // ZWJ も結合文字も前の文字と1つの文字（書記素）にまとまるので、間にはさんでも同じ文字の上に重なる
+    ['ZWJ（U+200D）', 'た\u0301\u0301\u200D\u0301\u0301ろう'],
+    // 異体字セレクタは結合文字（Mn）でもあるが、見えないので数えない。はさんでも重ねた数は減らない
+    ['異体字セレクタ（U+FE0F）', 'た\u0301\u0301\uFE0F\u0301\u0301ろう'],
+    ['ハングルのフィラー（U+3164）', 'た\u0301\u0301\u3164\u0301\u0301ろう'],
+  ])('結合文字の間に %s をはさんでも、重ねすぎた名前を拒む', (_case, name) => {
+    expect(clientMessageSchema.safeParse({ type: 'join', name, token: makeToken() }).success).toBe(false);
+  });
+
+  it.each([
+    ['濁点を結合文字で付けた仮名', 'か\u3099き\u3099'],
+    ['キーキャップの絵文字', '1\uFE0F\u20E3ばん'],
+    ['声調の記号を2つ重ねたベトナム語', 'Vie\u0323\u0302t'],
+    ['母音と声調の記号を重ねたタイ語', '\u0E17\u0E35\u0E48'],
+    ['肌の色を変えた絵文字', '\u{1F44D}\u{1F3FD}'],
+  ])('%s は通す', (_case, name) => {
+    expect(clientMessageSchema.safeParse({ type: 'join', name, token: makeToken() }).success).toBe(true);
   });
 
   it('絵文字をつなぐ ZWJ（U+200D）は通す', () => {
