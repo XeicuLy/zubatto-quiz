@@ -13,8 +13,9 @@ import { removeInvisibleCharacters } from '@zubatto-quiz/protocol';
  * - 似た形の別の文字（キリル文字の「а」とラテン文字の「a」など）は、まとめない。別の人の名前を断ってしまうため（脅威モデルの受け入れたリスク）
  */
 export function normalizeName(name: string): string {
-  // 1. NFKC で正規化する（全角の英数字が半角に、半角のカタカナが全角になる）
-  // 2. 見えない文字（ZWJ を含む Default_Ignorable_Code_Point と、点字の空白）をすべて取り除く
-  // 3. 前後の空白を除く。見えない文字の内側に空白があると、2 で除いて初めて外側に出てくるので、2 のあとに行う
-  return removeInvisibleCharacters(name.normalize('NFKC')).trim();
+  // 1. 見えない文字（ZWJ を含む Default_Ignorable_Code_Point と、点字の空白）をすべて取り除く
+  // 2. NFKC で正規化する（全角の英数字が半角に、半角のカタカナが全角になる）。1 で除いて初めて隣り合う「か」と濁点も、
+  //    ここで「が」に合成する。NFKC が見えない文字を新しく作ることはないので、1 と 2 を1回ずつで足りる
+  // 3. 前後の空白を除く。見えない文字の内側に空白があると、1 で除いて初めて外側に出てくる。NFKC で空白になる文字もあるので、最後に行う
+  return removeInvisibleCharacters(name).normalize('NFKC').trim();
 }
