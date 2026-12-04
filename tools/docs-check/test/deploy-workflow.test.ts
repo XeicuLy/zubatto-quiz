@@ -20,6 +20,7 @@ type Job = {
   environment?: string;
   permissions?: Record<string, string>;
   outputs?: Record<string, string>;
+  env?: Record<string, string>;
   'timeout-minutes'?: number;
   steps?: Step[];
 };
@@ -67,6 +68,12 @@ const rootScriptsRunBy = (job: Job) => (job.steps ?? []).flatMap(rootScriptsOf);
 const secretsReadBy = (target: Job | Step) =>
   [...JSON.stringify(target).matchAll(/secrets\.(\w+)/g)].map(([, name]) => name);
 
+/** Cloudflare のトークンかアカウント ID を読む step か */
+const readsCloudflareSecret = (step: Step) => secretsReadBy(step).some((name) => name?.startsWith('CLOUDFLARE_'));
+
+/** JSONC（wrangler.jsonc）を読む。行のコメントを消せば、末尾のカンマごと YAML として読める（YAML は JSON を含む） */
+const readJsonc = (path: string): unknown => parse(readRepoFile(path).replace(/^\s*\/\/.*$/gm, ''));
+
 const needsOf = (job: Job) => [job.needs ?? []].flat();
 
 /** job が needs で（直接か、前の job を通して）待つ job の ID */
@@ -103,7 +110,8 @@ type Result = 'success' | 'failure' | 'skipped';
 
 /**
  * refType の上で動かし、failing（job の ID か、step の name か、step が呼ぶ root のスクリプトの名前）が失敗したときに、
- * 動く job と、本番に触る step が呼ぶ root のスクリプトを、動く順に返す。
+ * 動く job と、本番に触る step（Cloudflare のトークンを読む step）が呼ぶ root のスクリプトを、動く順に返す。
+ * トークンを読まない step（ビルドなど）のスクリプトは返さないが、failing に選べる。
  * job は workflow に書いた順で、needs の相手がそれより前にあるものとする
  */
 function simulate(refType: RefType, failing?: string) {
@@ -124,7 +132,7 @@ function simulate(refType: RefType, failing?: string) {
     for (const step of job.steps ?? []) {
       if (!evaluateIf(step.if, { refType, succeeded: !jobFailed })) continue;
       const stepScripts = deployJobIds.includes(id) ? rootScriptsOf(step) : [];
-      scripts.push(...stepScripts);
+      if (readsCloudflareSecret(step)) scripts.push(...stepScripts);
       if (failing !== undefined && (step.name === failing || stepScripts.includes(failing))) jobFailed = true;
     }
     jobResults.set(id, jobFailed ? 'failure' : 'success');
@@ -135,7 +143,10 @@ function simulate(refType: RefType, failing?: string) {
 const MIGRATE = 'db:migrate:remote';
 const DEPLOY_API = 'deploy:api';
 const DEPLOY_WEB = 'deploy:web';
+/** トークンを読む step が呼んでよい root のスクリプト。この順に呼ぶ */
 const ALL = [MIGRATE, DEPLOY_API, DEPLOY_WEB];
+/** 画面のビルド。トークンを読まない step で、トークンを読む最初の step より前に動かす */
+const BUILD_WEB = 'build:web';
 
 const deploy = workflow.jobs.deploy ?? {};
 const verifyCi = workflow.jobs[VERIFY_CI] ?? {};
@@ -180,6 +191,8 @@ describe('本番のデプロイの workflow（.github/workflows/deploy.yaml・AD
   });
 
   it.each([
+    // ビルドはマイグレーションより前に動くので、ビルドが落ちれば本番には何も出ない
+    [BUILD_WEB, []],
     [MIGRATE, [MIGRATE]],
     [DEPLOY_API, [MIGRATE, DEPLOY_API]],
     [DEPLOY_WEB, ALL],
@@ -349,6 +362,59 @@ describe('Cloudflare の API トークン（ADR 0005 の DD4）', () => {
   });
 });
 
+describe('トークンを渡す step は wrangler だけを動かす（#355、所見 S-02）', () => {
+  // トークンのある step で Vite のプラグインや依存のコードが動くと、依存の1つが汚れただけで Workers と D1 を操作できるトークンを取られる。
+  // API の Worker は wrangler deploy の中で wrangler 自身の esbuild がバンドルするので、そこまでは受け入れる（operations.md）
+  const steps = deploy.steps ?? [];
+  const tokenSteps = steps.filter(readsCloudflareSecret);
+  const firstTokenStep = steps.findIndex(readsCloudflareSecret);
+  const build = stepNamed(deploy, 'Build web Worker');
+
+  it('トークンを読む step は、決めた root のスクリプトを1つ呼び、トークンとアカウント ID だけを env で受け取る', () => {
+    // action（uses:）も、2つ目のコマンドも足せない。足すとこのテストが落ちる
+    expect(tokenSteps).toEqual(
+      ALL.map((script) => ({
+        name: expect.any(String),
+        run: `pnpm run ${script}`,
+        env: {
+          CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
+          CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}',
+        },
+      })),
+    );
+  });
+
+  it.each(ALL)('%s は wrangler だけを動かし、vite・pnpm・ほかのコマンドを続けない', (script) => {
+    const packageScript = resolveRootScript(script);
+    expect(packageScript).toMatch(/^wrangler /);
+    expect(packageScript).not.toMatch(/vite|pnpm|[;&|`$<>]/);
+  });
+
+  it('トークンを job と workflow の env に置かない（step の env にだけ置く）', () => {
+    expect(deploy.env).toBeUndefined();
+    expect(workflow.env).toBeUndefined();
+  });
+
+  it('画面のビルドは、トークンを持たない step で、pnpm install のあと、トークンを読む最初の step より前に動かす', () => {
+    // env を書かないので、トークンも CLOUDFLARE_ENV（E2E のビルド）も届かない
+    expect(build).toEqual({ name: 'Build web Worker', run: `pnpm run ${BUILD_WEB}` });
+    const install = steps.findIndex(({ run }) => run?.startsWith('pnpm install'));
+    const buildIndex = steps.indexOf(build ?? {});
+    expect(install).toBeGreaterThanOrEqual(0);
+    expect(buildIndex).toBeGreaterThan(install);
+    expect(firstTokenStep).toBeGreaterThan(buildIndex);
+  });
+
+  it('ビルドと画面のデプロイのあいだで、ほかのビルドを動かさない（.wrangler/deploy/config.json を書き換えない）', () => {
+    // E2E のビルドが挟まると、デプロイの転送先が zubakui-api-e2e に変わる（#341 のコメント、注意点 4）
+    const deployWeb = steps.findIndex((step) => rootScriptsOf(step).includes(DEPLOY_WEB));
+    const between = steps.slice(steps.indexOf(build ?? {}) + 1, deployWeb);
+    // あいだはトークンを読む step だけにする。トークンを読む step は wrangler だけを動かす（上のテスト）
+    expect(between.flatMap(rootScriptsOf)).toEqual([MIGRATE, DEPLOY_API]);
+    expect(between.every(readsCloudflareSecret)).toBe(true);
+  });
+});
+
 describe('デプロイとマイグレーションのスクリプト', () => {
   it('同じ workflow を同時に2つ動かさず、動いているものは止めず、待つのは最後に頼んだ1つだけにする', () => {
     // 途中で止めると、マイグレーションだけ当たって API がデプロイされない、といった半端な状態が残る。
@@ -356,15 +422,17 @@ describe('デプロイとマイグレーションのスクリプト', () => {
     expect(workflow.concurrency).toEqual({ group: 'deploy-production', 'cancel-in-progress': false });
   });
 
-  it('本番に触る job は、root の3つのスクリプトをこの順に呼ぶ', () => {
-    expect(deployJobIds.flatMap((id) => rootScriptsRunBy(workflow.jobs[id] ?? {}))).toEqual(ALL);
+  it('本番に触る job は、画面をビルドしてから、root の3つのスクリプトをこの順に呼ぶ', () => {
+    expect(deployJobIds.flatMap((id) => rootScriptsRunBy(workflow.jobs[id] ?? {}))).toEqual([BUILD_WEB, ...ALL]);
   });
 
   it.each([
     [MIGRATE, 'wrangler d1 migrations apply DB --remote --env=""'],
     [DEPLOY_API, 'wrangler deploy --env=""'],
-    // ビルドの直後にデプロイする。前に E2E のビルド（--mode e2e）をしていても、その設定でデプロイしない
-    [DEPLOY_WEB, 'vite build && wrangler deploy'],
+    // 同じ job の中で先に動いた build:web の出力（.wrangler/deploy/config.json が指す dist/zubakui_web）を上げる
+    [DEPLOY_WEB, 'wrangler deploy'],
+    // CLOUDFLARE_ENV を付けないので、本番の設定でビルドする
+    [BUILD_WEB, 'vite build'],
   ])('root の %s は、パッケージの「%s」を動かす', (rootScript, packageScript) => {
     // API の wrangler.jsonc には env.e2e があるので、本番は --env="" で先頭の設定を選ぶ（ADR 0003）
     expect(resolveRootScript(rootScript)).toBe(packageScript);
@@ -374,6 +442,24 @@ describe('デプロイとマイグレーションのスクリプト', () => {
     // wrangler は名前（zubakui）で D1 を探す。ID を書くと、ローカルの D1 が別の空のものに替わる（ADR 0005）
     // コメントの「database_id は書かない」には当てず、キーとして書いたときだけ見つける
     expect(readRepoFile('apps/api/wrangler.jsonc').includes('"database_id"')).toBe(false);
+  });
+
+  it('E2E の env の D1 は、本番と別の名前にする（--env e2e を --remote で動かしても本番の D1 に届かない）', () => {
+    // E2E の D1 は手元だけで使い、リモートには作らない。名前が同じだと、--env e2e の --remote が本番の D1 を書き換える
+    type D1 = { d1_databases?: { database_name: string }[] };
+    const config = readJsonc('apps/api/wrangler.jsonc') as D1 & { env?: { e2e?: D1 } };
+    const production = (config.d1_databases ?? []).map(({ database_name }) => database_name);
+    const e2e = (config.env?.e2e?.d1_databases ?? []).map(({ database_name }) => database_name);
+    expect(production).toEqual(['zubakui']);
+    expect(e2e).toHaveLength(1);
+    expect(e2e.filter((name) => production.includes(name))).toEqual([]);
+  });
+
+  it('E2E の画面の Worker は、本番の API の Worker へ転送しない', () => {
+    type Services = { services?: { binding: string; service: string }[] };
+    const config = readJsonc('apps/web/wrangler.jsonc') as Services & { env?: { e2e?: Services } };
+    expect(config.services).toEqual([{ binding: 'API', service: 'zubakui-api' }]);
+    expect(config.env?.e2e?.services).toEqual([{ binding: 'API', service: 'zubakui-api-e2e' }]);
   });
 
   it.each([
