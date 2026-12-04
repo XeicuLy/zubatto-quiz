@@ -191,7 +191,7 @@ describe('本番のデプロイの workflow（.github/workflows/deploy.yaml・AD
   });
 
   it.each([
-    // ビルドはマイグレーションより前に動くので、ビルドが落ちれば本番には何も出ない
+    // ビルドはマイグレーションより前に動くので、ビルドが落ちれば、その試行では本番に何も出さない
     [BUILD_WEB, []],
     [MIGRATE, [MIGRATE]],
     [DEPLOY_API, [MIGRATE, DEPLOY_API]],
@@ -444,7 +444,7 @@ describe('デプロイとマイグレーションのスクリプト', () => {
     expect(readRepoFile('apps/api/wrangler.jsonc').includes('"database_id"')).toBe(false);
   });
 
-  it('E2E の env の D1 は、本番と別の名前にする（--env e2e を --remote で動かしても本番の D1 に届かない）', () => {
+  it('E2E の env の D1 は、本番と別の名前にする（binding の DB で指せば、--env e2e に --remote を付けても本番の D1 に届かない）', () => {
     // E2E の D1 は手元だけで使い、リモートには作らない。名前が同じだと、--env e2e の --remote が本番の D1 を書き換える
     type D1 = { d1_databases?: { database_name: string }[] };
     const config = readJsonc('apps/api/wrangler.jsonc') as D1 & { env?: { e2e?: D1 } };
