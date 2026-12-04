@@ -215,7 +215,7 @@ API の Worker は、トークンを渡した step の `wrangler deploy` の中�
 
 ### ビルドの step から、あとの step を書き換えられること
 
-`deploy` の job の step は、同じ runner のファイルと環境を使う。トークンのないビルドの step で動く Vite のプラグインや依存が、この workflow を狙って汚れていると、あとのトークンのある step が動かすものを書き換えて、トークンに届ける。たとえば `node_modules/.bin/wrangler`、ビルドの出力（`dist/zubakui_web/wrangler.json`、`.wrangler/deploy/config.json`）、`$GITHUB_ENV`（`NODE_OPTIONS` などを、あとの step に渡せる）。
+`deploy` の job の step は、同じ runner のファイルを使う。トークンのないビルドの step で動く Vite のプラグインや依存が、この workflow を狙って汚れていると、あとのトークンのある step が動かすファイルを書き換えて、トークンに届ける。たとえば `node_modules/.bin/wrangler` や、ビルドの出力（`dist/zubakui_web/wrangler.json`、`.wrangler/deploy/config.json`）。
 
 - ビルドを分けて防げるのは、環境変数からトークンを読む、狙いを定めない汚れまで（「CI とデプロイ」の表）。書き換えて届けるには、この workflow の step の並びと wrangler の動き方を知っている必要がある
 - `pnpm install` では依存のコードは動かない。pnpm は `allowBuilds` で許したものの外の install スクリプトを動かさず、ここでは1つも許していない（`pnpm-workspace.yaml`、pnpm の文書で 2026-12-04 に確かめた）。トークンの step より前に依存のコードが動くのは、ビルドの step だけ
