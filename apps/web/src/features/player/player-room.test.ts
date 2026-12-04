@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeRoomServer } from '../../../test/fake-room-server';
 import { recordSounds } from '../../../test/fake-sound';
 import { createPlayerRoom, entryAfter, rejectionOf, type PlayerEntry, type Rejection } from './player-room';
-import { createToken, loadToken, saveToken } from './token-storage';
+import { createToken, loadToken, saveToken, tokenKey } from './token-storage';
 
 const ROOM_ID = 'a'.repeat(64);
 const URL = `ws://localhost/api/rooms/${ROOM_ID}/ws/play`;
@@ -176,35 +176,41 @@ describe('断られたとき（ADR 0004）', () => {
     expect(server.sockets).toHaveLength(1);
   });
 
-  it('入ったあとに部屋が終わったら、部屋の中の画面のまま理由を残し、秘密も残す', async () => {
+  it('入ったあとに部屋が終わったら、秘密を消し、部屋の中の画面のまま理由と結果を残す（Z9）', async () => {
     const { server, player, entry } = setup();
 
     player.join('たろう');
     server.latest.open();
     server.latest.emit({ type: 'joined', participantId: PARTICIPANT_ID, room: ROOM });
+    expect(localStorage.getItem(tokenKey(ROOM_ID))).not.toBeNull();
     server.latest.closeFromServer(CLOSE_CODES.room_ended);
     await vi.runOnlyPendingTimersAsync();
 
+    // 秘密はもう使えない（resume も room_ended で閉じられる）ので、共用の端末に入った部屋の記録を残さない
+    expect(localStorage.getItem(tokenKey(ROOM_ID))).toBeNull();
+    // 画面は #338 の形のまま。終わったときに手元にあった部屋の store を使い続ける
     const room = roomOf(entry()).room.getState();
     expect(room.connection).toBe('closed');
     expect(room.closeReason).toBe('room_ended');
-    expect(loadToken(ROOM_ID)).not.toBeNull();
+    expect(room.room).not.toBeNull();
     expect(server.sockets).toHaveLength(1);
   });
 
-  it('終わった部屋に resume で入ろうとしたら、部屋の中の画面のまま理由を残し、秘密も残す', async () => {
+  it('終わった部屋に resume で入ろうとしたら、秘密を消し、部屋の中の画面のまま理由を残す（Z9）', async () => {
     saveToken(ROOM_ID, createToken());
     const { server, player, entry } = setup();
 
-    // 終わったあとの読み込み直し。秘密を持っているのは、入れた人だけ
+    // 終わったときにつながっていなかった参加者の読み込み直し。秘密を持っているのは、入れた人だけ
     player.resumeSaved();
     server.latest.open();
     server.latest.closeFromServer(CLOSE_CODES.room_ended);
     await vi.runOnlyPendingTimersAsync();
 
+    expect(localStorage.getItem(tokenKey(ROOM_ID))).toBeNull();
+    // 遊んだ人むけの not_entered の画面（ConnectionNotice）を出すため、ended の画面には移さない
     const room = roomOf(entry()).room.getState();
     expect(room.closeReason).toBe('room_ended');
-    expect(loadToken(ROOM_ID)).not.toBeNull();
+    expect(server.sockets).toHaveLength(1);
   });
 
   it('別のタブで開かれたら、部屋の中の画面のまま理由を残し、秘密も残してつなぎ直さない', async () => {
