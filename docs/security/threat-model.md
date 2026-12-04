@@ -213,6 +213,17 @@ API の Worker は、トークンを渡した step の `wrangler deploy` の中�
 
 見直す合図: wrangler に、ビルドとアップロードを分けるやり方が API の Worker にも用意されたとき、または wrangler や esbuild の配布物が汚された事件が起きたとき。
 
+### ビルドの step から、あとの step を書き換えられること
+
+`deploy` の job の step は、同じ runner のファイルと環境を使う。トークンのないビルドの step で動く Vite のプラグインや依存が、この workflow を狙って汚れていると、あとのトークンのある step が動かすものを書き換えて、トークンに届ける。たとえば `node_modules/.bin/wrangler`、ビルドの出力（`dist/zubakui_web/wrangler.json`、`.wrangler/deploy/config.json`）、`$GITHUB_ENV`（`NODE_OPTIONS` などを、あとの step に渡せる）。
+
+- ビルドを分けて防げるのは、環境変数からトークンを読む、狙いを定めない汚れまで（「CI とデプロイ」の表）。書き換えて届けるには、この workflow の step の並びと wrangler の動き方を知っている必要がある
+- `pnpm install` では依存のコードは動かない。pnpm は `allowBuilds` で許したものの外の install スクリプトを動かさず、ここでは1つも許していない（`pnpm-workspace.yaml`、pnpm の文書で 2026-12-04 に確かめた）。トークンの step より前に依存のコードが動くのは、ビルドの step だけ
+- 塞ぐには、ビルドを secret のない別の job に移し、出力だけを artifact で渡す形になる。それでもトークンのある job では wrangler を npm から入れるので、「API のバンドルのときに、wrangler と esbuild にトークンが届くこと」は残る。artifact の受け渡しで job と手順が増えるわりに、塞げる範囲が狭いので、今は採らない
+- npm の依存は完全に固定し、Dependabot は公開から日を置いた版だけを PR にする（「CI とデプロイ」の表）。汚れた版が出ても、入る前に見つかる時間がある
+
+見直す合図: ビルドの依存が汚された事件が起きたとき、`deploy` の job にトークンを読む step を足すとき、またはビルドを別の job に移しやすくなったとき（wrangler が API の Worker もビルドとアップロードに分けられるようになったときなど）。
+
 ### ログに部屋 ID が7日残ること
 
 部屋の URL（`/r/<部屋 ID>`）と WebSocket の経路（`/api/rooms/<部屋 ID>/ws/play`）は、Workers Logs と `wrangler tail` に残る。ログは7日で消える（O1、[logs.md](../runbooks/logs.md#ログに残るもの残らないもの)）。部屋 ID は参加の鍵（S3）なので、ログを見た人は、その部屋が終わるまで参加できる。
