@@ -89,7 +89,7 @@ node tools/release/src/cli.ts --bump auto --to <コミット>
 
 - 本番のデプロイは `.github/workflows/deploy.yaml` からだけ行う。手で動かす `workflow_dispatch` だけで動き始め、欄は `bump`（auto / major / minor / patch、既定は auto）だけ（ADR 0012）。`release: published` のきっかけと `target`（`web` / `all`）の欄はなくした。いつも全体（マイグレーション → API → 画面）を出す
 - ブランチの上の run は版を決めて `release` まで動き、タグの上の run（出し直す・前の版に戻す）は版を決めず `release` も動かない。分け目はどれも `github.ref_type == 'branch'` で書く。タグの上の run は、そのタグのコミットの deploy.yaml で動く。v1.3.0 までのタグの deploy.yaml には `target` の欄があり、既定が `web` なので、戻すときは `all` を選ぶ
-- job は `verify-ci` → `deploy` → `release` の3つ。`environment: production` を使うのは `deploy` だけで、Cloudflare のトークンとアカウント ID もそこにしかない。`deploy` は、マイグレーション → API → 画面の順に step を行う。status の関数を書かない step の `if` は `success() && …` と同じなので、どれかの step が失敗するとその後ろは動かない
+- job は `verify-ci` → `deploy` → `release` の3つ。`environment: production` を使うのは `deploy` だけで、Cloudflare のトークンとアカウント ID もそこにしかない。`deploy` は、画面のビルド → マイグレーション → API → 画面の順に step を行う。status の関数を書かない step の `if` は `success() && …` と同じなので、どれかの step が失敗するとその後ろは動かない
 - `deploy` の最初の確かめ直し（`Recheck release base`、`release.sh guard`）は、ブランチの上の run で、`pnpm install` と、Cloudflare の secret を読むどの step よりも前にある。**Re-run failed jobs** は成功済みの `verify-ci` を動かし直さないので、古い run の Re-run を本番に出す直前に止める。`deploy-workflow.test.ts` が位置を確かめる
 - `verify-ci` の outputs（基準のタグ・版・文面）は、`run:` に `${{ }}` で埋め込まず、step の `env` で渡す。文面は commit の題名を含むので、`notes-base64` として base64 の1行にする。複数行の値を `$GITHUB_OUTPUT` に書く区切りの文字列を、題名で終わらせられないようにする
 - `production` が許すのは、main ブランチと `v*` のタグだけ（`deployment-branch-policies`、`v*` は `type: tag`）
@@ -97,7 +97,15 @@ node tools/release/src/cli.ts --bump auto --to <コミット>
 - Reject すると何も出ず、何も作られない。**Re-run failed jobs** は失敗した job をはじめからやり直す（当て済みのマイグレーションは飛ばされる）。`release` だけが落ちたときは、`release` だけが動き直す。Re-run は、いちばん新しい run にだけ使う。新しい run の `release` が PR を作る前に落ちた状態では、古い run の Re-run を `deploy` の確かめ直しで止められない（ADR 0012）
 - `timeout-minutes` は `deploy` が 30、`verify-ci` が 35、`release` が 10。`verify-ci` は `CI_WAIT_SECONDS`（1800 秒）より長くしておく。短いと、どのチェックを待っていたかを書かずに時間切れで止まる。テストがこれを確かめる
 - `concurrency` は GitHub の既定のまま（待てる run は1つ）。新しい run が来ると、待っている run は取り消される。承認を待っている run も、動いている1つに数えられる（#172 で、2026-10-31 に確かめた）。1つずつ動くので、次の run が版を数えるのは、前の run の `release` がタグを打ったあとになる。`queue: max` は足さない。並んだ順に動く保証がなく、古いコミットが最後に出ることがある
-- step はルートの `db:migrate:remote`・`deploy:api`・`deploy:web` を呼ぶ。API のものは `--env=""` を付ける。画面の `deploy` は `vite build && wrangler deploy` で、E2E のビルドが残した設定を使わない（[testing.md の「本番と同じビルドで動かす」](testing.md#本番と同じビルドで動かす)）
+- step はルートの `build:web`・`db:migrate:remote`・`deploy:api`・`deploy:web` を呼ぶ。API のものは `--env=""` を付ける。画面の `deploy` は `wrangler deploy` だけで、同じ job の中で先に動いた `build:web`（`vite build`）の出力を上げる。あいだに別のビルドを挟まないので、E2E のビルドが残した設定（`.wrangler/deploy/config.json`）は使わない（[testing.md の「本番と同じビルドで動かす」](testing.md#本番と同じビルドで動かす)）
+
+### トークンを wrangler だけに渡す
+
+- Cloudflare のトークンとアカウント ID は、それを読む step の `env` にだけ書く。job と workflow の `env` には書かない。トークンを読む step は `pnpm run db:migrate:remote`・`deploy:api`・`deploy:web` の3つで、どれもパッケージの `wrangler …` を1つ動かすだけ。`vite`・`pnpm`・`&&` のような別のコマンドを続けない
+- 画面のビルド（`Build web Worker`、`pnpm run build:web`）は、`pnpm install` のあと、トークンを読む最初の step より前の、`env` を書かない step で行う。Vite のプラグインと依存のコードは、トークンのない環境で動く。依存の1つが汚れても、Workers と D1 を操作できるトークンには届かない（#341 の所見 S-02）。ビルドは本番に触る前に動くので、ビルドが落ちれば本番には何も出ない
+- 画面の Worker は、ビルドで `no_bundle: true` の `dist/zubakui_web/wrangler.json` ができるので、トークンを持つ step では wrangler がアップロードするだけになる。ビルドと `wrangler deploy` を別のコマンドにしても deploy できることは、#342 で確かめた（2026-11-20、#341 のコメント）
+- API の Worker は、`wrangler deploy` の中で wrangler 自身の esbuild がバンドルするので、wrangler と esbuild にはトークンが届く。バンドルする依存（Hono・Better Auth など）のコードはバンドルの中で動かないが、wrangler と esbuild が汚れた場合は守れない。これは受け入れる。`release` の job が node だけを入れるのと同じ考え方で、トークンのそばで動くものを、デプロイに要る道具だけに絞る
+- `deploy-workflow.test.ts` が、トークンを読む step が決めた3つのスクリプトだけを呼ぶこと、そのスクリプトが `wrangler` で始まり別のコマンドを続けないこと、ビルドの step がトークンを持たずにトークンの step より前にあること、`environment: production` の job が1つであることを確かめる
 
 ## verify-ci
 

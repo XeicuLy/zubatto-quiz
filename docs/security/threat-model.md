@@ -111,6 +111,8 @@ API の全体の守りは [backend.md の「HTTP の守り」](../architecture/b
 | `run:` に `github.event.*` と `github.head_ref` を `${{ }}` で埋め込まない                                  | [ci.yaml](../../.github/workflows/ci.yaml)、[pr-title.yaml](../../.github/workflows/pr-title.yaml) | [ci-workflow.test.ts](../../tools/docs-check/test/ci-workflow.test.ts)                                                                                       |
 | `deploy` は、ほかの job が書き込めるキャッシュを読まない。mise 本体の版を固定する                           | [deploy.yaml](../../.github/workflows/deploy.yaml)                                                 | [ci-workflow.test.ts](../../tools/docs-check/test/ci-workflow.test.ts)                                                                                       |
 | Cloudflare の secret を読むのは、`production` の承認を待つ `deploy` だけ。PR の CI は secret を読まない     | [deploy.yaml](../../.github/workflows/deploy.yaml)                                                 | [deploy-workflow.test.ts](../../tools/docs-check/test/deploy-workflow.test.ts)                                                                               |
+| トークンを読む step は wrangler のスクリプトだけを動かし、画面のビルドはトークンを渡さない step で先に行う  | [deploy.yaml](../../.github/workflows/deploy.yaml)、[package.json](../../apps/web/package.json)    | [deploy-workflow.test.ts](../../tools/docs-check/test/deploy-workflow.test.ts)                                                                               |
+| E2E の D1 は本番と別の名前にし、`--env e2e` の `--remote` が本番の D1 に届かない                            | [wrangler.jsonc](../../apps/api/wrangler.jsonc)                                                    | [deploy-workflow.test.ts](../../tools/docs-check/test/deploy-workflow.test.ts)                                                                               |
 | `GITHUB_TOKEN` に書き込みを渡さない。App の token は `release` job の1つの step にだけ渡す                  | [deploy.yaml](../../.github/workflows/deploy.yaml)                                                 | [release-workflow.test.ts](../../tools/docs-check/test/release-workflow.test.ts)                                                                             |
 | npm の依存は完全に固定し、Dependabot は公開から3日（major は7日）たった版だけを PR にする。自動マージしない | [pnpm-workspace.yaml](../../pnpm-workspace.yaml)、[dependabot.yml](../../.github/dependabot.yml)   | [pnpm-exact-versions.test.ts](../../tools/docs-check/test/pnpm-exact-versions.test.ts)、[dependabot.test.ts](../../tools/docs-check/test/dependabot.test.ts) |
 
@@ -123,7 +125,6 @@ API の全体の守りは [backend.md の「HTTP の守り」](../architecture/b
 | 外したホストの、開いたままの WebSocket を切る                                           | #359       | Z5                     |
 | API の入口で、ログインの開始・部屋への接続・書き込みを絞る                              | #348、#356 | S-01、Z3               |
 | ホストごとの問題セットの数と部屋の数に上限を設ける                                      | #351、#361 | A6                     |
-| デプロイのトークンを wrangler だけに渡し、E2E の D1 を本番と分ける                      | #355       | S-02、S-08、A9         |
 | すべての `${{ }}` を `run:` から禁じ、依存の既知の脆弱性を定期的に調べる                | #357       | S-03、S-09、S-10       |
 | バックアップ・インシデント・secret のローテーション・ダッシュボードの設定の確認の手順書 | #358       | S-04、S-05、S-06、S-12 |
 | 部屋に寿命を設け、終わった部屋のデータを片づける                                        | #360       | Z6                     |
@@ -201,6 +202,16 @@ CSP の `require-trusted-types-for 'script'` は付けない。
 - トークンを扱う `deploy` は、ほかの job が書き込めるキャッシュを読まない（「CI とデプロイ」の表）。lock が守るのは配布元が汚された場合で、そこまでは受け入れる
 
 見直す合図: mise が Dependabot か別の自動の更新で上がるようになったとき、またはツールの配布物が差し替えられた事件が起きたとき。
+
+### API のバンドルのときに、wrangler と esbuild にトークンが届くこと
+
+API の Worker は、トークンを渡した step の `wrangler deploy` の中で、wrangler 自身の esbuild がバンドルする。wrangler か esbuild の配布物が汚れると、トークンを取られる。
+
+- 画面の Worker は、トークンのない step でビルドし、トークンのある step では wrangler がアップロードするだけ（「CI とデプロイ」の表）。API も同じ形にするには、バンドルを別のコマンドに分け、`no_bundle` でアップロードする仕組みを足すことになる。wrangler の中のバンドルの決まり（DO の class の書き出し、`nodejs_compat` の扱い）を自分で写すことになり、写し間違えると本番の Worker が壊れる
+- バンドルする依存（Hono・Better Auth など）のコードは、esbuild が読むだけで動かない。トークンのそばで動くのは、デプロイに要る wrangler と esbuild に絞れている
+- wrangler の版は完全に固定し、Dependabot の `cloudflare` の組で、公開から日を置いた版だけを上げる（「CI とデプロイ」の表）
+
+見直す合図: wrangler に、ビルドとアップロードを分けるやり方が API の Worker にも用意されたとき、または wrangler や esbuild の配布物が汚された事件が起きたとき。
 
 ### ログに部屋 ID が7日残ること
 

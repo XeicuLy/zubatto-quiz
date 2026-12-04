@@ -12,10 +12,10 @@ main の上で動かしてデプロイが成功すると、そのコミットに
 
 いつも全体（マイグレーション → API の Worker → 画面の Worker）を出す。画面だけを出す道はない（ADR 0012 の K1）。
 
-| どこで動かすか                          | 動くもの                                                                                                                                               | 承認 |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
-| main（ふだん）                          | `verify-ci`（版を決める → CI を待つ）→ `deploy`（確かめ直す → マイグレーション → API の Worker → 画面）→ `release`（CHANGELOG の PR → タグと Release） | 1回  |
-| タグ `vX.Y.Z`（出し直す・前の版に戻す） | `verify-ci`（CI を待つ）→ `deploy`（マイグレーション → API の Worker → 画面）                                                                          | 1回  |
+| どこで動かすか                          | 動くもの                                                                                                                                                              | 承認 |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| main（ふだん）                          | `verify-ci`（版を決める → CI を待つ）→ `deploy`（確かめ直す → 画面のビルド → マイグレーション → API の Worker → 画面）→ `release`（CHANGELOG の PR → タグと Release） | 1回  |
+| タグ `vX.Y.Z`（出し直す・前の版に戻す） | `verify-ci`（CI を待つ）→ `deploy`（画面のビルド → マイグレーション → API の Worker → 画面）                                                                          | 1回  |
 
 - main の上なら、はじめに `verify-ci` が次の版を決める（[.github/scripts/release.sh](../../.github/scripts/release.sh) の `plan`）。基準は最新の `v*` タグで、そこから動かしたコミットまでの commit を読む。次のどれかなら、ここで止まり、承認の画面まで来ない
   - `bump` が `auto` で、feat・fix・perf・破壊的変更（`!`）がない
@@ -39,14 +39,15 @@ main の上で動かしてデプロイが成功すると、そのコミットに
 - 注: Cloudflare のドキュメントでは、コードの更新を含むデプロイで部屋の DO は再起動し、WebSocket はすべて切れる。ただ、O2 のリハーサルでは、眠っていた部屋の接続は切れずに新しい版へ引き継がれた（[記録](../rehearsal/o2-rehearsal.md#わかったこと)）。いつ切れるかを当てにできないので、本番の最中はデプロイしない
 - 画面の Worker をデプロイしても、開いている画面は、リロードするまで前のコードのまま動く。メッセージの仕様が変わっていなければ、そのまま遊び続けられる（[O2 のリハーサル](../rehearsal/o2-rehearsal.md#わかったこと)で確かめた）
 - メッセージの仕様は、API と画面のどちらが先に新しくなっても動くように変える。API を先に出すので、開いたままの前の画面は、新しい API のメッセージを読む。画面は知らない項目を取り除いて読むので、サーバーが項目を足しても前の画面は動く。逆に、新しい画面がその項目を必須にすると、前の API（Go 版に向けたときなど）から届いたメッセージを捨ててしまう。サーバーのメッセージに項目を足すときは、受け取る側でないときの値を決める（`myResult.bonusPoints` は `.default(0)`）。`ws.schema.json` は送る形で書くので、そこでは必須のまま残る
-- `deploy` の job は、D1 のマイグレーション（`wrangler d1 migrations apply DB --remote`）→ API の Worker → 画面の Worker の順に step を行う。画面の Worker が Service binding で API の Worker を呼ぶので、API を先にする（ADR 0006）
+- `deploy` の job は、画面のビルド（`vite build`）→ D1 のマイグレーション（`wrangler d1 migrations apply DB --remote`）→ API の Worker → 画面の Worker の順に step を行う。画面の Worker が Service binding で API の Worker を呼ぶので、API を先にする（ADR 0006）
+- 画面のビルドは、Cloudflare のトークンを渡さない step で、本番に触る前に行う。ビルドが落ちれば、本番には何も出ない。トークンを渡す3つの step は、wrangler だけを動かす（[operations.md の「トークンを wrangler だけに渡す」](../architecture/operations.md#トークンを-wrangler-だけに渡す)）
 - どれかの step が失敗すると、その後ろの step は動かない。`verify-ci` が止まると、`deploy` も `release` も動かない
 - 同じ workflow は同時に1つしか動かない。動いている間にもう一度動かすと、新しいほうは前のものが終わるまで待つ。動いているものは途中で止めない。1つずつ動くので、次の run が版を数えるのは、前の run の `release` がタグを打ったあとになる
 - 待てるのは1つだけ。待っている run があるときにさらに動かすと、待っていた run は取り消され（Cancelled）、新しいほうに置き換わる。頼んだ run がすべて動くとは限らない（2026-10-17 に GitHub のドキュメントで確かめた）
   - 最後にデプロイされるのは、いつも最後に頼んだ run のコードになる。続けて動かしたときは、Actions の一覧で取り消された run がないかを見る
   - 承認を待っている run も、動いている1つに数えられる。承認を待っている run があるときに動かすと、新しい run は `verify-ci` も始まらないまま `pending` で待ち、前の run が終わってから動き出した（2026-10-31 に v1.1.0 で確かめた）
   - すべての run を並べて順に動かす設定（`queue: max`）は使わない。並んだ順に動く保証がなく、古いコミットの run があとから動いて、古い画面に戻ることがありうる
-- 呼ぶスクリプトは root の `db:migrate:remote`・`deploy:api`・`deploy:web`。API の Worker は `--env=""` で本番の設定（`wrangler.jsonc` の先頭）を選ぶ。画面の Worker は `vite build` の直後に `wrangler deploy` する
+- 呼ぶスクリプトは root の `build:web`・`db:migrate:remote`・`deploy:api`・`deploy:web`。API の Worker は `--env=""` で本番の設定（`wrangler.jsonc` の先頭）を選ぶ。画面の `deploy:web` は `wrangler deploy` だけで、同じ job の中で先に動いた `build:web` の出力を上げる
 
 ## はじめに一度だけ用意するもの
 
@@ -167,12 +168,13 @@ gh run watch
   ```
 
 - v1.0.0 の deploy.yaml は job が3つに分かれていた形なので、`all` では承認が3回になり、`verify-ci` は CI を待たない
+- v1.8.0 までのタグの deploy.yaml には `Build web Worker` の step がなく、画面の Worker は、トークンを渡した step の中で `vite build && wrangler deploy` する。戻す手順は同じで、そのタグのコミットの依存でビルドする
 - 前の版に戻したあとは、本番が最新のタグより古くなる。本番に何があるかは、[下の「デプロイのあとに確かめる」](#デプロイのあとに確かめる)の 0 で読む。次に main で動かすと、main の先頭が次の版として出る
 - 何も変えずに出し直すときも、main ではなく最新のタグの上で動かす。main で動かすと、新しい commit がなければ auto で止まり、patch などを選ぶと、中身が同じ版ができる
 
 ### 承認するとき・しないとき
 
-- 承認は1回。承認すると、`deploy` の job が、マイグレーション → API → 画面を続けて行う
+- 承認は1回。承認すると、`deploy` の job が、画面のビルド → マイグレーション → API → 画面を続けて行う
 - 承認しないまま30日たつと、`deploy` は失敗する。出すのをやめるなら **Reject** を押す。job が1つなので、Reject すると何も出ない。マイグレーションも API も画面も前のままで、タグも Release も PR も作られない
 - Reject した run は、失敗として履歴に残る（`deploy` は failure、`release` は skipped）
 - Reject しても、production の Deployment は1つ残る。Deployment は承認を待ち始めたときにでき（状態は `waiting`）、Reject すると `failure` になる。job は何も動いていないが、Deployments の一覧の先頭は、この失敗した Deployment になる。前に成功した Deployment は `ACTIVE` のまま残る（2026-11-14 に v1.4.0 のタグの run で確かめた）
@@ -235,10 +237,11 @@ gh run watch
 | `verify-ci`                        | 「… の e2e が成功していない（failure）」                                                    | そのコミットはテストが落ちている。直して main にマージし、次のリリースで出す。落ちたのが不安定なテストなら、CI の run の **Re-run failed jobs** で通してから、deploy の run を動かし直す                                                                                                                                                                            |
 | `verify-ci`                        | 「… の ci が成功していない（cancelled）」                                                   | CI が途中で止まった。Actions の CI の run で **Re-run all jobs** を行い、通ってから動かし直す                                                                                                                                                                                                                                                                       |
 | `deploy` の Install tools via mise | 取得の失敗や通信のエラー                                                                    | GitHub やツールの配布元の不調。この試行では、後ろの step は動いていない。Re-run の試行なら、前の試行で終えた step の変更は本番に残っているので、どこまで終えたかを前の試行のログで確かめる。`deploy` はキャッシュを読まないので毎回取り直す（[理由](../architecture/operations.md#mise-の版とキャッシュ)）。下の注を読んでから、**Re-run failed jobs** で動かし直す |
+| `deploy` の Build web Worker       | ビルドのエラー                                                                              | 本番には何も出ていない（マイグレーションより前の step）。直して main にマージし、もう一度動かす                                                                                                                                                                                                                                                                     |
 | `deploy` の Apply D1 migrations    | D1 が見つからず、`wrangler d1 create` を実行するように言われる                              | 本番の D1 をまだ作っていない。[README](../../README.md#本番の環境を一から作る)の手順 2 で作ってから、もう一度動かす                                                                                                                                                                                                                                                 |
 | `deploy` の Apply D1 migrations    | 認証のエラー（Authentication error など）                                                   | トークンに D1 の Edit がないか、別のアカウントに絞っている。トークンを作り直す（下）                                                                                                                                                                                                                                                                                |
 | `deploy` の Deploy API Worker      | 「Missing required secrets」や「This Worker does not exist yet」                            | アプリのシークレットが入っていない。[secrets.md](secrets.md#本番-wrangler-secret-put)で入れてから、もう一度動かす                                                                                                                                                                                                                                                   |
-| `deploy` の Deploy web Worker      | ビルドかデプロイのエラー                                                                    | 直して main にマージし、もう一度動かす。同じコードのままなら、失敗した run の **Re-run failed jobs** でもよい（マイグレーションと API も、もう一度行われる）                                                                                                                                                                                                        |
+| `deploy` の Deploy web Worker      | デプロイのエラー                                                                            | 直して main にマージし、もう一度動かす。同じコードのままなら、失敗した run の **Re-run failed jobs** でもよい（マイグレーションと API も、もう一度行われる）                                                                                                                                                                                                        |
 | `release`                          | どこかの step で落ちた                                                                      | 本番には出ている。下の「release が途中で失敗したとき」                                                                                                                                                                                                                                                                                                              |
 
 - マイグレーションが通って API の step が止まると、新しいスキーマを古い API のコードが使っている状態になる。マイグレーションは古いコードでも動くもの（テーブルや列を足すもの）にしているので、そのまま動き続ける（ADR 0005）。直してもう一度 `all` で動かすと、当て済みのマイグレーションは飛ばされる（「No migrations to apply!」）
