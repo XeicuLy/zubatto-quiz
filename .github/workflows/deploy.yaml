@@ -95,7 +95,8 @@ jobs:
           CI_POLL_SECONDS: '30'
 
   # production を使う job はこれだけにする。承認は production を使う job ごとに求められるので、1つにまとめて1回にする（ADR 0010 の E3）。
-  # step は、マイグレーション → API → 画面の順。Service binding の相手が先にないといけないので、API を先にする（ADR 0006）。
+  # step は、画面のビルド → マイグレーション → API → 画面の順。Service binding の相手が先にないといけないので、API を先にする（ADR 0006）。
+  # ビルドはトークンを持たない step で、本番に触る前に行う。ビルドが落ちれば、その試行では本番に何も出さない。
   # どれかの step が失敗すると、その後ろの step は動かない
   deploy:
     needs: verify-ci
@@ -134,6 +135,12 @@ jobs:
         run: pnpm install --frozen-lockfile
         env:
           HUSKY: '0'
+
+      # 画面のビルドは、トークンを渡さない step で先に行う。Vite のプラグインと依存のコードが動くので、ここに env を書かない。
+      # ここから下のトークンを読む step は、wrangler のスクリプトだけを動かす（operations.md）。
+      # 出力は .wrangler/deploy/config.json を通して Deploy web Worker が使う。あいだに別のビルドを挟まない
+      - name: Build web Worker
+        run: pnpm run build:web
 
       # D1 は名前（zubakui）で探す。ないとここで止まるので、初回だけ手元で wrangler d1 create を実行しておく（ADR 0005）
       - name: Apply D1 migrations

@@ -40,7 +40,10 @@
       "main": "test/e2e-entry.ts",
       "secrets": { "required": ["BETTER_AUTH_URL", "BETTER_AUTH_SECRET", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"] },
       "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "RoomDurableObject" }] },
-      "d1_databases": [{ "binding": "DB", "database_name": "zubakui", "migrations_dir": "migrations" }],
+      // D1 は手元だけで使い、リモートには作らない。名前を本番と分けておくと、binding の DB で指すコマンド（db:migrate:e2e など）に
+      // 誤って --remote を付けても、この名前で探して見つからずに止まり、本番の D1 には届かない。本番の名前（zubakui）を直接書くと、
+      // --env e2e を付けても本番の D1 を探す。手元のファイルは binding 名と persist の場所で決まり、名前では変わらない
+      "d1_databases": [{ "binding": "DB", "database_name": "zubakui-e2e", "migrations_dir": "migrations" }],
     },
   },
 }

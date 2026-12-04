@@ -103,16 +103,18 @@ API の全体の守りは [backend.md の「HTTP の守り」](../architecture/b
 
 ### CI とデプロイ
 
-| 守り                                                                                                        | どこで                                                                                             | 確かめるテスト                                                                                                                                               |
-| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| main は必須のチェックが通らないとマージできず、管理者も例外にしない                                         | [main-ruleset.json](../runbooks/main-ruleset.json)                                                 | [main-ruleset.test.ts](../../tools/docs-check/test/main-ruleset.test.ts)                                                                                     |
-| `v*` のタグを作れるのは、release の App だけ                                                                | [release-tag-ruleset.json](../runbooks/release-tag-ruleset.json)                                   | [release-tag-ruleset.test.ts](../../tools/docs-check/test/release-tag-ruleset.test.ts)                                                                       |
-| action を `actions.lock` で固定し、`pnpm install` より前に `--verify` で確かめる                            | [actions.lock](../../.github/workflows/actions.lock)、[ci.yaml](../../.github/workflows/ci.yaml)   | [ci-workflow.test.ts](../../tools/docs-check/test/ci-workflow.test.ts)                                                                                       |
-| `run:` に `github.event.*` と `github.head_ref` を `${{ }}` で埋め込まない                                  | [ci.yaml](../../.github/workflows/ci.yaml)、[pr-title.yaml](../../.github/workflows/pr-title.yaml) | [ci-workflow.test.ts](../../tools/docs-check/test/ci-workflow.test.ts)                                                                                       |
-| `deploy` は、ほかの job が書き込めるキャッシュを読まない。mise 本体の版を固定する                           | [deploy.yaml](../../.github/workflows/deploy.yaml)                                                 | [ci-workflow.test.ts](../../tools/docs-check/test/ci-workflow.test.ts)                                                                                       |
-| Cloudflare の secret を読むのは、`production` の承認を待つ `deploy` だけ。PR の CI は secret を読まない     | [deploy.yaml](../../.github/workflows/deploy.yaml)                                                 | [deploy-workflow.test.ts](../../tools/docs-check/test/deploy-workflow.test.ts)                                                                               |
-| `GITHUB_TOKEN` に書き込みを渡さない。App の token は `release` job の1つの step にだけ渡す                  | [deploy.yaml](../../.github/workflows/deploy.yaml)                                                 | [release-workflow.test.ts](../../tools/docs-check/test/release-workflow.test.ts)                                                                             |
-| npm の依存は完全に固定し、Dependabot は公開から3日（major は7日）たった版だけを PR にする。自動マージしない | [pnpm-workspace.yaml](../../pnpm-workspace.yaml)、[dependabot.yml](../../.github/dependabot.yml)   | [pnpm-exact-versions.test.ts](../../tools/docs-check/test/pnpm-exact-versions.test.ts)、[dependabot.test.ts](../../tools/docs-check/test/dependabot.test.ts) |
+| 守り                                                                                                                                                                                    | どこで                                                                                             | 確かめるテスト                                                                                                                                               |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| main は必須のチェックが通らないとマージできず、管理者も例外にしない                                                                                                                     | [main-ruleset.json](../runbooks/main-ruleset.json)                                                 | [main-ruleset.test.ts](../../tools/docs-check/test/main-ruleset.test.ts)                                                                                     |
+| `v*` のタグを作れるのは、release の App だけ                                                                                                                                            | [release-tag-ruleset.json](../runbooks/release-tag-ruleset.json)                                   | [release-tag-ruleset.test.ts](../../tools/docs-check/test/release-tag-ruleset.test.ts)                                                                       |
+| action を `actions.lock` で固定し、`pnpm install` より前に `--verify` で確かめる                                                                                                        | [actions.lock](../../.github/workflows/actions.lock)、[ci.yaml](../../.github/workflows/ci.yaml)   | [ci-workflow.test.ts](../../tools/docs-check/test/ci-workflow.test.ts)                                                                                       |
+| `run:` に `github.event.*` と `github.head_ref` を `${{ }}` で埋め込まない                                                                                                              | [ci.yaml](../../.github/workflows/ci.yaml)、[pr-title.yaml](../../.github/workflows/pr-title.yaml) | [ci-workflow.test.ts](../../tools/docs-check/test/ci-workflow.test.ts)                                                                                       |
+| `deploy` は、ほかの job が書き込めるキャッシュを読まない。mise 本体の版を固定する                                                                                                       | [deploy.yaml](../../.github/workflows/deploy.yaml)                                                 | [ci-workflow.test.ts](../../tools/docs-check/test/ci-workflow.test.ts)                                                                                       |
+| Cloudflare の secret を読むのは、`production` の承認を待つ `deploy` だけ。PR の CI は secret を読まない                                                                                 | [deploy.yaml](../../.github/workflows/deploy.yaml)                                                 | [deploy-workflow.test.ts](../../tools/docs-check/test/deploy-workflow.test.ts)                                                                               |
+| トークンを読む step は wrangler のスクリプトだけを動かし、画面のビルドはトークンを渡さない step で先に行う                                                                              | [deploy.yaml](../../.github/workflows/deploy.yaml)、[package.json](../../apps/web/package.json)    | [deploy-workflow.test.ts](../../tools/docs-check/test/deploy-workflow.test.ts)                                                                               |
+| E2E の D1 は本番と別の名前にし、binding（`DB`）で指すコマンドに誤って `--env e2e` と `--remote` を付けても、本番の D1 に届かない。本番の名前（`zubakui`）を直接書いたコマンドは防げない | [wrangler.jsonc](../../apps/api/wrangler.jsonc)                                                    | [deploy-workflow.test.ts](../../tools/docs-check/test/deploy-workflow.test.ts)                                                                               |
+| `GITHUB_TOKEN` に書き込みを渡さない。App の token は `release` job の1つの step にだけ渡す                                                                                              | [deploy.yaml](../../.github/workflows/deploy.yaml)                                                 | [release-workflow.test.ts](../../tools/docs-check/test/release-workflow.test.ts)                                                                             |
+| npm の依存は完全に固定し、Dependabot は公開から3日（major は7日）たった版だけを PR にする。自動マージしない                                                                             | [pnpm-workspace.yaml](../../pnpm-workspace.yaml)、[dependabot.yml](../../.github/dependabot.yml)   | [pnpm-exact-versions.test.ts](../../tools/docs-check/test/pnpm-exact-versions.test.ts)、[dependabot.test.ts](../../tools/docs-check/test/dependabot.test.ts) |
 
 ## これから入れる守り
 
@@ -123,7 +125,6 @@ API の全体の守りは [backend.md の「HTTP の守り」](../architecture/b
 | 外したホストの、開いたままの WebSocket を切る                                           | #359       | Z5                     |
 | API の入口で、ログインの開始・部屋への接続・書き込みを絞る                              | #348、#356 | S-01、Z3               |
 | ホストごとの問題セットの数と部屋の数に上限を設ける                                      | #351、#361 | A6                     |
-| デプロイのトークンを wrangler だけに渡し、E2E の D1 を本番と分ける                      | #355       | S-02、S-08、A9         |
 | すべての `${{ }}` を `run:` から禁じ、依存の既知の脆弱性を定期的に調べる                | #357       | S-03、S-09、S-10       |
 | バックアップ・インシデント・secret のローテーション・ダッシュボードの設定の確認の手順書 | #358       | S-04、S-05、S-06、S-12 |
 | 部屋に寿命を設け、終わった部屋のデータを片づける                                        | #360       | Z6                     |
@@ -201,6 +202,27 @@ CSP の `require-trusted-types-for 'script'` は付けない。
 - トークンを扱う `deploy` は、ほかの job が書き込めるキャッシュを読まない（「CI とデプロイ」の表）。lock が守るのは配布元が汚された場合で、そこまでは受け入れる
 
 見直す合図: mise が Dependabot か別の自動の更新で上がるようになったとき、またはツールの配布物が差し替えられた事件が起きたとき。
+
+### API のバンドルのときに、wrangler と esbuild にトークンが届くこと
+
+API の Worker は、トークンを渡した step の `wrangler deploy` の中で、wrangler 自身の esbuild がバンドルする。wrangler か esbuild の配布物が汚れると、トークンを取られる。
+
+- 画面の Worker は、トークンのない step でビルドし、トークンのある step では wrangler がアップロードするだけ（「CI とデプロイ」の表）。API も同じ形にするには、バンドルを別のコマンドに分け、`no_bundle` でアップロードする仕組みを足すことになる。wrangler の中のバンドルの決まり（DO の class の書き出し、`nodejs_compat` の扱い）を自分で写すことになり、写し間違えると本番の Worker が壊れる
+- バンドルする依存（Hono・Better Auth など）のコードは、esbuild が読むだけで動かない。トークンのそばで動くのは、デプロイに要る wrangler と esbuild に絞れている
+- wrangler の版は完全に固定し、Dependabot の `cloudflare` の組で、公開から日を置いた版だけを上げる（「CI とデプロイ」の表）
+
+見直す合図: wrangler に、ビルドとアップロードを分けるやり方が API の Worker にも用意されたとき、または wrangler や esbuild の配布物が汚された事件が起きたとき。
+
+### ビルドの step から、あとの step を書き換えられること
+
+`deploy` の job の step は、同じ runner のファイルを使う。トークンのないビルドの step で動く Vite のプラグインや依存が、この workflow を狙って汚れていると、あとのトークンのある step が動かすファイルを書き換えて、トークンに届ける。たとえば `node_modules/.bin/wrangler` や、ビルドの出力（`dist/zubakui_web/wrangler.json`、`.wrangler/deploy/config.json`）。
+
+- ビルドを分けて防げるのは、環境変数からトークンを読む、狙いを定めない汚れまで（「CI とデプロイ」の表）。書き換えて届けるには、この workflow の step の並びと wrangler の動き方を知っている必要がある
+- `pnpm install` では依存のコードは動かない。pnpm は `allowBuilds` で許したものの外の install スクリプトを動かさず、ここでは1つも許していない（`pnpm-workspace.yaml`、pnpm の文書で 2026-12-04 に確かめた）。トークンの step より前に依存のコードが動くのは、ビルドの step だけ
+- 塞ぐには、ビルドを secret のない別の job に移し、出力だけを artifact で渡す形になる。それでもトークンのある job では wrangler を npm から入れるので、「API のバンドルのときに、wrangler と esbuild にトークンが届くこと」は残る。artifact の受け渡しで job と手順が増えるわりに、塞げる範囲が狭いので、今は採らない
+- npm の依存は完全に固定し、Dependabot は公開から日を置いた版だけを PR にする（「CI とデプロイ」の表）。汚れた版が出ても、入る前に見つかる時間がある
+
+見直す合図: ビルドの依存が汚された事件が起きたとき、`deploy` の job にトークンを読む step を足すとき、またはビルドを別の job に移しやすくなったとき（wrangler が API の Worker もビルドとアップロードに分けられるようになったときなど）。
 
 ### ログに部屋 ID が7日残ること
 

@@ -16,6 +16,7 @@
     "guide:shots": "playwright test --config e2e/guide-screenshots/playwright.config.ts",
     "db:migrate:remote": "pnpm --filter @zubatto-quiz/api run db:migrate:remote",
     "deploy:api": "pnpm --filter @zubatto-quiz/api run deploy",
+    "build:web": "pnpm --filter @zubatto-quiz/web run build",
     "deploy:web": "pnpm --filter @zubatto-quiz/web run deploy",
     "logs:api": "pnpm --silent --filter @zubatto-quiz/api run logs",
     "logs:web": "pnpm --silent --filter @zubatto-quiz/web run logs"

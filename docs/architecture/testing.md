@@ -117,9 +117,10 @@ E2E の環境での開き方（GitHub の OAuth App がないときや、空の�
 
 - `CLOUDFLARE_ENV` はビルドにだけ付ける。preview は平らにした `dist/*/wrangler.json` を読むので、そこで `CLOUDFLARE_ENV` を付けると、env がないという警告が出る
 - `--mode e2e` で `persistState` を `.wrangler/e2e` に切り替える。こうして E2E は `vite dev` のデータに触れない。`database_name` を変えても手元の D1 のファイルは分かれず、分けるのはフォルダ
+- API の `env.e2e` の D1 は、`database_name` を本番（`zubakui`）と別の `zubakui-e2e` にしている。手元だけで使い、リモートには作らない。binding 名（`DB`）で指すコマンド（`db:migrate:e2e` など、スクリプトはどれもそう書く）に誤って `--remote` を付けても、E2E の名前で探して見つからずに止まり、本番の D1 には届かない。本番の名前（`zubakui`）を直接書いたコマンドは、`--env e2e` を付けても本番の D1 を探すので、これでは防げない（wrangler 4.168.0 の `getDatabaseByNameOrBinding` で 2026-12-04 に確かめた）。`deploy-workflow.test.ts` が、名前が本番と重ならないことを確かめる
 - 2つの `wrangler.jsonc` に `env.e2e` がある（開発の入口は env にせず、`apps/web/api-worker.ts` で替える。理由は [Swagger UI で HTTP API を試す](#swagger-ui-で-http-api-を試す)）。API のほうは `main` が `test/e2e-entry.ts` で、名前は `zubakui-api-e2e`。画面のほうの `env.e2e` は、この名前に Service binding でつなぐ。`durable_objects`・`d1_databases`・`secrets`・`services` は env に引き継がれないので、`env.e2e` の中にもう一度書いている。env があると、ふつうの `wrangler deploy` は警告を出すので、本番のデプロイは `--env=""` を付ける
 - `apps/api/.dev.vars.e2e` は、テスト用の値でコミットしている（`.gitignore` で戻している）。`CLOUDFLARE_ENV=e2e` のとき、wrangler は `.dev.vars` より先に `.dev.vars.e2e` を読み、Vite のプラグインはその結果を `dist/zubakui_api/.dev.vars` に写す。これがないと、開発者の本物の `.dev.vars` が E2E のビルドに写ってしまう
-- `vite build --mode e2e` は、`apps/web/.wrangler/deploy/config.json` を E2E のビルドに書き換える。そのため、画面の Worker を `wrangler deploy` するときは、いつもその直前に `vite build` する（本番のデプロイの workflow はそうしている。[operations.md の「デプロイの workflow」](operations.md#デプロイの-workflow)）
+- `vite build --mode e2e` は、`apps/web/.wrangler/deploy/config.json` を E2E のビルドに書き換える。そのため、画面の Worker を `wrangler deploy` するときは、いつもその前に、あいだに別のビルドを挟まずに `vite build` する。本番のデプロイの workflow は、同じ job の中で、トークンのない step で `build:web` を動かし、そのあとトークンのある step で `deploy:web`（`wrangler deploy` だけ）を動かす（[operations.md の「トークンを wrangler だけに渡す」](operations.md#トークンを-wrangler-だけに渡す)）
 
 ### spec の書き方
 
