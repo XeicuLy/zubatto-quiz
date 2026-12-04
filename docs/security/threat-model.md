@@ -98,6 +98,7 @@ API の全体の守りは [backend.md の「HTTP の守り」](../architecture/b
 | 利用者の入力（名前・選択肢）を文字のまま描く。`innerHTML` のような API を lint で断る                                                                                              | [.oxlintrc.json](../../.oxlintrc.json)                                                       | [JoinForm.test.tsx](../../apps/web/src/features/player/JoinForm.test.tsx)、[AnswerButtons.test.tsx](../../apps/web/src/features/player/AnswerButtons.test.tsx)、[HostLobby.test.tsx](../../apps/web/src/features/host/HostLobby.test.tsx) |
 | 受け取ったメッセージは protocol の `serverMessageSchema` を通し、仕様にない項目を取り除く                                                                                          | [client.ts](../../apps/web/src/realtime/client.ts)                                           | [client.test.ts](../../apps/web/src/realtime/client.test.ts)                                                                                                                                                                              |
 | 回答者の秘密は、端末で `crypto.getRandomValues` の32バイトから作り、部屋ごとに保存する                                                                                             | [token-storage.ts](../../apps/web/src/features/player/token-storage.ts)                      | [token-storage.test.ts](../../apps/web/src/features/player/token-storage.test.ts)                                                                                                                                                         |
+| 部屋が終わったら（`room_ended` で閉じたら）、どの段階でも回答者の秘密を端末から消す。画面は部屋の中のまま、手元の結果を残す                                                        | [player-room.ts](../../apps/web/src/features/player/player-room.ts)                          | [player-room.test.ts](../../apps/web/src/features/player/player-room.test.ts)                                                                                                                                                             |
 
 詳しくは [frontend.md の「XSS を防ぐ」](../architecture/frontend.md#xss-を防ぐ)と[「静的ファイルのヘッダー」](../architecture/frontend.md#静的ファイルのヘッダー)にある。
 
@@ -128,7 +129,6 @@ API の全体の守りは [backend.md の「HTTP の守り」](../architecture/b
 | すべての `${{ }}` を `run:` から禁じ、依存の既知の脆弱性を定期的に調べる                | #357       | S-03、S-09、S-10       |
 | バックアップ・インシデント・secret のローテーション・ダッシュボードの設定の確認の手順書 | #358       | S-04、S-05、S-06、S-12 |
 | 部屋に寿命を設け、終わった部屋のデータを片づける                                        | #360       | Z6                     |
-| 部屋が終わったら、回答者の秘密を端末から消す                                            | #362       | Z9                     |
 
 ## 受け入れたリスク
 
@@ -242,6 +242,16 @@ API の Worker は、トークンを渡した step の `wrangler deploy` の中�
 - その人が作った部屋の DO に、部屋を作ったときに写した問題セット（題名・問題文・選択肢・正解）が残る。外部キーの cascade は D1 の中にしか届かず、外すときにそのホストの部屋を探す表も無い。部屋に寿命を設けたら（#360）、そこで片づく
 
 見直す合図: #360 で部屋の寿命が入ったとき、または D1 に部屋の表を持つことになったとき（外すときに部屋も片づけるかを決め直す）。
+
+### 終わる前に離れた回答者の秘密が端末に残る
+
+部屋が終わったら回答者の秘密を消す（「画面」の表）が、消せるのは `room_ended` を受け取った端末だけ。終わる前にタブを閉じ、そのあと開き直さなかった人の端末には、鍵 `zubakui:room:<部屋 ID>:token` が残る。共用の端末なら、次に使う人が、どの部屋に入ったかを読める。
+
+- 秘密そのものは、部屋が終わると使えない。部屋の DO は、終わった部屋への `resume` を `room_ended` で閉じ、結果も返さない（[frontend.md の「部屋の終わり」](../architecture/frontend.md#部屋の終わり)）
+- 端末の側には、つながらずに部屋の終わりを知る方法が無い。保存した時刻から古い鍵を消すには、保存の形を変え、別の部屋を開いたときに片づける仕組みが要る
+- その部屋を開き直せば、`resume` が `room_ended` で閉じられ、そのときに消える
+
+見直す合図: 共用の端末で遊ぶ場面が増えたとき、または部屋に寿命が入り（#360）、古い鍵を時刻で見分けられるようになったとき。
 
 ## この文書の直し方
 

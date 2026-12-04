@@ -17,7 +17,10 @@ import { clearToken, createToken, loadToken, saveToken } from './token-storage';
 /** 名前の入力に戻したときに出す理由 */
 export type JoinNotice = 'name_taken' | 'resume_failed';
 
-/** 秘密を消して入り直す理由。これ以外の閉じ方は、部屋の中の画面のまま ConnectionNotice が出す */
+/**
+ * 秘密を消して入り直す理由。これ以外の閉じ方は、部屋の中の画面のまま ConnectionNotice が出す。
+ * 部屋が終わったときは、入り直さなくても秘密を消す（closed）
+ */
 export type Rejection = JoinNotice | 'room_full' | 'room_not_found' | 'room_ended';
 
 export type PlayerEntry =
@@ -86,19 +89,27 @@ export function createPlayerRoom({ roomId, url, createSocket, sound }: PlayerRoo
           const { closeReason, room: snapshot } = room.getState();
           // join を送り、まだ joined を受け取っていない。resume で入る人は、入った人なので含めない
           const joinPending = name !== undefined && snapshot === null;
-          rejected(rejectionOf(closeReason, { joinPending }), name ?? '');
+          closed(closeReason, joinPending, name ?? '');
         }
       },
     });
     store.setState({ entry: { screen: 'room', room, name: name ?? null, persisted } });
   }
 
-  /** 断られた秘密は部屋の DO に行がない（か、もう使えない）ので消し、入り直してもらう（ADR 0004） */
-  function rejected(rejection: Rejection | null, name: string) {
+  /**
+   * つなぎ直さずに閉じたときに、秘密を消すかと、入口の画面に移すかを決める。
+   * 断られた秘密は部屋の DO に行がない（か、もう使えない）ので消し、入り直してもらう（ADR 0004）。
+   * 部屋が終わったら、どの段階で閉じても秘密はもう使えない（resume も room_ended で閉じられる）。
+   * 共用の端末に入った部屋の記録を残さないよう消すが、画面は部屋の中のまま、手元の結果と終わりの知らせを残す（#338）
+   */
+  function closed(reason: CloseReason | null, joinPending: boolean, name: string) {
+    const rejection = rejectionOf(reason, { joinPending });
+    if (rejection !== null || reason === 'room_ended') {
+      clearToken(roomId);
+    }
     if (rejection === null) {
       return;
     }
-    clearToken(roomId);
     client = undefined;
     store.setState({ entry: entryAfter(rejection, name) });
   }
@@ -139,7 +150,7 @@ export function rejectionOf(reason: CloseReason | null, { joinPending }: { joinP
     return reason;
   }
   // 終わった部屋への join も、満員と同じく行が作られない。残すと、読み込み直したときに resume で入った人と見分けられない。
-  // 入ったあとに終わったときと resume のときは、遊んだ人なので部屋の画面にとどめる
+  // 入ったあとに終わったときと resume のときは、遊んだ人なので部屋の画面にとどめる（秘密は closed が消す）
   if (reason === 'room_ended' && joinPending) {
     return reason;
   }
