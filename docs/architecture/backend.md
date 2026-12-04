@@ -147,13 +147,13 @@ API の全体にかける守りは、`http/guards.ts` の `apiGuards` の1か所
 
 - `webSocketMessage` は、まず `OPEN` でない接続のメッセージを捨てる。部屋の DO が閉じた接続（違反・`replaced`・`room_ended` など）からも、端末が close を返すまでは届くため。数えると、違反で閉じたときに消した数から数え直せて、窓の上限が効かない。閉じたホストの接続からの進行操作も通さない
 - そのあと、読む前に次の順で確かめる
-  1. `countMessage`: 形の正しいメッセージも含めて数え、10秒の窓で30通（`MAX_MESSAGES_PER_WINDOW`）を超えたら閉じる。続けて送れるのは毎秒3通で、1本では DO の要求の1日の枠の約13%しか使えない。正しい端末は、回答が1問に1通、ホストの進行操作が1問に5通ほどで、人が押す速さなので届かない
+  1. `countMessage`: 形の正しいメッセージも含めて数え、10秒の窓で30通（`MAX_MESSAGES_PER_WINDOW`）を超えたら閉じる。窓は動かない（接続ごとに、窓が過ぎてから届いた最初のメッセージで次の窓が始まる）ので、窓の境目をまたげば短い間に最大60通近く通る。それでも続けて送れるのは毎秒3通で、1本では DO の要求の1日の枠の約13%しか使えない。正しい端末は、回答が1問に1通、ホストの進行操作が1問に5通ほどで、人が押す速さなので届かない
   2. protocol の `isTextFrameWithinLimit`: バイナリと1,024文字を超えるフレームは、画面のコードからは送られないので、1回で閉じる。`decodeClientMessage` も同じ関数を使うので、長さの規則は protocol の1か所にある
   3. decode の失敗（JSON として読めない、仕様に合わない）: `countInvalid` で数え、接続を開いているあいだに合わせて5回（`MAX_INVALID_MESSAGES`）で閉じる。4回までは `invalid_message` を返す。画面と API の版がずれたときは正しい端末も送りうるので、1回では閉じない
 - 形は正しいが受け付けないもの（`invalid_state`・`not_host`・`not_verified`・`already_answered` など）は違反に数えない。ボタンの2度押しや、つなぎ直した直後の古い画面からも送られるため。送り続ければ 1. で閉じる
 - 数は `RoomDurableObject` の `violations`（`Map<WebSocket, …>`）にだけ持ち、SQLite にも attachment にも書かない。書けば、数えるたびに守りたい枠を使う。休止すると消えて数え直しになるが、休止するのは要求がしばらく途切れたときだけなので、送り続ける相手には効く。attachment に持たないのは、未確認の接続の attachment が `null`（ADR 0004）で、その意味を変えずに使えないため
 - 閉じた接続の数は、`webSocketClose` と `webSocketError` で消す。部屋の DO が自分で閉じた接続（`room_ended`・`replaced` など）でも、端末が close を返すと `webSocketClose` が呼ばれる（`web_socket_auto_reply_to_close` の下で、`violations.test.ts` が確かめる）
-- 画面は 4429 でつなぎ直さず（`shouldReconnect`）、秘密も消さない（`rejectionOf`）。「ページを読み込み直してください」が出て、読み込み直せば resume で戻れる。版のずれなら、読み込み直すと新しい画面になって直る
+- 画面は 4429 でつなぎ直さず（`shouldReconnect`）、秘密も消さない（`rejectionOf`）。「ページを読み込み直してください」が出て、秘密を localStorage に保存できた端末なら、読み込み直して resume で戻れる（保存できなかった端末は戻れない。[frontend.md の「回答者の参加」](frontend.md#回答者の参加)）。版のずれなら、読み込み直すと新しい画面になって直る
 - テストの `drain` は、区切りに読めない文字列ではなく `resume` を送る（[testing.md の「HTTP と WebSocket のテストの道具」](testing.md#http-と-websocket-のテストの道具)）。読めない文字列では、5回目の `drain` で接続が閉じる
 
 ## メッセージの形

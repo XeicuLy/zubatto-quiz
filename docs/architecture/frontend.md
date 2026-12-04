@@ -239,7 +239,7 @@ props だけで見た目が決まる表示部品を、Storybook の autodocs（p
 - 「参加する」を押すと、入力の画面ごと「部屋に入っています…」（`StatusScreen`）に替わり、参加できると待機（`WaitingRoom`）にもう一度替わる。どちらも落ちたフォーカスを `usePickUpDroppedFocus` で拾う。つないでいるあいだは文、参加できたら自分の名前の見出し（#334）。処理中も入力の画面を残して「参加する」を `pending` にする形はとらない。`JoinForm` は `PlayerPage` の `form` の分かれ道にあり、`InRoom` の中とは木の位置が違うので、残しても作り直されてフォーカスが落ちるため
 - 名前がかぶって入力欄に戻ったときは、作り直した `JoinForm` が誤りを出した名前の欄にフォーカスを入れる（#331）。誤りが欄の説明として読まれ、そのまま打ち直せる。`resume_failed` は開いたときの `resume` で起きるので、押した操作のあとではなく、フォーカスは動かさない
 - `replaced`、入ったあとの `room_ended`、`resume` への `room_ended` は秘密を残し、部屋の画面にとどまる。`ConnectionNotice` がそれを出す
-- 送り続けて閉じられた 4429 `message_violation`（[backend.md の「送り続ける接続を切る」](backend.md#送り続ける接続を切る)）も秘密を残す。参加者の行は DO に残っているので、`ConnectionNotice` の「ページを読み込み直してください」のあと、読み込み直せば `resume` で戻れる。正しい端末で起きるのは、画面と API の版がずれたときくらいで、読み込み直すと新しい画面になって直る
+- 送り続けて閉じられた 4429 `message_violation`（[backend.md の「送り続ける接続を切る」](backend.md#送り続ける接続を切る)）も秘密を残す。参加者の行は DO に残っているので、`ConnectionNotice` の「ページを読み込み直してください」のあと、秘密を localStorage に保存できていれば、読み込み直して `resume` で戻れる。保存できなかった端末（`persisted: false`）では秘密がメモリにしかないので、読み込み直すと戻れない（待機の画面の `WaitingRoom` が、入ったときにそれを知らせている）。正しい端末で起きるのは、画面と API の版がずれたときくらいで、読み込み直すと新しい画面になって直る
 - localStorage が例外を投げたら、秘密はメモリにだけ置き（`persisted: false`）、`WaitingRoom` が「再読み込みすると戻れない」と知らせる
 
 ## 部屋の終わり
