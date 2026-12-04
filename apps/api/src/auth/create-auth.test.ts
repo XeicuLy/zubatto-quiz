@@ -1,12 +1,19 @@
-import { env } from 'cloudflare:workers';
+import { env, exports } from 'cloudflare:workers';
 import { count, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createDb } from '@/db';
-import { account, hostAllowlist, session, user } from '@/db/schema';
+import { account, hostAllowlist, session, user, verification } from '@/db/schema';
 
 import { allowGithubUser, createTestAuth, insertGithubUser } from '../../test/auth/create-test-auth';
-import { expectStoredByPolicy, mockGithub, sessionCookieOf, signInWithGithub } from '../../test/auth/github-login';
+import {
+  expectStoredByPolicy,
+  mockGithub,
+  openGithubCallback,
+  sessionCookieOf,
+  signInWithGithub,
+  startGithubSignIn,
+} from '../../test/auth/github-login';
 import { createAuthOptions, HOST_NOT_ALLOWED } from './create-auth';
 
 const db = createDb(env.DB);
@@ -16,6 +23,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 beforeEach(async () => {
   await db.delete(user);
   await db.delete(hostAllowlist);
+  await db.delete(verification);
 });
 
 afterEach(() => {
@@ -23,6 +31,7 @@ afterEach(() => {
 });
 
 const countSessions = async () => (await db.select({ n: count() }).from(session).get())?.n;
+const countVerifications = async () => (await db.select({ n: count() }).from(verification).get())?.n;
 
 describe('GitHub のログイン（S1・ADR 0003）', () => {
   it('許可リストの外の GitHub ユーザーは登録できず、user の行も残らない', async () => {
@@ -181,12 +190,56 @@ describe('Cookie の属性（ADR 0003）', () => {
 
     const cookies = [...signIn.headers.getSetCookie(), ...callback.headers.getSetCookie()];
     expect(cookies.map((cookie) => cookie.split('=')[0])).toEqual(
-      expect.arrayContaining(['better-auth.state', 'better-auth.session_token']),
+      expect.arrayContaining(['better-auth.oauth_state', 'better-auth.session_token']),
     );
     for (const cookie of cookies) {
       expect(cookie).toMatch(/;\s*HttpOnly/i);
       expect(cookie).toMatch(/;\s*SameSite=Lax/i);
       expect(cookie).not.toMatch(/;\s*Secure/i);
     }
+  });
+});
+
+describe('Better Auth の設定を、実行環境の既定値に頼らず明示する（#350・ADR 0017）', () => {
+  it('絞り込み・state の置き場所・エラーの戻り先・アカウントの連携を明示している', () => {
+    // Better Auth の既定は、版を上げたときや NODE_ENV で黙って変わる。書いた値が消えたら、ここで落とす
+    expect(createAuthOptions(env)).toMatchObject({
+      rateLimit: { enabled: false },
+      account: { storeStateStrategy: 'cookie', accountLinking: { enabled: false } },
+      onAPIError: { errorURL: '/login' },
+      advanced: { ipAddress: { disableIpTracking: true } },
+    });
+  });
+
+  it('ログインを始めても、D1 に行が増えない', async () => {
+    const { signIn } = await startGithubSignIn();
+
+    expect(await countVerifications()).toBe(0);
+    expect(await db.select().from(user)).toEqual([]);
+    expect(await countSessions()).toBe(0);
+    // state は D1 の代わりに、暗号化した Cookie に入る
+    expect(signIn.headers.getSetCookie().map((cookie) => cookie.split('=')[0])).toContain('better-auth.oauth_state');
+  });
+
+  it('state の Cookie の無い戻りは、Better Auth のエラーの画面ではなく、ログイン画面へ戻す', async () => {
+    const { state } = await startGithubSignIn();
+
+    const callback = await openGithubCallback(state);
+
+    expect(callback.status).toBe(302);
+    const location = new URL(callback.headers.get('location')!, BASE_URL);
+    expect(location.origin).toBe(BASE_URL);
+    expect(location.pathname).toBe('/login');
+    expect(location.searchParams.get('error')).toBe('state_mismatch');
+    expect(sessionCookieOf(callback)).toBeUndefined();
+  });
+
+  it('/api/auth/error を開いても HTML を返さず、ログイン画面へ戻す', async () => {
+    const response = await exports.default.fetch(`${BASE_URL}/api/auth/error?error=state_mismatch`, {
+      redirect: 'manual',
+    });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('/login?error=state_mismatch');
   });
 });

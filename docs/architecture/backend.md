@@ -72,6 +72,11 @@ API の全体にかける守りは、`http/guards.ts` の `apiGuards` の1か所
   - 名前も ID もログに出さない
 - `GET /api/me`（`routes/me.ts`）は `requireHost` だけを通り、`{ isAdmin }` を返す。画面が管理者向けのリンクを出すかを決めるためのもので、守りの本体は `requireAdmin`。状態を変えないので `csrf()` は置かない
 - `apps/api/src/auth` の `createAuthOptions(env)` を、本番の `createAuth` と、テスト専用の `test/auth/create-test-auth.ts` で共有する。テスト用のほうは `testUtils` を足すだけ。oxlint は、テストのコードの外で `testUtils` と `better-auth/test` を import すると落とす。`testUtils.saveUser` は `validateUserInfo` を通って断られるので、テストでは drizzle で `user` と `account` の行を入れる
+- Better Auth の既定に頼らず、次の4つを `createAuthOptions` に書く（#350）。既定は版を上げたときに黙って変わり、`rateLimit` のように `NODE_ENV` で決まるものもある。Worker の実行時には `NODE_ENV` が無いので、本番でも開発の側の既定で動く（#341 のコメントで 2026-11-20 に確かめた）。`create-auth.test.ts` が、書いた値を `toMatchObject` で固定し、振る舞いも確かめる
+  - `account.storeStateStrategy: 'cookie'`: ログインの state を、D1 の `verification` ではなく、暗号化した Cookie（`better-auth.oauth_state`、10分）に入れる。既定では、ログインを始めるたびに D1 へ1行書くので、ログイン前の誰でも D1 の枠を使えた。テストは、ログインを始めても D1 に行が増えないことを確かめる
+  - `onAPIError.errorURL: '/login'`: state の Cookie が無い・壊れているなど、画面が頼んだ戻り先（`errorCallbackURL`）を読めない失敗も、ログイン画面へ `?error=` を付けて戻す。書かないと、Better Auth の HTML のエラーの画面（`/api/auth/error`）をアプリのオリジンで返す。`/api/auth/error` を開いたときも、ここへ 302 する。ログイン画面は、知らない `error` の値も「ログインできなかった」として出す
+  - `account.accountLinking.enabled: false`: ホストは GitHub の1つのアカウントでだけログインするので、ほかのアカウントを同じ `user` に結ぶ経路を切る
+  - `rateLimit.enabled: false`: Better Auth の絞り込みは使わない。`disableIpTracking` のもとでは IP を読めず、`true` にしてもどの要求も数えずに通す（better-auth 1.7.28 の `resolveRateLimitConfig`）。効かない `true` を書いて守っているように見せない。ログインの開始は、API の Worker の絞り込み（#356）で数える（[ADR 0017](../adr/0017-throttle-in-api-worker.md)）
 - `/api/auth/*` の本文は、全体の守りで4KiBまでにする（[HTTP の守り](#http-の守り)）。ログイン前に届く経路なので、Better Auth が本文を検査する前に止める。`auth/body-limit.test.ts` が、ログインの開始で境目と `Content-Length` のない本文を確かめる
 - `BETTER_AUTH_URL`（画面の Worker の URL）と秘密の値は、`apps/api/wrangler.jsonc` の `secrets.required` に並べている。こうすると `wrangler types` が `.dev.vars` に頼らず、どれかを入れ忘れると `wrangler deploy` が失敗する。URL は秘密ではないが、`vars` の値はデプロイのたびにファイルの値へ戻るので、上書きを忘れると GitHub のコールバックが黙って localhost へ飛んでしまう。手元では `apps/api/.dev.vars` に、テストでは `vitest.config.ts` で値を渡す
 
