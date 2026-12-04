@@ -233,6 +233,8 @@ describe('閉じた理由のうち、秘密を消して入り直すもの', () =
     ['room_ended', null],
     ['join_timeout', null],
     ['connection_limit', null],
+    // 違反で閉じた接続も、参加者の行は残っている。秘密を残し、読み込み直したら resume で戻れるようにする
+    ['message_violation', null],
     [null, null],
   ])('入ったあと・resume のとき、%s → %s', (reason, expected) => {
     expect(rejectionOf(reason, { joinPending: false })).toBe(expected);
@@ -242,6 +244,8 @@ describe('閉じた理由のうち、秘密を消して入り直すもの', () =
     ['room_ended', 'room_ended'],
     ['name_taken', 'name_taken'],
     ['replaced', null],
+    // join が届く前に閉じていれば、読み込み直したときの resume が resume_failed になり、名前の入力に戻る
+    ['message_violation', null],
     [null, null],
   ])('join の返事を待っているとき、%s → %s', (reason, expected) => {
     expect(rejectionOf(reason, { joinPending: true })).toBe(expected);

@@ -25,6 +25,11 @@ export const CLOSE_CODES = {
   name_taken: 4409,
   /** 部屋が終わった（410 Gone） */
   room_ended: 4410,
+  /**
+   * 壊れたメッセージを続けて送った、バイナリや長すぎるフレームを送った、短い時間に多すぎるメッセージを送った（429 Too Many Requests、ADR 0017）。
+   * 正しい端末では、画面と API の版がずれたときくらいしか起きない。つなぎ直さず、読み込み直してもらう。秘密は消さない
+   */
+  message_violation: 4429,
   /** 部屋の接続が上限（回答者用の100本、ホスト用の5本）に達している（503 Service Unavailable）。一時的なので、間を空けて自動で再接続する */
   connection_limit: 4503,
 } as const satisfies Record<string, number>;

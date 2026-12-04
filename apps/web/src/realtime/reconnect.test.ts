@@ -37,6 +37,8 @@ describe('shouldReconnect', () => {
     [CLOSE_CODES.room_full, false],
     [CLOSE_CODES.name_taken, false],
     [CLOSE_CODES.room_ended, false],
+    // 違反で閉じた接続は、つなぎ直しても同じように送って閉じられる。読み込み直してもらう（ADR 0017）
+    [CLOSE_CODES.message_violation, false],
   ])('code %i なら %s', (code, expected) => {
     expect(shouldReconnect(code)).toBe(expected);
   });

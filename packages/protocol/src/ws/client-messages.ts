@@ -160,11 +160,20 @@ export function isHostCommand(message: ClientMessage): message is HostCommand {
 export type DecodeResult = { success: true; data: ClientMessage } | { success: false };
 
 /**
+ * WebSocket で受け取った値が、テキストで、長さの上限に収まるか。画面のコードは JSON の文字列しか送らず、
+ * 正しいメッセージは上限よりずっと短いので、これを通らないフレームは、作りの誤りでは送られない。
+ * 部屋の DO は、これを通らない接続を1回で閉じる（ADR 0017）
+ */
+export function isTextFrameWithinLimit(raw: string | ArrayBuffer): raw is string {
+  return typeof raw === 'string' && raw.length <= MAX_CLIENT_MESSAGE_LENGTH;
+}
+
+/**
  * WebSocket で受け取った値を検査する。失敗の理由は返さない。
  * 端末へは error { code: 'invalid_message' } だけを返し、ログに中身を出すときは redactToken を通す
  */
 export function decodeClientMessage(raw: string | ArrayBuffer): DecodeResult {
-  if (typeof raw !== 'string' || raw.length > MAX_CLIENT_MESSAGE_LENGTH) {
+  if (!isTextFrameWithinLimit(raw)) {
     return { success: false };
   }
   let json: unknown;

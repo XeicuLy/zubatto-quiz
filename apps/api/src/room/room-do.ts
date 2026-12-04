@@ -1,4 +1,4 @@
-import { decodeClientMessage, isHostCommand, type OpenRoom } from '@zubatto-quiz/protocol';
+import { decodeClientMessage, isHostCommand, isTextFrameWithinLimit, type OpenRoom } from '@zubatto-quiz/protocol';
 import { DurableObject } from 'cloudflare:workers';
 
 import type { StoredQuestion } from '@/question-sets/repository';
@@ -15,6 +15,7 @@ import { closeExpiredPending } from './pending-timeout';
 import { resendCurrentPhase } from './resend';
 import { send } from './send';
 import { readParticipants, readRoomSnapshot } from './snapshot';
+import { ViolationCounter } from './violations';
 
 /** initialize に渡す値。部屋の作成で D1 から1回だけ読んだ、問題セットの全体（正解を含む）と持ち主 */
 export type RoomInit = { ownerId: string; title: string; questions: readonly StoredQuestion[] };
@@ -29,6 +30,9 @@ export type RoomSummary = Pick<OpenRoom, 'room' | 'participantCount'>;
  * WebSocket は Hibernation API で受ける。受け付けと本数の上限は connections.ts、メッセージごとの処理は handlers/ にある。
  */
 export class RoomDurableObject extends DurableObject<Env> {
+  /** 接続ごとの違反の数（ADR 0017）。メモリにだけ持つので、休止から起きると空に戻る */
+  readonly violations = new ViolationCounter();
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     // 休止から起きたときも、ここを通ってから WebSocket のハンドラが呼ばれる。
@@ -150,8 +154,26 @@ export class RoomDurableObject extends DurableObject<Env> {
    * 休止から起きたときも、attachment は残っているので、同じ接続を同じ回答者として扱える（A1）
    */
   override async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
+    // 部屋の DO が閉じた接続（違反・replaced・room_ended など）からも、端末が close を返すまではメッセージが届く。
+    // 数えると、違反で閉じたときに消した数から数え直せてしまうので、数えずに捨てる
+    if (ws.readyState !== WebSocket.OPEN) {
+      return;
+    }
+    // 違反は、読む前に数える。形の正しいメッセージも、多すぎれば閉じる（ADR 0017）
+    const now = Date.now();
+    if (this.violations.countMessage(ws, now)) {
+      return this.violations.close(ws);
+    }
+    // バイナリと長すぎるフレームは、画面のコードからは送られないので、1回で閉じる
+    if (!isTextFrameWithinLimit(raw)) {
+      return this.violations.close(ws);
+    }
     const decoded = decodeClientMessage(raw);
     if (!decoded.success) {
+      // 画面と API の版がずれたときは、正しい端末も送りうるので、1回では閉じない
+      if (this.violations.countInvalid(ws, now)) {
+        return this.violations.close(ws);
+      }
       send(ws, { type: 'error', code: 'invalid_message' });
       return;
     }
@@ -200,7 +222,11 @@ export class RoomDurableObject extends DurableObject<Env> {
     scheduleAlarm(this.ctx);
   }
 
-  override async webSocketClose(_ws: WebSocket, _code: number, _reason: string, _wasClean: boolean): Promise<void> {}
+  override async webSocketClose(ws: WebSocket, _code: number, _reason: string, _wasClean: boolean): Promise<void> {
+    this.violations.forget(ws);
+  }
 
-  override async webSocketError(_ws: WebSocket, _error: unknown): Promise<void> {}
+  override async webSocketError(ws: WebSocket, _error: unknown): Promise<void> {
+    this.violations.forget(ws);
+  }
 }

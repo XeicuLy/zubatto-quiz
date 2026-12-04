@@ -87,6 +87,7 @@ API の全体の守りは [backend.md の「HTTP の守り」](../architecture/b
 | 1部屋の参加は50名まで。同時に来ても超えない（SC1）                                                                                                     | [join.ts](../../apps/api/src/room/handlers/join.ts)                                                                                     | [join.test.ts](../../apps/api/src/room/handlers/join.test.ts)                                                                                                                                                                                        |
 | 回答者の名前は、見えない文字（点字の空白を含む）だけのものと、結合文字を重ねすぎたものを断る。名前の検査とかぶりの確認は、同じ見えない文字の集合を除く | [client-messages.ts](../../packages/protocol/src/ws/client-messages.ts)、[normalize-name.ts](../../apps/api/src/room/normalize-name.ts) | [messages.test.ts](../../packages/protocol/src/ws/messages.test.ts)、[normalize-name.test.ts](../../apps/api/src/room/normalize-name.test.ts)                                                                                                        |
 | 同じ回答者が別の接続でつなぐと、古い接続を閉じる（ADR 0004 の X1）                                                                                     | [replace-connection.ts](../../apps/api/src/room/replace-connection.ts)                                                                  | [replace-connection.test.ts](../../apps/api/src/room/replace-connection.test.ts)                                                                                                                                                                     |
+| 壊れたメッセージを5回、バイナリか長すぎるフレームを1回、10秒の固定の窓の中で31通目を送った接続を 4429 で閉じる（ADR 0017）                             | [violations.ts](../../apps/api/src/room/violations.ts)、[room-do.ts](../../apps/api/src/room/room-do.ts)                                | [violations.test.ts](../../apps/api/src/room/violations.test.ts)、[security.contract.test.ts](../../tools/contract/test/security.contract.test.ts)                                                                                                   |
 
 ### 画面
 
@@ -122,7 +123,6 @@ API の全体の守りは [backend.md の「HTTP の守り」](../architecture/b
 | 外したホストの、開いたままの WebSocket を切る                                           | #359       | Z5                     |
 | API の入口で、ログインの開始・部屋への接続・書き込みを絞る                              | #348、#356 | S-01、Z3               |
 | ホストごとの問題セットの数と部屋の数に上限を設ける                                      | #351、#361 | A6                     |
-| 不正なメッセージや、多すぎるメッセージを送り続ける接続を切る                            | #354       | Z4                     |
 | デプロイのトークンを wrangler だけに渡し、E2E の D1 を本番と分ける                      | #355       | S-02、S-08、A9         |
 | すべての `${{ }}` を `run:` から禁じ、依存の既知の脆弱性を定期的に調べる                | #357       | S-03、S-09、S-10       |
 | バックアップ・インシデント・secret のローテーション・ダッシュボードの設定の確認の手順書 | #358       | S-04、S-05、S-06、S-12 |
@@ -139,6 +139,7 @@ API の全体の守りは [backend.md の「HTTP の守り」](../architecture/b
 
 - Worker が断った要求も、1リクエストに数えられる。Worker の前で止めるには、Cloudflare の WAF のレート制限のようにゾーン（自分のドメイン）が要る。ドメインを買わないことは [ADR 0006](../adr/0006-spa-and-api-worker-layout.md) の判断で、これは変えない。どこで何を鍵に絞り、なぜこの枠を受け入れたかは [ADR 0017](../adr/0017-throttle-in-api-worker.md) にある
 - #356 で入れる絞り込みは、D1 や DO の枠が尽きる速さと、ログインの開始を抑えるためのもので、Workers のリクエストの枠は守れない。窓ごとの上限は窓が変わるたびに同じ数を通すので、上限の中で送り続ければ、1つの IP からでも D1 や DO の1日の枠を使い切れる（ADR 0017）。また、Rate Limiting binding は本番の拠点では概算で、上限よりかなり多く通る（#341 のコメント、2026-11-20 に確かめた）。上限は桁を抑えるための値で、ちょうどの回数で止まることはあてにしない
+- 開いた WebSocket で送るメッセージは Worker を通らないので、部屋の DO が接続ごとに数えて切る（「部屋と WebSocket」の表）。それでも1本の接続から10秒に30通までは通り、1本で DO の要求の1日の枠の約13%を使える。DO は全体の数を持たないので、多くの接続から少しずつ送られると止められない。接続の本数の上限（1部屋に回答者用100本）と、#356 の接続の絞り込みで桁を抑える（ADR 0017）
 - 課金はされずに止まるだけ（C4）。本番の最中に止められたら、[stop-and-usage.md](../runbooks/stop-and-usage.md#止める) の手順で止め、翌日にやり直す
 
 見直す合図: 本番で実際に枠が尽きたとき、ドメインを持つことにしたとき、または有料プランに移るとき（ADR 0017）。

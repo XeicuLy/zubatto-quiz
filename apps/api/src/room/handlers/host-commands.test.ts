@@ -4,14 +4,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JOIN_TIMEOUT_MS } from '@/room/pending-timeout';
 
-import { closeOf, connect, connectHost, exchange, joinPlayer, newRoom, type RoomStub } from '../../../test/room-socket';
+import {
+  closeOf,
+  connect,
+  connectHost,
+  exchange,
+  exchangeRefused,
+  joinPlayer,
+  newRoom,
+  type RoomStub,
+} from '../../../test/room-socket';
 
 const LIMIT_MS = 10_000;
 
 /** alice の部屋のホスト用の入口につなぎ、hostReady と参加者一覧を読み終えた状態で返す */
 async function connectHostWithSend(stub: RoomStub) {
   const host = await connectHost(stub);
-  return { ...host, send: (message: ClientMessage) => exchange(host, message) };
+  return {
+    ...host,
+    send: (message: ClientMessage) => exchange(host, message),
+    /** invalid_state で断られる操作を送る */
+    sendRefused: (message: ClientMessage) => exchangeRefused(host, message),
+  };
 }
 
 /** 回答者を入室させ、入室のときの参加者一覧を読み終えた状態で返す */
@@ -111,7 +125,7 @@ describe('出題と受付開始（F8・S2）', () => {
     const host = await connectHostWithSend(stub);
 
     // 出題の前に受付を始める
-    expect(await host.send({ type: 'startAnswering', questionIndex: 0 })).toEqual([invalidState]);
+    expect(await host.sendRefused({ type: 'startAnswering', questionIndex: 0 })).toEqual([invalidState]);
     expect(await readRoom(stub)).toMatchObject({ phase: 'lobby', questionIndex: null });
   });
 });
@@ -213,7 +227,7 @@ describe('締切（F9）', () => {
     advance(LIMIT_MS);
 
     // 操作の前に締め切るので、① の結果が先に届き、そのあとにやり直しが断られる
-    expect(await host.send({ type: 'retryQuestion', questionIndex: 0 })).toEqual([
+    expect(await host.sendRefused({ type: 'retryQuestion', questionIndex: 0 })).toEqual([
       expect.objectContaining({ type: 'revealed' }),
       invalidState,
     ]);
@@ -300,7 +314,7 @@ describe('締切のあとの順番（F14・F15）', () => {
     const host = await connectHostWithSend(stub);
     await closeQuestion(host, 0);
 
-    expect(await host.send({ type: 'showQuestion', questionIndex: 1 })).toEqual([invalidState]);
+    expect(await host.sendRefused({ type: 'showQuestion', questionIndex: 1 })).toEqual([invalidState]);
     expect(await readRoom(stub)).toMatchObject({ phase: 'revealed', questionIndex: 0 });
   });
 
@@ -319,7 +333,7 @@ describe('締切のあとの順番（F14・F15）', () => {
     await host.send({ type: 'closeAnswering', questionIndex: 1 });
     await host.send({ type: 'revealFastest', questionIndex: 1 });
 
-    expect(await host.send({ type: 'showStandings', questionIndex: 1 })).toEqual([invalidState]);
+    expect(await host.sendRefused({ type: 'showStandings', questionIndex: 1 })).toEqual([invalidState]);
     expect(await readRoom(stub)).toMatchObject({ phase: 'fastest', questionIndex: 1 });
   });
 

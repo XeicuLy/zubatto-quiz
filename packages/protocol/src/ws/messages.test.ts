@@ -6,6 +6,8 @@ import {
   clientMessageSchema,
   decodeClientMessage,
   isHostCommand,
+  isTextFrameWithinLimit,
+  MAX_CLIENT_MESSAGE_LENGTH,
   NAME_MAX_COMBINING_MARKS,
   NAME_MAX_LENGTH,
 } from './client-messages.ts';
@@ -243,6 +245,17 @@ describe('decodeClientMessage', () => {
     expect(decodeClientMessage(JSON.stringify({ type: 'endRoom', padding: 'x'.repeat(2_000) }))).toEqual({
       success: false,
     });
+  });
+});
+
+describe('isTextFrameWithinLimit', () => {
+  it('上限ちょうどの長さの文字列は通す', () => {
+    expect(isTextFrameWithinLimit('x'.repeat(MAX_CLIENT_MESSAGE_LENGTH))).toBe(true);
+  });
+
+  it('上限を1文字でも超える文字列と、バイナリは通さない', () => {
+    expect(isTextFrameWithinLimit('x'.repeat(MAX_CLIENT_MESSAGE_LENGTH + 1))).toBe(false);
+    expect(isTextFrameWithinLimit(new ArrayBuffer(8))).toBe(false);
   });
 });
 
@@ -497,6 +510,7 @@ describe('CLOSE_CODES', () => {
       [
         'connection_limit',
         'join_timeout',
+        'message_violation',
         'name_taken',
         'replaced',
         'resume_failed',
@@ -505,6 +519,10 @@ describe('CLOSE_CODES', () => {
         'room_not_found',
       ].sort(),
     );
+  });
+
+  it('不正なメッセージや多すぎるメッセージを送り続ける接続は 4429（ADR 0017）', () => {
+    expect(CLOSE_CODES.message_violation).toBe(4_429);
   });
 
   it('ない部屋・他人の部屋は 4404（S1・ADR 0004）', () => {

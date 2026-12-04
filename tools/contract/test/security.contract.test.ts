@@ -38,7 +38,7 @@ const questionSet = {
 };
 
 /** 閉じるときの code。ws.schema.json の CloseCode と同じ番号 */
-const CLOSE = { replaced: 4301, room_not_found: 4404 } as const;
+const CLOSE = { replaced: 4301, room_not_found: 4404, message_violation: 4429 } as const;
 
 /** 回答者と同じ形の秘密（32バイトの base64url）。テストのメモリにだけ持ち、出力しない */
 const newToken = () => randomBytes(32).toString('base64url');
@@ -317,6 +317,28 @@ describe.skipIf(!origin)('安全の約束', { timeout: 30_000 }, () => {
       host.send({ type: 'closeAnswering', questionIndex: 0 });
       await host.waitFor('revealed');
       expect(host.types.has('error')).toBe(false);
+    });
+  });
+
+  describe('送り続ける接続を切る（ADR 0017）', () => {
+    it('壊れたメッセージ1回では閉じず、invalid_message を返す。そのあとの join は受け付ける', async () => {
+      const { roomId } = await openRoom();
+      const pending = await connectPlayer(roomId);
+
+      pending.sendRaw('not json');
+      expect(await pending.waitFor('error')).toEqual({ type: 'error', code: 'invalid_message' });
+
+      pending.send({ type: 'join', name: 'たろう', token: newToken() });
+      await pending.waitFor('joined');
+    });
+
+    it('バイナリのフレームは、1回で 4429 で閉じる', async () => {
+      const { roomId } = await openRoom();
+      const pending = await connectPlayer(roomId);
+
+      pending.sendRaw(new Uint8Array([123, 125]));
+
+      expect(await pending.closed).toBe(CLOSE.message_violation);
     });
   });
 

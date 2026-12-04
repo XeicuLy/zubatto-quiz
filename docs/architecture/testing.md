@@ -35,10 +35,11 @@
   - `connect` は DO へ直につなぐ。`openSocket` は 101 が返ったかを確かめ、クライアントの側を受け入れる。ほかに `closeOf` と `newToken` がある
   - `messageReader` は、呼んだときからメッセージをためておくので、取りこぼさない
   - `nextOf(socket, type)` は、その種類のメッセージが届くまで、ほかのものを読み飛ばす
-  - `drain(socket)` は読めない文字列を送り、その `invalid_message` の返事より前に届いたものをすべて返す。`exchange(socket, message)` は、先にメッセージを送ってから同じことをする
+  - `drain(socket)` は区切りに `resume` を送り、その `invalid_state` の返事より前に届いたものをすべて返す。確かめ済みの接続（ホストと、入室した回答者）は `resume` をいつも `invalid_state` で断り、状態を変えない。読めない文字列を区切りにすると、部屋の DO が違反として数え、5回で接続を閉じる（[backend.md の「送り続ける接続を切る」](backend.md#送り続ける接続を切る)）。`exchange(socket, message)` は、先にメッセージを送ってから同じことをする
+  - `invalid_state` で断られる操作には `exchangeRefused(socket, message)` を使う。断りの返事までに届いたものを、断りも含めて返す。`exchange` では、その断りを区切りと見分けられない
   - `joinPlayer`・`resumePlayer`・`connectHost` は、[backend.md の「回答者の参加とつなぎ直し」](backend.md#回答者の参加とつなぎ直し)にある
 - アタッチメントは、`runInDurableObject` の中で `getWebSockets().map(getAttachment)` として読む
-- 断られたホストの操作には、返事がない。そのため `host-commands.test.ts` は、操作のすぐあとに読めない文字列を送り、その `invalid_message` の返事まで読む。1つの接続のメッセージは順に処理されるので、返事が来たときには操作が終わっている
+- 1つの接続のメッセージは順に処理されるので、`drain` の区切りの返事が来たときには、その前に送った操作が終わっている。`host-commands.test.ts` はこれで、配信のない操作（何も変えなかった操作）のあとの状態を読む
 - await する処理（`join`・`resume`）は、最初の返事が届いた時点で終わっている。`drain` は、その返事を読んでから呼ぶ
 - `close-question.test.ts` は、50人分の結果を作る時間を `performance.now()` で挟んで、P4 を測る。このテストでは `Date` を偽物にしない
 - `openapi-routes.test.ts` は、ルートと `openapi.json` の経路（メソッドと path）のずれだけを見る。サーバーを起こさず `app.routes` を読むので、CI で動く。状態コードのずれは見ない。`CONTRACT_ORIGIN` を設定した CI はないので、それは手元の[契約テスト](#契約テスト)で見る

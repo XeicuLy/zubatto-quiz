@@ -181,6 +181,14 @@ export class ContractSocket {
     this.#socket.send(JSON.stringify(message));
   }
 
+  /** 仕様に合わない文字列やバイナリを、そのまま送る。送り続ける接続を切る約束（ADR 0017）を確かめるときだけ使う */
+  sendRaw(data: string | Uint8Array): void {
+    if (this.#socket.readyState !== WebSocket.OPEN) {
+      throw new Error(`送れない（close code ${this.#closeCode ?? 'なし'}）`);
+    }
+    this.#socket.send(data);
+  }
+
   /**
    * type が同じで where に合う最初のメッセージを待つ。すでに届いていればすぐに返す。
    * 合わないものが届くか、閉じるか、timeoutMs が過ぎたら失敗する
