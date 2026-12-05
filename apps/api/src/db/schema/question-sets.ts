@@ -54,6 +54,9 @@ export const questions = sqliteTable(
     // 正解の選択肢の番号（0始まり）
     correctIndex: integer('correct_index').notNull(),
     limitMs: integer('limit_ms').default(DEFAULT_LIMIT_MS).notNull(),
+    // 選択肢ごとのコメント（F20）の JSON の配列。choices と同じ並び。コメントがひとつもない問題と、列を足す前の行は NULL。
+    // CHECK を付けないのは、SQLite では表を作り直さないと CHECK を足せず、マイグレーションが列を足すだけで済まなくなるため
+    choiceComments: text('choice_comments', { mode: 'json' }).$type<string[]>(),
   },
   (t) => [
     unique('questions_set_id_position_unique').on(t.setId, t.position),

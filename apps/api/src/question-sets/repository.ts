@@ -45,16 +45,27 @@ export type StoredQuestionSet = Omit<QuestionSet, 'questions'> & { id: string; q
  * 他人のセットとないセットは、どちらも undefined にする。HTTP API で区別せずに 404 にできる
  */
 export async function getQuestionSet(db: Db, owned: OwnedSet): Promise<StoredQuestionSet | undefined> {
-  return db.query.questionSets.findFirst({
+  const set = await db.query.questionSets.findFirst({
     columns: { id: true, title: true },
     where: ownedSet(owned),
     with: {
       questions: {
-        columns: { id: true, text: true, choices: true, correctIndex: true, limitMs: true },
+        // 列を足したら、ここと insertQuestions の両方に足す。片方だけだと、その列は黙って消える
+        columns: { id: true, text: true, choices: true, correctIndex: true, limitMs: true, choiceComments: true },
         orderBy: [asc(questions.position)],
       },
     },
   });
+  if (!set) {
+    return undefined;
+  }
+  // NULL のコメントは欄ごと省き、protocol の形（choiceComments は省ける）にそろえる
+  return {
+    ...set,
+    questions: set.questions.map(({ choiceComments, ...question }) =>
+      choiceComments === null ? question : { ...question, choiceComments },
+    ),
+  };
 }
 
 /** セットを作り、id を返す。セットと問題は1つの batch（D1 の1トランザクション）で書くので、途中で失敗しても半端に残らない */
@@ -107,9 +118,21 @@ export async function deleteQuestionSet(db: Db, owned: OwnedSet): Promise<boolea
 const D1_MAX_BOUND_PARAMETERS = 100;
 const QUESTIONS_PER_INSERT = Math.floor(D1_MAX_BOUND_PARAMETERS / Object.keys(getTableColumns(questions)).length);
 
+/**
+ * D1 に入れるコメント。全部が空文字（どの選択肢にもコメントがない）なら、省いたときと同じ NULL にそろえる。
+ * 読み出しでは NULL を欄なしにするので、コメントのない問題はいつも同じ形で返る
+ */
+const storedChoiceComments = (choiceComments: readonly string[] | undefined): string[] | null =>
+  choiceComments?.some((comment) => comment !== '') ? [...choiceComments] : null;
+
 /** 問題を、値の上限に収まる INSERT に分ける。配列の添字を position にして、問題の順番を保つ */
 const insertQuestions = (db: Db, setId: string, items: readonly Question[]) => {
-  const rows = items.map((question, position) => ({ setId, position, ...question }));
+  const rows = items.map(({ choiceComments, ...question }, position) => ({
+    setId,
+    position,
+    ...question,
+    choiceComments: storedChoiceComments(choiceComments),
+  }));
   return Array.from({ length: Math.ceil(rows.length / QUESTIONS_PER_INSERT) }, (_, i) =>
     db.insert(questions).values(rows.slice(i * QUESTIONS_PER_INSERT, (i + 1) * QUESTIONS_PER_INSERT)),
   );

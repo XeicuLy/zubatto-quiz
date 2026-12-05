@@ -23,7 +23,16 @@ function Harness({ question, index = 0, count = 1, errors = {} }: HarnessProps) 
 }
 
 function question(overrides: Partial<QuestionDraft> = {}): QuestionDraft {
-  return { key: 'q', text: '', choices: ['', ''], correctIndex: null, limitSeconds: '10', ...overrides };
+  const choices = overrides.choices ?? ['', ''];
+  return {
+    key: 'q',
+    text: '',
+    choices,
+    correctIndex: null,
+    limitSeconds: '10',
+    choiceComments: choices.map(() => ''),
+    ...overrides,
+  };
 }
 
 describe('1問の編集（F4・F9）', () => {

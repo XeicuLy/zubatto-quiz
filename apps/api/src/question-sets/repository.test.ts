@@ -43,7 +43,8 @@ describe('createQuestionSet と getQuestionSet', () => {
   });
 
   it('問題の数が上限（MAX_QUESTIONS）のセットも、作って更新して取り出せる', async () => {
-    // D1 は1つの文に渡せる値を100個までにしている。7列の問題を100問入れると700個になるので、文を分けないと失敗する
+    // D1 は1つの文に渡せる値を100個までにしている。8列の問題を100問入れると800個になるので、文を分けないと失敗する。
+    // 列が増えるほど1文に入る問題が減るので、どの列にも値が入るよう、コメントも付ける
     const full: QuestionSet = {
       title: '100問クイズ',
       questions: Array.from({ length: MAX_QUESTIONS }, (_, i) => ({
@@ -51,6 +52,7 @@ describe('createQuestionSet と getQuestionSet', () => {
         choices: ['A', 'B'],
         correctIndex: i % 2,
         limitMs: 10_000,
+        choiceComments: [`第${i + 1}問のA`, ''],
       })),
     };
     const { id } = await createQuestionSet(db, { ownerId: 'alice', input: full });
@@ -73,6 +75,64 @@ describe('createQuestionSet と getQuestionSet', () => {
 
   it('ないセットの id では undefined', async () => {
     expect(await getQuestionSet(db, { ownerId: 'alice', setId: 'missing' })).toBeUndefined();
+  });
+});
+
+describe('選択肢のコメント（F20）', () => {
+  const question = { text: '社長の好物は？', choices: ['寿司', '焼肉', 'カレー'], correctIndex: 2, limitMs: 10_000 };
+  const withComments = (choiceComments?: string[]): QuestionSet => ({
+    title: 'コメントつきクイズ',
+    questions: [{ ...question, choiceComments }],
+  });
+  const storedQuestion = async (input: QuestionSet) => {
+    const { id } = await createQuestionSet(db, { ownerId: 'alice', input });
+    return (await getQuestionSet(db, { ownerId: 'alice', setId: id }))?.questions[0];
+  };
+
+  it('作って取り出すとコメントが往復する。空文字の選択肢もそのまま残る', async () => {
+    expect(await storedQuestion(withComments(['', '先週も食べていた', '']))).toMatchObject({
+      choiceComments: ['', '先週も食べていた', ''],
+    });
+  });
+
+  it('更新でもコメントが往復する', async () => {
+    const { id } = await createQuestionSet(db, { ownerId: 'alice', input: withComments() });
+    await updateQuestionSet(db, { ownerId: 'alice', setId: id, input: withComments(['定番', '', '']) });
+
+    expect((await getQuestionSet(db, { ownerId: 'alice', setId: id }))?.questions[0]).toMatchObject({
+      choiceComments: ['定番', '', ''],
+    });
+  });
+
+  it('省いたときと全部が空文字のときは、D1 に NULL で入れ、欄なしで返す', async () => {
+    for (const input of [withComments(), withComments(['', '', ''])]) {
+      await db.delete(questionSets);
+      const stored = await storedQuestion(input);
+
+      expect(stored).not.toHaveProperty('choiceComments');
+      expect(await db.select({ choiceComments: questions.choiceComments }).from(questions)).toEqual([
+        { choiceComments: null },
+      ]);
+    }
+  });
+
+  it('列を足す前からある行（列が NULL）は、今までどおりコメントなしで読める', async () => {
+    const { id } = await createQuestionSet(db, { ownerId: 'alice', input });
+    // 列のない INSERT は、マイグレーションの前に入っていた行と同じく NULL になる
+    await env.DB.prepare(
+      `INSERT INTO questions (id, set_id, position, text, choices, correct_index, limit_ms) VALUES ('old', ?, 3, '古い問題', '["A","B"]', 0, 10000)`,
+    )
+      .bind(id)
+      .run();
+
+    const set = await getQuestionSet(db, { ownerId: 'alice', setId: id });
+    expect(set?.questions.at(-1)).toEqual({
+      id: 'old',
+      text: '古い問題',
+      choices: ['A', 'B'],
+      correctIndex: 0,
+      limitMs: 10_000,
+    });
   });
 });
 
