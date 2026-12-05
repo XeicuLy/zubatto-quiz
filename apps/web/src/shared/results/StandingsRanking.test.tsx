@@ -16,10 +16,10 @@ const standings: Standings = {
   questionIndex: 2,
   participantCount: 18,
   entries: [
-    { participantId: id(1), name: '🎍たろう🎍', rank: 1, totalScore: 2980, points: 1000 },
-    { participantId: id(2), name: 'はなこ', rank: 2, totalScore: 2845, points: 912 },
-    { participantId: id(3), name: LONG_NAME, rank: 2, totalScore: 2845, points: 843 },
-    { participantId: id(4), name: '部長', rank: 4, totalScore: 2205, points: 0 },
+    { participantId: id(1), name: '🎍たろう🎍', rank: 1, totalScore: 2980, points: 1000, rankChange: null },
+    { participantId: id(2), name: 'はなこ', rank: 2, totalScore: 2845, points: 912, rankChange: null },
+    { participantId: id(3), name: LONG_NAME, rank: 2, totalScore: 2845, points: 843, rankChange: null },
+    { participantId: id(4), name: '部長', rank: 4, totalScore: 2205, points: 0, rankChange: null },
   ],
 };
 

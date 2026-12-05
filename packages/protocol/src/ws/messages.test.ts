@@ -15,12 +15,15 @@ import { CLOSE_CODES } from './close-codes.ts';
 import {
   type AnsweringStarted,
   type FastestRevealed,
+  type FinalRanking,
   type MyResult,
   type PlayerPosition,
   type QuestionShown,
+  type RankChange,
   encodeServerMessage,
   type ServerMessage,
   serverMessageSchema,
+  standingsSchema,
 } from './server-messages.ts';
 
 /** 端末と同じく、32バイトの乱数を base64url（= なし）にする */
@@ -472,6 +475,52 @@ describe('serverMessageSchema: 途中経過と最終ランキング', () => {
     expect(
       serverMessageSchema.safeParse({ ...standings, entries: Array.from({ length: 11 }, () => entry) }).success,
     ).toBe(false);
+  });
+
+  describe('③ 途中経過の各行の順位の変化（rankChange）', () => {
+    const standingsOf = (rankChange: unknown) => ({
+      type: 'standings',
+      questionId: 'q3',
+      questionIndex: 2,
+      participantCount: 18,
+      entries: [{ ...entry, rankChange }],
+    });
+    const rankChangeOf = (message: unknown) => standingsSchema.parse(message).entries[0].rankChange;
+
+    it('上がった幅・変わらない・下がった・途中参加と、何も出さない null を持てる', () => {
+      for (const rankChange of [
+        { kind: 'up', by: 3 },
+        { kind: 'same' },
+        { kind: 'down' },
+        { kind: 'new' },
+        null,
+      ] as const) {
+        expect(sent(standingsOf(rankChange) as Parameters<typeof sent>[0])).toMatchObject({
+          entries: [{ rankChange }],
+        });
+      }
+    });
+
+    it('下がった幅は持たない。紛れ込んでも送る前に取り除く', () => {
+      expectTypeOf<Extract<RankChange, { kind: 'down' }>>().toEqualTypeOf<{ kind: 'down' }>();
+      const [row] = sent(standingsOf({ kind: 'down', by: 2 }) as Parameters<typeof sent>[0]).entries as {
+        rankChange: unknown;
+      }[];
+      expect(row.rankChange).toEqual({ kind: 'down' });
+    });
+
+    it('上がった幅は1以上', () => {
+      expect(serverMessageSchema.safeParse(standingsOf({ kind: 'up', by: 0 })).success).toBe(false);
+      expect(serverMessageSchema.safeParse(standingsOf({ kind: 'up' })).success).toBe(false);
+    });
+
+    it('rankChange を持たない前の API の途中経過も、null として受け取る（画面の Worker だけを先にデプロイしたとき）', () => {
+      expect(rankChangeOf({ ...standingsOf(null), entries: [entry] })).toBeNull();
+    });
+
+    it('最終ランキングの行は rankChange を持たない', () => {
+      expectTypeOf<FinalRanking['entries'][number]>().not.toHaveProperty('rankChange');
+    });
   });
 
   it('最終ランキングは全員の順位を持つ', () => {

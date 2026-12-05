@@ -54,21 +54,52 @@ export const findFastest = (answers: readonly QuestionAnswer[]): { fastest: Fast
 };
 
 /**
+ * 途中経過の1行に出す、前の問題の締切からの順位の変化（F15）。形は packages/protocol の rankChange に合わせる。
+ * - up: 上がった。上げた幅を持つ
+ * - same: 変わらない
+ * - down: 下がった。下がった幅は持たない（順位の見せ方: ▼ に幅を付けない）
+ * - new: 前のランキングにいない（途中で入った人）
+ */
+export type RankChange = { kind: 'up'; by: number } | { kind: 'same' } | { kind: 'down' } | { kind: 'new' };
+
+const changeOf = (previousRank: number | undefined, rank: number): RankChange => {
+  if (previousRank === undefined) return { kind: 'new' };
+  if (previousRank > rank) return { kind: 'up', by: previousRank - rank };
+  if (previousRank < rank) return { kind: 'down' };
+  return { kind: 'same' };
+};
+
+/**
+ * 前の問題までのランキングと比べた順位の変化を、回答者ごとに求める。順位は数字で比べるので、同点に並べばその順位で比べる。
+ * 前のランキングが空（第1問）なら、比べる相手がいないので全員 null（何も出さない）
+ */
+export const rankChanges = (
+  previous: readonly RankedCompetitor[],
+  current: readonly RankedCompetitor[],
+): Map<string, RankChange | null> => {
+  const previousRanks = new Map(previous.map(({ participantId, rank }) => [participantId, rank]));
+  return new Map(
+    current.map(({ participantId, rank }) => [
+      participantId,
+      previous.length === 0 ? null : changeOf(previousRanks.get(participantId), rank),
+    ]),
+  );
+};
+
+/**
  * 前の問題までのランキングと比べて、この問題で順位をいくつ上げたかを回答者ごとに求める。
- * 下がった人と変わらない人、前のランキングにいない人（途中で入った人）は0（順位の見せ方: 矢印は上がったときだけ）
+ * rankChanges の up だけを幅にし、それ以外（変わらない・下がった・途中で入った・第1問）は0（順位の見せ方: 自分の位置と一番順位を上げた人の矢印は、上がったときだけ）
  */
 export const rankUps = (
   previous: readonly RankedCompetitor[],
   current: readonly RankedCompetitor[],
-): Map<string, number> => {
-  const previousRanks = new Map(previous.map(({ participantId, rank }) => [participantId, rank]));
-  return new Map(
-    current.map(({ participantId, rank }) => {
-      const previousRank = previousRanks.get(participantId);
-      return [participantId, previousRank === undefined ? 0 : Math.max(previousRank - rank, 0)];
-    }),
+): Map<string, number> =>
+  new Map(
+    Array.from(rankChanges(previous, current), ([participantId, change]) => [
+      participantId,
+      change?.kind === 'up' ? change.by : 0,
+    ]),
   );
-};
 
 export type Climber = { participantId: string; rankUp: number };
 

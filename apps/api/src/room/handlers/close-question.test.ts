@@ -192,8 +192,16 @@ describe('締切のあとの結果（F11・F13・F14・F15）', () => {
       questionIndex: 0,
       participantCount: 2,
       entries: [
-        { participantId: hanako.participantId, name: 'はなこ', rank: 1, totalScore: 1175, points: 1175 },
-        { participantId: taro.participantId, name: 'たろう', rank: 2, totalScore: 938, points: 938 },
+        // 第1問は前のランキングがないので、順位の変化は出さない
+        {
+          participantId: hanako.participantId,
+          name: 'はなこ',
+          rank: 1,
+          totalScore: 1175,
+          points: 1175,
+          rankChange: null,
+        },
+        { participantId: taro.participantId, name: 'たろう', rank: 2, totalScore: 938, points: 938, rankChange: null },
       ],
     };
     expect(received).toEqual([expected, expected, expected]);
@@ -228,6 +236,47 @@ describe('締切のあとの結果（F11・F13・F14・F15）', () => {
     const { forHost } = await revealFastest(host, players, 0);
 
     expect(forHost).toMatchObject({ fastest: [], correctCount: 0, answeredCount: 2 });
+  });
+});
+
+describe('途中経過の順位の変化（F15）', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('③ の各行に前の問題の締切からの変化が届き、途中で入った人は new。送り直しでも同じものが届く', async () => {
+    const stub = await newRoom('alice', 4);
+    const { host, players } = await enterRoom(stub, ['たろう', 'はなこ']);
+    const token = newToken();
+    const jiro = await joinPlayer(stub, 'じろう', token);
+    const [taro, hanako] = players;
+    // 第1問: たろう 1175点で1位・はなこ 1150点で2位・じろう 0点で3位
+    await playQuestion(host, [taro, hanako, jiro], 0, [correct(500), correct(1000), null]);
+    await revealFastest(host, [taro, hanako, jiro], 0);
+
+    // 第1問の締切より後に入室したので、前のランキングにいない
+    vi.setSystemTime(Date.now() + 1_000);
+    const saburo = await joinPlayer(stub, 'さぶろう');
+    const everyone = [taro, hanako, jiro, saburo];
+    // 第2問: はなこ 2050点・じろう 1195点・さぶろう 1190点・たろう 1175点
+    await playQuestion(host, everyone, 1, [null, correct(2000), correct(100), correct(200)]);
+    await revealFastest(host, everyone, 1);
+    send(host, { type: 'showStandings', questionIndex: 1 });
+    const [broadcast] = await Promise.all([host, ...everyone].map((socket) => nextOf(socket, 'standings')));
+
+    expect(broadcast.entries.map(({ participantId, rankChange }) => [participantId, rankChange])).toEqual([
+      [hanako.participantId, { kind: 'up', by: 1 }],
+      [jiro.participantId, { kind: 'up', by: 1 }],
+      [saburo.participantId, { kind: 'new' }],
+      [taro.participantId, { kind: 'down' }],
+    ]);
+    const resumed = await resumePlayer(stub, token);
+    expect(await nextOf(resumed, 'standings')).toEqual(broadcast);
+    const hostWs = await connect(stub, { role: 'host', ownerId: 'alice' });
+    expect(await nextOf({ ws: hostWs, next: messageReader(hostWs) }, 'standings')).toEqual(broadcast);
   });
 });
 

@@ -1024,6 +1024,242 @@
       }
     }
   ],
+  "rankChanges": [
+    {
+      "name": "上がった人は上げた幅、変わらない人は same、下がった人は down で、下がった幅は持たない",
+      "input": {
+        "previous": [
+          {
+            "participantId": "x",
+            "joinOrder": 0,
+            "score": 1000
+          },
+          {
+            "participantId": "y",
+            "joinOrder": 1,
+            "score": 900
+          },
+          {
+            "participantId": "z",
+            "joinOrder": 2,
+            "score": 800
+          },
+          {
+            "participantId": "w",
+            "joinOrder": 3,
+            "score": 700
+          }
+        ],
+        "current": [
+          {
+            "participantId": "x",
+            "joinOrder": 0,
+            "score": 1500
+          },
+          {
+            "participantId": "y",
+            "joinOrder": 1,
+            "score": 1200
+          },
+          {
+            "participantId": "z",
+            "joinOrder": 2,
+            "score": 1800
+          },
+          {
+            "participantId": "w",
+            "joinOrder": 3,
+            "score": 1000
+          }
+        ]
+      },
+      "expected": {
+        "x": {
+          "kind": "down"
+        },
+        "y": {
+          "kind": "down"
+        },
+        "z": {
+          "kind": "up",
+          "by": 2
+        },
+        "w": {
+          "kind": "same"
+        }
+      }
+    },
+    {
+      "name": "前のランキングにいない人（途中で入った人）は new",
+      "input": {
+        "previous": [
+          {
+            "participantId": "x",
+            "joinOrder": 0,
+            "score": 500
+          }
+        ],
+        "current": [
+          {
+            "participantId": "x",
+            "joinOrder": 0,
+            "score": 500
+          },
+          {
+            "participantId": "late",
+            "joinOrder": 1,
+            "score": 900
+          }
+        ]
+      },
+      "expected": {
+        "x": {
+          "kind": "down"
+        },
+        "late": {
+          "kind": "new"
+        }
+      }
+    },
+    {
+      "name": "第1問は前のランキングがないので、全員 null（何も出さない）",
+      "input": {
+        "previous": [],
+        "current": [
+          {
+            "participantId": "x",
+            "joinOrder": 0,
+            "score": 975
+          },
+          {
+            "participantId": "y",
+            "joinOrder": 1,
+            "score": 500
+          }
+        ]
+      },
+      "expected": {
+        "x": null,
+        "y": null
+      }
+    },
+    {
+      "name": "同点に並んだ人は、並んだ順位と前の順位の数字で比べる",
+      "input": {
+        "previous": [
+          {
+            "participantId": "a",
+            "joinOrder": 0,
+            "score": 1000
+          },
+          {
+            "participantId": "b",
+            "joinOrder": 1,
+            "score": 900
+          },
+          {
+            "participantId": "c",
+            "joinOrder": 2,
+            "score": 800
+          },
+          {
+            "participantId": "d",
+            "joinOrder": 3,
+            "score": 700
+          }
+        ],
+        "current": [
+          {
+            "participantId": "a",
+            "joinOrder": 0,
+            "score": 1500
+          },
+          {
+            "participantId": "b",
+            "joinOrder": 1,
+            "score": 1200
+          },
+          {
+            "participantId": "c",
+            "joinOrder": 2,
+            "score": 1200
+          },
+          {
+            "participantId": "d",
+            "joinOrder": 3,
+            "score": 1200
+          }
+        ]
+      },
+      "expected": {
+        "a": {
+          "kind": "same"
+        },
+        "b": {
+          "kind": "same"
+        },
+        "c": {
+          "kind": "up",
+          "by": 1
+        },
+        "d": {
+          "kind": "up",
+          "by": 2
+        }
+      }
+    },
+    {
+      "name": "同点から抜け出した人は same、取り残されて同点を譲った人は down、追いついた人は up",
+      "input": {
+        "previous": [
+          {
+            "participantId": "a",
+            "joinOrder": 0,
+            "score": 900
+          },
+          {
+            "participantId": "b",
+            "joinOrder": 1,
+            "score": 900
+          },
+          {
+            "participantId": "c",
+            "joinOrder": 2,
+            "score": 500
+          }
+        ],
+        "current": [
+          {
+            "participantId": "a",
+            "joinOrder": 0,
+            "score": 1400
+          },
+          {
+            "participantId": "b",
+            "joinOrder": 1,
+            "score": 900
+          },
+          {
+            "participantId": "c",
+            "joinOrder": 2,
+            "score": 900
+          }
+        ]
+      },
+      "expected": {
+        "a": {
+          "kind": "same"
+        },
+        "b": {
+          "kind": "down"
+        },
+        "c": {
+          "kind": "up",
+          "by": 1
+        }
+      }
+    }
+  ],
   "positionOf": [
     {
       "name": "1位は2位との差、2位・3位は順位と1つ上の人との差、4位以下は1つ上の人との差とトップとの差",
