@@ -174,6 +174,7 @@ describe('進行の操作（T32）', () => {
       choiceCounts: [0, 0],
       answeredCount: 0,
       participantCount: 0,
+      choiceComments: [],
     });
     vi.advanceTimersByTime(10_000);
 
@@ -244,6 +245,7 @@ describe('効果音（F18）', () => {
     choiceCounts: [1, 0],
     answeredCount: 1,
     participantCount: 1,
+    choiceComments: [],
   };
 
   it('出題で出題の音を、① で締切と正解発表の音を鳴らす', () => {

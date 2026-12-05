@@ -36,6 +36,7 @@ function revealed(index: number): ServerMessage {
     choiceCounts: [1, 2],
     answeredCount: 3,
     participantCount: 4,
+    choiceComments: [],
   };
 }
 

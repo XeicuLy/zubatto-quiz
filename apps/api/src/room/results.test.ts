@@ -22,7 +22,7 @@ const participant = (id: string, fields: Partial<Omit<ParticipantOutcome, 'parti
   ...fields,
 });
 
-/** 10問のうちの第 questionIndex + 1 問。正解は0番目で、選択肢は4つ */
+/** 10問のうちの第 questionIndex + 1 問。正解は0番目で、選択肢は4つ。コメントはなし */
 const outcome = (
   participants: ReturnType<typeof participant>[],
   fields: Partial<Omit<QuestionOutcome, 'participants'>> = {},
@@ -32,6 +32,7 @@ const outcome = (
   questionCount: 10,
   correctIndex: 0,
   choiceCount: 4,
+  choiceComments: [],
   participants: participants.map((p, joinOrder) => ({ ...p, joinOrder })),
   ...fields,
 });
@@ -57,11 +58,26 @@ describe('revealedFor（① ホストへ）', () => {
       choiceCounts: [2, 1, 0, 0],
       answeredCount: 3,
       participantCount: 4,
+      choiceComments: [],
     });
+  });
+
+  it('問題に選択肢のコメントがあれば、選択肢と同じ並びで載せる（F20）', () => {
+    const choiceComments = ['正解の理由', '', 'よくある誤り', '引っかけ'];
+
+    expect(revealedFor(outcome([participant('a')], { choiceComments }))).toMatchObject({ choiceComments });
   });
 });
 
 describe('myResultsFor（① 回答者1人ずつへ）', () => {
+  it('選択肢のコメントは載せない。投影にだけ出す（F20）', () => {
+    const results = myResultsFor(
+      outcome([participant('a', { answer: wrongAnswer(1000) })], { choiceComments: ['正解の理由', '', '', ''] }),
+    );
+
+    expect(JSON.stringify([...results.values()])).not.toContain('正解の理由');
+  });
+
   it('自分の回答・正誤・この問題の点とそのうちのボーナス・合計点・残りの問題で取れる最大の点を出す', () => {
     const results = myResultsFor(
       outcome(

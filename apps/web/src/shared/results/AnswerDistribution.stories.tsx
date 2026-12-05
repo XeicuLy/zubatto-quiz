@@ -11,6 +11,7 @@ const revealed: Revealed = {
   choiceCounts: [3, 12, 2, 0],
   answeredCount: 17,
   participantCount: 18,
+  choiceComments: [],
 };
 
 /**

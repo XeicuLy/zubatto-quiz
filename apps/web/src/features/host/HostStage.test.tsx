@@ -51,6 +51,7 @@ const REVEALED: Revealed = {
   choiceCounts: [2, 5, 0],
   answeredCount: 7,
   participantCount: 8,
+  choiceComments: [],
 };
 
 const FASTEST: FastestRevealed = {

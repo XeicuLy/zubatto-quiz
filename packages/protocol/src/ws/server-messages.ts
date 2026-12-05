@@ -160,6 +160,11 @@ export const revealedSchema = z.object({
   choiceCounts: z.array(countSchema).min(MIN_CHOICES).max(MAX_CHOICES),
   answeredCount: countSchema,
   participantCount: countSchema,
+  /**
+   * 選択肢のコメント（F20）。choices と同じ並びで、空文字はその選択肢にコメントなし。問題にコメントがなければ空の配列。
+   * どれが正解かの手がかりになるので、締切のあとのここでだけ送る（S2）。投影にだけ出すので、回答者への myResult には持たせない
+   */
+  choiceComments: z.array(z.string()).max(MAX_CHOICES).default([]),
 });
 export type Revealed = z.infer<typeof revealedSchema>;
 

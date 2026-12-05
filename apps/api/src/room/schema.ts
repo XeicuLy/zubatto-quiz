@@ -105,8 +105,14 @@ const v3 = `
 ALTER TABLE question_scores ADD COLUMN bonus_points INTEGER NOT NULL DEFAULT 0 CHECK (bonus_points BETWEEN 0 AND points);
 `;
 
+const v4 = `
+-- 選択肢ごとのコメント（F20）の文字列の JSON の配列。choices と同じ並びで、コメントのない問題は NULL。
+-- 正解の手がかりになるので、correct_index と同じく締切まで DO の外へ出さない（S2）。v3 までに作った部屋の行も NULL（コメントなし）
+ALTER TABLE questions ADD COLUMN choice_comments TEXT;
+`;
+
 /** 版ごとの SQL。配列の位置 + 1 が版の番号になる */
-export const ROOM_MIGRATIONS: readonly string[] = [v1, v2, v3];
+export const ROOM_MIGRATIONS: readonly string[] = [v1, v2, v3, v4];
 
 /** 最新の版 */
 export const ROOM_SCHEMA_VERSION = ROOM_MIGRATIONS.length;
