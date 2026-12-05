@@ -39,6 +39,7 @@ API の全体にかける守りは、`http/guards.ts` の `apiGuards` の1か所
 - 部屋を作るときに問題セット全体を D1 から1回だけ読み、1つのトランザクションで部屋の DO の SQLite へ書く。遊んでいる間、部屋は D1 を二度と読まない。正解は締切まで DO の外に出さない（S2）
 - `apps/api/src/routes/question-sets.ts` の HTTP API は、リポジトリが返す `undefined`/`false` を 404 にするだけにしている。そのため、ほかのホストの問題セットも、ない問題セットと同じに見える。エラーは protocol の `httpErrorSchema` の `{ error: code }` で返す。共通の `jsonBody`（スキーマに合わなければ 400）と `notFound` は `routes/common.ts` にある
 - `getQuestionSet` は各問題の D1 の `id` も返し、部屋はそれを `questionId` として持つ。`GET /api/question-sets/:id` は、`QuestionSetDetail` に合わせてそれを取り除いて返す
+- 選択肢のコメント（F20）は、問題の `choiceComments` に `choices` と同じ並びの配列で持つ（省ける）。選択肢を `{ text, comment }` の形にしないのは、受付開始のメッセージ・D1 の CHECK・Go 版の契約を変えずに足すため。長さは名前と同じく、前後の空白を除いてからコードポイントで数え（`.max()` は UTF-16 で数えるので使わない）、改行などの制御文字は拒む。全部が空文字のコメントは、`insertQuestions` が省いたときと同じ NULL にそろえ、`getQuestionSet` は NULL の欄を省いて返す。列を足すときは、`getQuestionSet` の `columns` と `insertQuestions` の両方に足す。片方だけだと、その列は黙って消える
 - `POST /api/rooms`（`routes/rooms.ts`）は、`getQuestionSet` で問題セットを読み、`newUniqueId()` で DO を作り（S3。`idFromName` は使わない）、`initialize` の RPC を呼ぶ。この RPC は2回目の呼び出しを断り、部屋の行と問題を1つの `transactionSync` で書く。応答は `roomId`（`id.toString()` の16進64文字）と `joinUrl`（`BETTER_AUTH_URL` + `/r/:roomId`）を返す
 - 作った部屋は、`initialize` が済んだあとに D1 の `rooms` に持ち主の行として入れる（`rooms/repository.ts` の `addRoom`、[ADR 0018](../adr/0018-list-open-rooms-in-d1.md)）。順が逆だと、`initialize` が失敗したときに、一覧が初期化されていない ID へ RPC を送り、空の DO を作ってしまう。行が持つのは部屋の ID・`owner_id`・作った時刻だけで、題名・段階・参加者・終わったかは写さない（部屋の正本は DO）
 - `GET /api/rooms` は、自分の行を作った新しい順に `MAX_LISTED_ROOMS`（20）行まで読み、行ごとに部屋の DO の `summary(ownerId)` を `Promise.allSettled` で並べて呼ぶ。`summary` は、部屋が無い・持ち主が違う・終えた部屋で `null` を返し（D1 で絞ったうえで、DO でも持ち主を確かめる。S1）、ほかは `hostReady` と同じ部屋の要約と参加者の数を返す。`null` の行は、その場で `owner_id` 付きで D1 から消す（`deleteRooms`）。RPC が失敗した行は、消さずにその回だけ省く。行ごとに DO の要求を1回使うので、20行で止める（ADR 0017 の枠）
@@ -191,6 +192,8 @@ API の全体にかける守りは、`http/guards.ts` の `apiGuards` の1か所
 
 - `schema/auth.ts` は Better Auth の CLI（`auth`、前の名前は `@better-auth/cli`）が出力したもの。CLI には設定ファイルが要る。Better Auth を上げたときやプラグインを足したときに作り直す。`account` に手で足した `(provider_id, account_id)` の unique は残す。Better Auth は、重なった行のあるアカウントを引くのを断るため
 - `questions.choices` は JSON の配列の列。DB の CHECK 制約は、protocol の `questionSchema` の決まり（選択肢は2〜4個で、どれも文字列、正解の番号が範囲内、F9 の上限）を写したもので、数は protocol の定数から取る
+- `questions.choice_comments` も JSON の配列の列で、NULL を許す（コメントのない問題と、列を足す前の行）。CHECK は付けない。SQLite では表を作り直さないと CHECK を足せず、マイグレーションが列を足すだけで済まなくなるため。決まりは protocol の `questionSchema` だけで確かめる
+- 問題の INSERT は、D1 の1文に渡せる値の上限（100個）に収まるよう、`QUESTIONS_PER_INSERT`（100 ÷ 列の数）問ずつに分ける。列を足すと1文に入る問題が減るので、`repository.test.ts` で100問のセットを作れることを確かめる
 - `migrations/` は生成したもの。次で作り、SQL を手で直さない。oxfmt は `migrations/meta` を飛ばす。デプロイしたマイグレーションには新しいものを足すだけにし、古いコードでも動くように、足すだけの変更にする（[ADR 0005](../adr/0005-infrastructure-management.md)）
 
   ```sh
