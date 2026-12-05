@@ -59,3 +59,21 @@ export const MultiLine: Story = {
 export const NoAnswers: Story = {
   args: { revealed: { ...revealed, choiceCounts: [0, 0, 0, 0], answeredCount: 0 } },
 };
+
+/**
+ * 4つとも上限の40字の選択肢のコメント（F20）があるとき。全角だけの最も幅を取る形でも、
+ * 1920×1080 で各1行に収まり、分布の下端は操作の帯（約90 px）にかからない
+ */
+export const FullComments: Story = {
+  args: {
+    revealed: {
+      ...revealed,
+      choiceComments: [
+        '演歌の定番。部長は歓迎会で毎年歌い、十八番だと言われているけれど実は違うらしい🎤',
+        '正解。歓迎会では、当時はやっていたアニメの主題歌を振り付けまで全部で歌いきった✨',
+        '洋楽ロックは二次会で歌うものだと決めているらしい。一次会では一度も歌っていない🎸',
+        '童謡は娘さんの前でしか歌わないらしい。会社の人で聞いたことのある人はいないはず🐣',
+      ],
+    },
+  },
+};

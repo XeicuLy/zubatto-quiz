@@ -4,7 +4,8 @@ import type { CurrentQuestion } from '@/realtime/room-store';
 import type { TimeBarValue } from '@/shared/countdown/time-bar';
 import { TimeBar } from '@/shared/countdown/TimeBar';
 import { useCountdown } from '@/shared/countdown/use-countdown';
-import { ChoiceNumber, choiceColors } from '@/shared/results/choice-style';
+import { choiceColors } from '@/shared/results/choice-colors';
+import { ChoiceNumber } from '@/shared/results/choice-style';
 
 import { StageFrame, StageHeading } from './StageFrame';
 

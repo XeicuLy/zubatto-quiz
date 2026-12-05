@@ -53,3 +53,30 @@ export const NoAnswers: Story = {
 export const WithoutChoices: Story = {
   args: { choices: null },
 };
+
+/**
+ * 選択肢のコメント（F20）。どれも上限の40字（絵文字も1字）で、全角だけの最も幅を取る形。
+ * 1920×1080 でも各1行に収まり、分布の下端が操作の帯にかからない
+ */
+const FULL_COMMENTS = [
+  '日本でいちばん高い山。静岡県と山梨県にまたがり、世界文化遺産に登録された独立峰🗻',
+  '日本で二番目に高い山。南アルプスの盟主と呼ばれ、夏に高山植物キタダケソウが咲く🌸',
+  '北アルプスの最高峰で、日本で三番目に高い山。登山の上級者向けの岩場が続いている🧗',
+  '奥穂高岳と並び日本で三番目に高い山。南アルプスにあり、なだらかな尾根が長く続く🏔',
+];
+
+/** 4つとも40字のコメントがあるとき。選択肢の文の下に、行の文字と同じ色の細字で出す */
+export const FullComments: Story = {
+  args: { revealed: { ...revealed, choiceComments: FULL_COMMENTS } },
+};
+
+/** 一部の選択肢だけにコメントがあるとき。ない選択肢の行は、今の高さのまま */
+export const SomeComments: Story = {
+  args: { revealed: { ...revealed, choiceComments: ['', '南アルプスの盟主', '', '富士山・北岳に次ぐ高さ'] } },
+};
+
+/** ホストのスマホの幅（md 未満）では、コメントがあっても出さない。正解と人数が埋もれるため */
+export const CommentsOnPhone: Story = {
+  args: { revealed: { ...revealed, choiceComments: FULL_COMMENTS } },
+  globals: { viewport: { value: 'mobile', isRotated: false } },
+};

@@ -20,6 +20,7 @@ export const cn = createCn({
         'label',
         'stage-label',
         'stage-title',
+        'stage-comment',
         'question',
         'choice',
         'timer',
