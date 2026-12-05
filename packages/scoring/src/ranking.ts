@@ -88,20 +88,18 @@ export const rankChanges = (
 
 /**
  * 前の問題までのランキングと比べて、この問題で順位をいくつ上げたかを回答者ごとに求める。
- * 下がった人と変わらない人、前のランキングにいない人（途中で入った人）は0（順位の見せ方: 矢印は上がったときだけ）
+ * rankChanges の up だけを幅にし、それ以外（変わらない・下がった・途中で入った・第1問）は0（順位の見せ方: 自分の位置と一番順位を上げた人の矢印は、上がったときだけ）
  */
 export const rankUps = (
   previous: readonly RankedCompetitor[],
   current: readonly RankedCompetitor[],
-): Map<string, number> => {
-  const previousRanks = new Map(previous.map(({ participantId, rank }) => [participantId, rank]));
-  return new Map(
-    current.map(({ participantId, rank }) => {
-      const previousRank = previousRanks.get(participantId);
-      return [participantId, previousRank === undefined ? 0 : Math.max(previousRank - rank, 0)];
-    }),
+): Map<string, number> =>
+  new Map(
+    Array.from(rankChanges(previous, current), ([participantId, change]) => [
+      participantId,
+      change?.kind === 'up' ? change.by : 0,
+    ]),
   );
-};
 
 export type Climber = { participantId: string; rankUp: number };
 
