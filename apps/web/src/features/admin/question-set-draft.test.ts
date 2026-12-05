@@ -26,7 +26,16 @@ const DETAIL: QuestionSetDetail = {
 };
 
 function question(overrides: Partial<QuestionDraft> = {}): QuestionDraft {
-  return { key: 'q', text: '問題文', choices: ['A', 'B'], correctIndex: 0, limitSeconds: '10', ...overrides };
+  const choices = overrides.choices ?? ['A', 'B'];
+  return {
+    key: 'q',
+    text: '問題文',
+    choices,
+    correctIndex: 0,
+    limitSeconds: '10',
+    choiceComments: choices.map(() => ''),
+    ...overrides,
+  };
 }
 
 function draftWith(...questions: QuestionDraft[]): QuestionSetDraft {
@@ -45,6 +54,7 @@ describe('draftOf', () => {
         choices: ['演歌', 'アニソン', '洋楽ロック'],
         correctIndex: 1,
         limitSeconds: '10',
+        choiceComments: ['', '', ''],
       },
       {
         key: expect.any(String),
@@ -52,7 +62,23 @@ describe('draftOf', () => {
         choices: ['越せた', '枯れた'],
         correctIndex: 0,
         limitSeconds: '5',
+        choiceComments: ['', ''],
       },
+    ]);
+  });
+
+  it('選択肢のコメントを読み込む。コメントのない問題は、選択肢と同じ数の空にする', () => {
+    const draft = draftOf({
+      ...DETAIL,
+      questions: [
+        { ...DETAIL.questions[0]!, choiceComments: ['', '十八番はアニソン', '洋楽は聴かない'] },
+        DETAIL.questions[1]!,
+      ],
+    });
+
+    expect(draft.questions.map((q) => q.choiceComments)).toEqual([
+      ['', '十八番はアニソン', '洋楽は聴かない'],
+      ['', ''],
     ]);
   });
 
@@ -98,6 +124,7 @@ describe('newQuestion', () => {
       choices: ['', ''],
       correctIndex: null,
       limitSeconds: '10',
+      choiceComments: ['', ''],
     });
   });
 });
@@ -107,6 +134,22 @@ describe('editorReducer', () => {
     const next = editorReducer(draftWith(question()), { type: 'addChoice', index: 0 });
 
     expect(next.questions[0]!.choices).toEqual(['A', 'B', '']);
+  });
+
+  it('選択肢を足すと、コメントも空のものが末尾に入り、選択肢とずれない', () => {
+    const state = draftWith(question({ choiceComments: ['Aの説明', ''] }));
+
+    const next = editorReducer(state, { type: 'addChoice', index: 0 });
+
+    expect(next.questions[0]!.choiceComments).toEqual(['Aの説明', '', '']);
+  });
+
+  it('選択肢を消すと、その選択肢のコメントも消え、残りのコメントは同じ選択肢を指したまま', () => {
+    const state = draftWith(question({ choices: ['A', 'B', 'C'], choiceComments: ['Aの説明', 'Bの説明', 'Cの説明'] }));
+
+    const next = editorReducer(state, { type: 'removeChoice', index: 0, choiceIndex: 1 });
+
+    expect(next.questions[0]).toMatchObject({ choices: ['A', 'C'], choiceComments: ['Aの説明', 'Cの説明'] });
   });
 
   it(`選択肢が${MAX_CHOICES}つあれば、もう足さない（F4）`, () => {
@@ -196,6 +239,7 @@ describe('editorReducer', () => {
       choices: ['変えた選択肢', 'B'],
       correctIndex: 1,
       limitSeconds: '30',
+      choiceComments: ['', ''],
     });
   });
 });
@@ -232,6 +276,33 @@ describe('validateDraft（F4・F9）', () => {
         questions: [{ text: '問題文', choices: ['A', 'B'], correctIndex: 1, limitMs: 15_000 }],
       },
     });
+  });
+
+  it('選択肢のコメントは、前後の空白を除いて送る', () => {
+    const result = validateDraft(draftWith(question({ choiceComments: [' Aの説明 ', ''] })));
+
+    expect(result.ok && result.input.questions[0]!.choiceComments).toEqual(['Aの説明', '']);
+  });
+
+  it.each([
+    { name: '空', choiceComments: ['', ''] },
+    { name: '空白だけ', choiceComments: [' ', '\u3000'] },
+  ])('コメントが全部$nameなら、choiceComments を送らない', ({ choiceComments }) => {
+    const result = validateDraft(draftWith(question({ choiceComments })));
+
+    expect(result.ok && result.input.questions[0]).not.toHaveProperty('choiceComments');
+  });
+
+  it('コメントのあるセットを読み込み、名前だけ変えて保存しても、コメントは残る', () => {
+    const detail: QuestionSetDetail = {
+      ...DETAIL,
+      questions: [{ ...DETAIL.questions[0]!, choiceComments: ['', '十八番はアニソン', ''] }],
+    };
+    const draft = editorReducer(draftOf(detail), { type: 'setTitle', title: '名前を変えた' });
+
+    const result = validateDraft(draft);
+
+    expect(result.ok && result.input.questions[0]!.choiceComments).toEqual(['', '十八番はアニソン', '']);
   });
 
   it.each([

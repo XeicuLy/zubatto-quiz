@@ -6,6 +6,7 @@ import {
   MIN_CHOICES,
   MIN_LIMIT_MS,
   questionSetSchema,
+  type Question,
   type QuestionSet,
   type QuestionSetDetail,
 } from '@zubatto-quiz/protocol';
@@ -24,6 +25,11 @@ export interface QuestionDraft {
   choices: string[];
   correctIndex: number | null;
   limitSeconds: string;
+  /**
+   * 選択肢ごとのコメント（F20）。いつも choices と同じ長さで、空文字はコメントなし。
+   * 書く欄はまだないが、読み込んだコメントを保存で落とさないよう、選択肢と一緒に動かして持ち続ける
+   */
+  choiceComments: string[];
 }
 
 export interface QuestionSetDraft {
@@ -48,6 +54,7 @@ export function draftOf(detail: QuestionSetDetail): QuestionSetDraft {
       choices: [...question.choices],
       correctIndex: question.correctIndex,
       limitSeconds: String(question.limitMs / 1000),
+      choiceComments: question.choiceComments ? [...question.choiceComments] : question.choices.map(() => ''),
     })),
   };
 }
@@ -60,6 +67,7 @@ export function newQuestion(key: string): QuestionDraft {
     choices: Array.from({ length: MIN_CHOICES }, () => ''),
     correctIndex: null,
     limitSeconds: String(DEFAULT_LIMIT_MS / 1000),
+    choiceComments: Array.from({ length: MIN_CHOICES }, () => ''),
   };
 }
 
@@ -100,7 +108,9 @@ export function editorReducer(state: QuestionSetDraft, action: EditorAction): Qu
       }));
     case 'addChoice':
       return updateQuestion(state, action.index, (question) =>
-        question.choices.length >= MAX_CHOICES ? question : { ...question, choices: [...question.choices, ''] },
+        question.choices.length >= MAX_CHOICES
+          ? question
+          : { ...question, choices: [...question.choices, ''], choiceComments: [...question.choiceComments, ''] },
       );
     case 'removeChoice':
       return updateQuestion(state, action.index, (question) =>
@@ -109,6 +119,7 @@ export function editorReducer(state: QuestionSetDraft, action: EditorAction): Qu
           : {
               ...question,
               choices: question.choices.filter((_, i) => i !== action.choiceIndex),
+              choiceComments: question.choiceComments.filter((_, i) => i !== action.choiceIndex),
               correctIndex: correctIndexAfterRemoving(question.correctIndex, action.choiceIndex),
             },
       );
@@ -190,10 +201,11 @@ export function validateDraft(draft: QuestionSetDraft): DraftValidation {
       correctIndex: question.correctIndex,
       // 空の欄は0秒になり、5秒より短いとして断られる
       limitMs: Number(question.limitSeconds) * 1000,
+      choiceComments: question.choiceComments,
     })),
   });
   if (result.success) {
-    return { ok: true, input: result.data };
+    return { ok: true, input: { ...result.data, questions: result.data.questions.map(withoutEmptyComments) } };
   }
   const errors: DraftErrors = {};
   for (const issue of result.error.issues) {
@@ -201,6 +213,14 @@ export function validateDraft(draft: QuestionSetDraft): DraftValidation {
     errors[key] ??= messageOf(issue.path, issue.code);
   }
   return { ok: false, errors };
+}
+
+/**
+ * コメントが全部空なら、choiceComments を送らない。空かどうかは、zod が前後の空白を除いたあとの値で決める。
+ * サーバーも全部空なら NULL にそろえるが、コメントを書かない大半の問題で空の配列を送らずに済む
+ */
+function withoutEmptyComments({ choiceComments, ...question }: Question): Question {
+  return choiceComments?.some((comment) => comment !== '') ? { ...question, choiceComments } : question;
 }
 
 /** 場所の最後の名前と、長すぎる（too_big）かで文言を選ぶ。それ以外の誤り（空・型）は「入れてください」にする */
