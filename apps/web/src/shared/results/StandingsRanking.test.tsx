@@ -95,6 +95,108 @@ describe('③ 途中経過の、自分の行の強調', () => {
   });
 });
 
+/** 前の問題の締切からの順位の変化を、4種類と null で1行ずつ持つ途中経過 */
+const changed: Standings = {
+  ...standings,
+  entries: [
+    {
+      participantId: id(1),
+      name: 'たろう',
+      rank: 1,
+      totalScore: 2980,
+      points: 1000,
+      rankChange: { kind: 'up', by: 3 },
+    },
+    { participantId: id(2), name: 'はなこ', rank: 2, totalScore: 2845, points: 912, rankChange: { kind: 'same' } },
+    { participantId: id(3), name: 'じろう', rank: 3, totalScore: 2410, points: 0, rankChange: { kind: 'down' } },
+    { participantId: id(4), name: 'さぶろう', rank: 4, totalScore: 1200, points: 1200, rankChange: { kind: 'new' } },
+    { participantId: id(5), name: 'しろう', rank: 5, totalScore: 980, points: 0, rankChange: null },
+  ],
+};
+
+/** 順位のセル（各行の最初のセル）。見出しの行は除く */
+function rankCells() {
+  return within(screen.getByRole('table', { name: '途中経過' }))
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => within(row).getAllByRole('cell')[0]);
+}
+
+/** 目に見える文字。sr-only の読み上げの文を除く */
+function visibleText(element: Element) {
+  const copy = element.cloneNode(true) as Element;
+  copy.querySelectorAll('.sr-only').forEach((node) => node.remove());
+  return copy.textContent;
+}
+
+/** 読み上げられる文字。aria-hidden の記号を除く */
+function spokenText(element: Element) {
+  const copy = element.cloneNode(true) as Element;
+  copy.querySelectorAll('[aria-hidden="true"]').forEach((node) => node.remove());
+  return copy.textContent;
+}
+
+describe.each(variants)('③ 途中経過の順位の変化（F15・%s）', (variant) => {
+  it('順位の数字の右に、▲幅・―・▼・NEW を出し、null の行には何も出さない', () => {
+    render(<StandingsRanking standings={changed} variant={variant} />);
+
+    expect(rankCells().map(visibleText)).toEqual(['1位▲3', '2位―', '3位▼', '4位NEW', '5位']);
+  });
+
+  it('記号は読み上げず、順位の変化を文で読む', () => {
+    render(<StandingsRanking standings={changed} variant={variant} />);
+
+    expect(rankCells().map(spokenText)).toEqual([
+      '1位3つ順位が上がりました',
+      '2位順位は変わりません',
+      '3位順位が下がりました',
+      '4位今回から参加',
+      '5位',
+    ]);
+  });
+
+  it('▲ は正解の色、―・▼・NEW は補足の色にし、▼ を ▲ より控えめにする', () => {
+    render(<StandingsRanking standings={changed} variant={variant} />);
+
+    const [up, same, down, joined] = rankCells().map((cell) => cell.lastElementChild);
+    expect(up).toHaveClass('text-correct');
+    for (const mark of [same, down, joined]) {
+      expect(mark).toHaveClass('text-muted-foreground');
+    }
+  });
+
+  it('自分の行では色を付けず、行の文字の色のまま形で見分ける', () => {
+    for (const me of [1, 2, 3, 4]) {
+      const { unmount } = render(<StandingsRanking standings={changed} variant={variant} meId={id(me)} />);
+
+      const mark = rankCells()[me - 1].lastElementChild;
+      expect(mark).not.toHaveClass('text-correct');
+      expect(mark).not.toHaveClass('text-muted-foreground');
+      unmount();
+    }
+  });
+});
+
+describe('③ 途中経過の順位の変化の大きさ', () => {
+  it('投影では、▲・―・▼ を行の 0.7em に、NEW を text-stage-label にする', () => {
+    render(<StandingsRanking standings={changed} variant="projector" />);
+
+    const [up, same, down, joined] = rankCells().map((cell) => cell.lastElementChild);
+    for (const mark of [up, same, down]) {
+      expect(mark).toHaveClass('text-[0.7em]');
+    }
+    expect(joined).toHaveClass('text-stage-label');
+  });
+
+  it('回答者画面では、行と同じ大きさのままにする', () => {
+    render(<StandingsRanking standings={changed} variant="mobile" />);
+
+    for (const mark of rankCells().map((cell) => cell.lastElementChild)) {
+      expect(mark?.className).not.toMatch(/\btext-(\[|stage-)/);
+    }
+  });
+});
+
 /** その要素の中で font-numeral を付けた要素の文字。単位（位・点）は本文の字体なので入らない */
 const numeralsIn = (element: Element) => [...element.querySelectorAll('.font-numeral')].map((node) => node.textContent);
 
@@ -131,6 +233,12 @@ describe('ランキングの字体（飾り文字は投影の数字だけ）', (
       ['4', '2,205'],
     ]);
     expect(screen.getByRole('heading', { level: 2 })).not.toHaveClass('font-numeral');
+  });
+
+  it('投影の ▲ の幅も、数字だけを font-numeral にする', () => {
+    render(<StandingsRanking standings={changed} variant="projector" />);
+
+    expect(numeralsIn(rankCells()[0])).toEqual(['1', '3']);
   });
 
   it('回答者画面の途中経過は、飾り文字を使わない', () => {

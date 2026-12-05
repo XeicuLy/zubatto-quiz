@@ -361,6 +361,70 @@ describe('結果とランキング（F14・F15）', () => {
     expect(screen.getByRole('region', { name: '優勝' })).toHaveTextContent('はなこ');
     expect(screen.getByText('あなた').closest('li')).toHaveTextContent('2位たろう');
   });
+
+  it('第2問からの途中経過では、各行に前の問題の締切からの順位の変化を出す（#436）', async () => {
+    const { server } = await openPlayerPage();
+    await joinAs('たろう');
+    act(() => {
+      server.latest.open();
+      server.latest.emit({ type: 'joined', participantId: ME, room: { ...ROOM, questionCount: 4 } });
+      server.latest.emit({
+        type: 'questionShown',
+        questionId: 'q-2',
+        questionIndex: 1,
+        questionCount: 4,
+        text: '日本一長い川は？',
+        limitMs: 10_000,
+      });
+      server.latest.emit({
+        type: 'answeringStarted',
+        questionId: 'q-2',
+        choices: ['信濃川', '利根川'],
+        limitMs: 10_000,
+        remainingMs: 10_000,
+      });
+      server.latest.emit({
+        type: 'myResult',
+        questionId: 'q-2',
+        correctIndex: 0,
+        answer: { choiceIndex: 0, elapsedMs: 1_200 },
+        correct: true,
+        points: 975,
+        bonusPoints: 0,
+        totalScore: 1860,
+        remainingMaxPoints: 2400,
+        position: { kind: 'leader', rankUp: 1, leadOverNext: 160 },
+      });
+      server.latest.emit({
+        type: 'standings',
+        questionId: 'q-2',
+        questionIndex: 1,
+        participantCount: 2,
+        entries: [
+          {
+            participantId: ME,
+            name: 'たろう',
+            rank: 1,
+            totalScore: 1860,
+            points: 975,
+            rankChange: { kind: 'up', by: 1 },
+          },
+          {
+            participantId: OTHER,
+            name: 'はなこ',
+            rank: 2,
+            totalScore: 1700,
+            points: 720,
+            rankChange: { kind: 'down' },
+          },
+        ],
+      });
+    });
+
+    const [, mine, other] = screen.getAllByRole('row');
+    expect(mine).toHaveTextContent('1位▲1つ順位が上がりましたたろうあなた');
+    expect(other).toHaveTextContent('2位▼順位が下がりましたはなこ');
+  });
 });
 
 describe('部屋が終わったとき（#97・F17）', () => {
