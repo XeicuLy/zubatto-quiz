@@ -13,6 +13,7 @@ const revealed: Revealed = {
   choiceCounts: [1, 3, 0, 0],
   answeredCount: 4,
   participantCount: 6,
+  choiceComments: [],
 };
 
 function rows() {

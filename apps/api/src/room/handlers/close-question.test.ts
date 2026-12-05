@@ -89,6 +89,8 @@ describe('締切のあとの結果（F11・F13・F14・F15）', () => {
       choiceCounts: [2, 1],
       answeredCount: 3,
       participantCount: 3,
+      // コメントのない問題は空の配列（F20）
+      choiceComments: [],
     });
     // 10秒のうち 1.23秒は 938点、0.50秒は 975点にボーナス200点で 1,175点（要件定義書「1問の得点の例」と同じ式）
     expect(await nextOf(hanako, 'myResult')).toEqual({

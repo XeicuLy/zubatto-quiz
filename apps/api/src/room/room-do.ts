@@ -68,13 +68,15 @@ export class RoomDurableObject extends DurableObject<Env> {
       // 3. 問題を1問ずつ書く。entries() は [添字, 要素] を返すので、添字を position にする
       for (const [position, question] of questions.entries()) {
         sql.exec(
-          'INSERT INTO questions (id, position, text, choices, correct_index, limit_ms) VALUES (?, ?, ?, ?, ?, ?)',
+          'INSERT INTO questions (id, position, text, choices, correct_index, limit_ms, choice_comments) VALUES (?, ?, ?, ?, ?, ?, ?)',
           question.id,
           position,
           question.text,
           JSON.stringify(question.choices),
           question.correctIndex,
           question.limitMs,
+          // コメントのない問題は、getQuestionSet が欄を省く。D1 と同じく NULL にする
+          question.choiceComments === undefined ? null : JSON.stringify(question.choiceComments),
         );
       }
     });

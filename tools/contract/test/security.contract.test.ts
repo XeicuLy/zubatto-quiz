@@ -24,6 +24,8 @@ const origin = process.env.CONTRACT_ORIGIN ?? '';
 /** 締切はホストが送る。制限時間は、テストが遅れても先に alarm が締め切らない長さにする（F9 の上限は60秒） */
 const LIMIT_MS = 60_000;
 const CORRECT = 0;
+/** 選択肢のコメントに入れる目印。コメントは正解の手がかりになるので、締切の前にこの文字列が届けば漏れている（F20） */
+const COMMENT_MARK = 'コメントの目印';
 
 const questionSet = {
   title: '安全の約束を確かめる問題セット',
@@ -33,6 +35,7 @@ const questionSet = {
       choices: ['富士山', '高尾山', '阿蘇山'],
       correctIndex: CORRECT,
       limitMs: LIMIT_MS,
+      choiceComments: [`${COMMENT_MARK}・正解`, '', `${COMMENT_MARK}・誤り`],
     },
   ],
 };
@@ -110,6 +113,12 @@ async function startQuestion(host: ContractSocket): Promise<unknown> {
 
 /** 正解の番号を持つメッセージか。ws.schema.json はどの形も知らないキーを許さないので、別の名前で漏れればスキーマで落ちる */
 const hasCorrectIndex = (message: ServerMessage) => JSON.stringify(message).includes('"correctIndex":');
+
+/** 選択肢のコメントの中身を持つメッセージか。フィールドの名前ではなく中身で調べるので、別の欄に紛れても見つかる */
+const hasComment = (message: ServerMessage) => JSON.stringify(message).includes(COMMENT_MARK);
+
+/** 正解の手がかりを持つメッセージか。正解の番号か、選択肢のコメント */
+const revealsAnswer = (message: ServerMessage) => hasCorrectIndex(message) || hasComment(message);
 
 /** type のメッセージより前に届いたものすべて。type が届いていなければ全部 */
 function receivedBefore(socket: ContractSocket, type: string): readonly ServerMessage[] {
@@ -239,8 +248,8 @@ describe.skipIf(!origin)('安全の約束', { timeout: 30_000 }, () => {
     });
   });
 
-  describe('S2: 締切の前に、正解の番号は誰にも届かない', () => {
-    it('受付中につなぎ直したホストと回答者を含め、締切の前に届いたどのメッセージにも correctIndex がない', async () => {
+  describe('S2: 締切の前に、正解の番号も選択肢のコメントも誰にも届かない', () => {
+    it('受付中につなぎ直したホストと回答者を含め、締切の前に届いたどのメッセージにも correctIndex とコメントがない', async () => {
       const { session, roomId, host } = await openRoom();
       const taro = await join(roomId, 'たろう');
       const hanako = await join(roomId, 'はなこ');
@@ -267,10 +276,13 @@ describe.skipIf(!origin)('安全の約束', { timeout: 30_000 }, () => {
       for (const [socket, type] of ends) {
         // 締切のあとには届く。届かなければ、この確かめ方が正解の番号を見つけられないことになる
         expect(hasCorrectIndex(await socket.waitFor(type))).toBe(true);
-        expect(receivedBefore(socket, type).filter(hasCorrectIndex)).toEqual([]);
+        expect(receivedBefore(socket, type).filter(revealsAnswer)).toEqual([]);
       }
-      // 締切の前に置き換えで閉じた接続も、閉じるまでに届いたものに正解の番号がない
-      expect(taro.socket.messages.filter(hasCorrectIndex)).toEqual([]);
+      // コメントは投影に出すので、ホストの revealed にだけ届き、回答者の myResult には入らない
+      for (const socket of [host, host2]) expect(hasComment(await socket.waitFor('revealed'))).toBe(true);
+      for (const { socket } of [taro2, hanako]) expect(socket.messages.filter(hasComment)).toEqual([]);
+      // 締切の前に置き換えで閉じた接続も、閉じるまでに届いたものに正解の番号もコメントもない
+      expect(taro.socket.messages.filter(revealsAnswer)).toEqual([]);
     });
   });
 

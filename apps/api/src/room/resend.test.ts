@@ -1,5 +1,6 @@
 import { CLOSE_CODES, type ClientMessage, type RoomPhase, type ServerMessage } from '@zubatto-quiz/protocol';
 import { runInDurableObject } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -15,6 +16,7 @@ import {
   resumePlayer,
   type RoomStub,
   type Socket,
+  testQuestion,
 } from '../../test/room-socket';
 
 const LIMIT_MS = 10_000;
@@ -227,5 +229,67 @@ describe('今の段階のメッセージの送り直し（A1・F19）', () => {
     ]);
     expect(await drain(hanako)).toEqual([]);
     expect(await drain(host)).toEqual([]);
+  });
+});
+
+describe('選択肢のコメントの配り方（F20・S2）', () => {
+  /** コメントに入れる目印。フィールドの名前ではなく中身で調べるので、別の名前で漏れても見つかる */
+  const MARK = 'コメントの目印';
+  const choiceComments = [`${MARK}・正解`, `${MARK}・誤り`];
+
+  /** 第1問の2つの選択肢にコメントがある部屋で、たろうを入室させる */
+  async function roomWithComments() {
+    const stub = env.ROOM.get(env.ROOM.newUniqueId());
+    await stub.initialize({
+      ownerId: 'alice',
+      title: 'テストの部屋',
+      questions: [{ ...testQuestion(1), choiceComments }],
+    });
+    const host = await connectHost(stub);
+    const token = newToken();
+    const taro = await joinPlayer(stub, 'たろう', token);
+    return { stub, host, taro, token };
+  }
+
+  const answer = { type: 'answer', questionId: 'q-1', choiceIndex: 1, elapsedMs: 1_000 } as const;
+
+  it.each(['question', 'accepting'] as const)(
+    '%s の段階では、配った出題・受付開始にも、つなぎ直しの送り直しにも、コメントの中身が出ない（S2）',
+    async (phase) => {
+      const { stub, host, taro, token } = await roomWithComments();
+      const received: ServerMessage[] = [];
+      for (const command of steps[phase].commands) {
+        received.push(...(await exchange(host, command)), ...(await drain(taro)));
+      }
+      if (phase === 'accepting') {
+        received.push(...(await exchange(taro, answer)), ...(await drain(host)));
+      }
+
+      received.push(...(await greeting(await resumePlayer(stub, token))), ...(await greeting(await openHost(stub))));
+
+      expect(typesOf(received)).toContain(phase === 'question' ? 'questionShown' : 'answeringStarted');
+      expect(JSON.stringify(received)).not.toContain(MARK);
+    },
+  );
+
+  it('締切のあとは、ホストの revealed にコメントが入る。配信でも送り直しでも同じで、回答者の myResult には入らない', async () => {
+    const { stub, host, taro, token } = await roomWithComments();
+    await exchange(host, { type: 'showQuestion', ...at(0) });
+    await exchange(host, { type: 'startAnswering', ...at(0) });
+    await exchange(taro, answer);
+
+    const hostMessages = [
+      await exchange(host, { type: 'closeAnswering', ...at(0) }),
+      await greeting(await openHost(stub)),
+    ];
+    const playerMessages = [await drain(taro), await greeting(await resumePlayer(stub, token))];
+
+    for (const messages of hostMessages) {
+      expect(messages).toContainEqual(expect.objectContaining({ type: 'revealed', choiceComments }));
+    }
+    for (const messages of playerMessages) {
+      expect(typesOf(messages)).toContain('myResult');
+      expect(JSON.stringify(messages)).not.toContain(MARK);
+    }
   });
 });

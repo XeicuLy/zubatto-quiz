@@ -11,11 +11,26 @@ import { ContractSocket, loginAsHost, request, roomSocketUrl, type ServerMessage
 
 const origin = process.env.CONTRACT_ORIGIN ?? '';
 
-/** correct は正解の番号（0から）。たろうはいつも正解し、はなこは第2問だけ正解する（e2e/full-game.spec.ts と同じ） */
+/**
+ * correct は正解の番号（0から）。たろうはいつも正解し、はなこは第2問だけ正解する（e2e/full-game.spec.ts と同じ）。
+ * comments は選択肢のコメント（F20）。コメントのない問題（空の配列が届く）も混ぜる
+ */
 const QUESTIONS = [
-  { text: '日本でいちばん高い山は？', choices: ['富士山', '高尾山', '阿蘇山'], correct: 0, hanako: 1 },
-  { text: '1 + 1 は？', choices: ['1', '2'], correct: 1, hanako: 1 },
-  { text: '晴れた日の空の色は？', choices: ['赤', '青', '緑', '黄'], correct: 1, hanako: 3 },
+  {
+    text: '日本でいちばん高い山は？',
+    choices: ['富士山', '高尾山', '阿蘇山'],
+    correct: 0,
+    hanako: 1,
+    comments: ['3,776 m', '東京の山', ''],
+  },
+  { text: '1 + 1 は？', choices: ['1', '2'], correct: 1, hanako: 1, comments: [] },
+  {
+    text: '晴れた日の空の色は？',
+    choices: ['赤', '青', '緑', '黄'],
+    correct: 1,
+    hanako: 3,
+    comments: ['夕焼けの色', '', '', '黄砂の日'],
+  },
 ] as const;
 
 /** 締切はホストが送る。制限時間は、テストが遅れても先に alarm が締め切らない長さにする（F9 の上限は60秒） */
@@ -23,11 +38,12 @@ const LIMIT_MS = 60_000;
 
 const questionSet = {
   title: '契約テストの問題セット',
-  questions: QUESTIONS.map(({ text, choices, correct }) => ({
+  questions: QUESTIONS.map(({ text, choices, correct, comments }) => ({
     text,
     choices: [...choices],
     correctIndex: correct,
     limitMs: LIMIT_MS,
+    ...(comments.length > 0 && { choiceComments: [...comments] }),
   })),
 };
 
@@ -162,9 +178,12 @@ describe.skipIf(!origin)('1ゲーム', () => {
         (message) => message.questionId === questionId && message.answeredCount === 2,
       );
 
-      // ① 締切。ホストには分布、回答者には自分の結果が届く（F11）
+      // ① 締切。ホストには分布と選択肢のコメント、回答者には自分の結果が届く（F11・F20）
       host.send({ type: 'closeAnswering', questionIndex });
-      expect(await host.waitFor('revealed', about(questionId))).toMatchObject({ correctIndex: question.correct });
+      expect(await host.waitFor('revealed', about(questionId))).toMatchObject({
+        correctIndex: question.correct,
+        choiceComments: question.comments,
+      });
       expect(await taro.socket.waitFor('myResult', about(questionId))).toMatchObject({ correct: true });
       expect(await hanako.socket.waitFor('myResult', about(questionId))).toMatchObject({
         correct: question.hanako === question.correct,

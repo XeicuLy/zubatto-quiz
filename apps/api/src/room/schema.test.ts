@@ -2,6 +2,7 @@ import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
+import { connectHost, exchange, joinPlayer, newRoom } from '../../test/room-socket';
 import type { Attachment } from './attachment';
 import { migrate } from './migrate';
 import { ROOM_SCHEMA_VERSION } from './schema';
@@ -183,6 +184,38 @@ describe('部屋の DO の SQLite のスキーマ', () => {
       expect(() => insertScore(P2, 949, -1)).toThrow(/CHECK constraint failed/);
       expect(() => insertScore(P2, 1150, 200)).not.toThrow();
     });
+  });
+
+  it('v3 までに作った部屋の DO も、起きたときに v4 を当て、コメントなしのまま締切まで進める（F20・v4）', async () => {
+    const stub = await newRoom();
+    // v3 の DO を作る。v4 で足した列を落とし、v4 を当てた記録も消す
+    await runInDurableObject(stub, (_instance, state) => {
+      const { sql } = state.storage;
+      sql.exec('ALTER TABLE questions DROP COLUMN choice_comments');
+      sql.exec('DELETE FROM schema_migrations WHERE version = 4');
+    });
+
+    // 休止のあとは、新しいインスタンスがコンストラクタで v4 を当てる
+    await evictDurableObject(stub);
+    const migrated = await runInDurableObject(stub, (_instance, state) => {
+      const { sql } = state.storage;
+      return {
+        version: sql.exec<{ version: number }>('SELECT max(version) AS version FROM schema_migrations').one().version,
+        comments: sql.exec('SELECT choice_comments FROM questions').toArray(),
+      };
+    });
+    expect(migrated).toEqual({ version: 4, comments: [{ choice_comments: null }] });
+
+    const host = await connectHost(stub);
+    const taro = await joinPlayer(stub, 'たろう');
+    await exchange(host, { type: 'showQuestion', questionIndex: 0 });
+    await exchange(host, { type: 'startAnswering', questionIndex: 0 });
+    await exchange(taro, { type: 'answer', questionId: 'q-1', choiceIndex: 0, elapsedMs: 1_000 });
+    const closed = await exchange(host, { type: 'closeAnswering', questionIndex: 0 });
+
+    expect(closed).toContainEqual(
+      expect.objectContaining({ type: 'revealed', choiceCounts: [1, 0], choiceComments: [] }),
+    );
   });
 
   it('入室1回で書くのは参加者の1行だけで、得点の合計は確定した得点から求める（ADR 0004 の DD7）', async () => {

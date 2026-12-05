@@ -8,7 +8,14 @@ const init = {
   ownerId: 'alice',
   title: '忘年会クイズ',
   questions: [
-    { id: 'q-1', text: '社長の好物は？', choices: ['寿司', '焼肉', 'カレー'], correctIndex: 2, limitMs: 10_000 },
+    {
+      id: 'q-1',
+      text: '社長の好物は？',
+      choices: ['寿司', '焼肉', 'カレー'],
+      correctIndex: 2,
+      limitMs: 10_000,
+      choiceComments: ['先週食べていた', '', '毎日食べている'],
+    },
     { id: 'q-2', text: '会社の創立は何年？', choices: ['1999', '2005'], correctIndex: 0, limitMs: 20_000 },
   ],
 } satisfies RoomInit;
@@ -30,13 +37,15 @@ const readRoom = (stub: DurableObjectStub) =>
     return {
       room: sql.exec('SELECT owner_id, title, phase, current_position, ended_at FROM room').toArray(),
       questions: sql
-        .exec('SELECT id, position, text, choices, correct_index, limit_ms, closed_at FROM questions ORDER BY position')
+        .exec(
+          'SELECT id, position, text, choices, correct_index, limit_ms, choice_comments, closed_at FROM questions ORDER BY position',
+        )
         .toArray(),
     };
   });
 
 describe('部屋の DO の initialize（ADR 0002）', () => {
-  it('持ち主と問題セットの写しを書く。問題は渡した順番どおりで、正解も含む', async () => {
+  it('持ち主と問題セットの写しを書く。問題は渡した順番どおりで、正解と選択肢のコメントも含む', async () => {
     const stub = newRoom();
 
     await stub.initialize(init);
@@ -51,6 +60,7 @@ describe('部屋の DO の initialize（ADR 0002）', () => {
           choices: JSON.stringify(['寿司', '焼肉', 'カレー']),
           correct_index: 2,
           limit_ms: 10_000,
+          choice_comments: JSON.stringify(['先週食べていた', '', '毎日食べている']),
           closed_at: null,
         },
         {
@@ -60,6 +70,8 @@ describe('部屋の DO の initialize（ADR 0002）', () => {
           choices: JSON.stringify(['1999', '2005']),
           correct_index: 0,
           limit_ms: 20_000,
+          // コメントのない問題（getQuestionSet が欄を省く）は NULL のまま
+          choice_comments: null,
           closed_at: null,
         },
       ],

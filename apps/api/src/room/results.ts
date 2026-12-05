@@ -53,6 +53,8 @@ export type QuestionOutcome = {
   /** 締切のあとにだけ読む（S2） */
   correctIndex: number;
   choiceCount: number;
+  /** 選択肢のコメント（F20）。正解と同じく締切のあとにだけ読む（S2）。コメントのない問題と v3 までに作った部屋は空の配列 */
+  choiceComments: string[];
   /** 入室した順 */
   participants: ParticipantOutcome[];
 };
@@ -66,8 +68,8 @@ const STANDINGS_COUNT = 10;
  */
 export function readQuestionOutcome(sql: SqlStorage, questionIndex: number): QuestionOutcome {
   const question = sql
-    .exec<{ id: string; correct_index: number; choice_count: number }>(
-      'SELECT id, correct_index, json_array_length(choices) AS choice_count FROM questions WHERE position = ?',
+    .exec<{ id: string; correct_index: number; choice_count: number; choice_comments: string | null }>(
+      'SELECT id, correct_index, json_array_length(choices) AS choice_count, choice_comments FROM questions WHERE position = ?',
       questionIndex,
     )
     .one();
@@ -115,6 +117,7 @@ export function readQuestionOutcome(sql: SqlStorage, questionIndex: number): Que
     questionCount: count,
     correctIndex: question.correct_index,
     choiceCount: question.choice_count,
+    choiceComments: JSON.parse(question.choice_comments ?? '[]') as string[],
     participants: rows.map(({ choiceIndex, elapsedMs, inPreviousRanking, ...row }) => ({
       ...row,
       inPreviousRanking: inPreviousRanking === 1,
@@ -153,7 +156,7 @@ function byId({ participants }: QuestionOutcome): (participantId: string) => Par
   };
 }
 
-/** ① ホストへ: 正解と、選択肢ごとに選んだ人数（F13） */
+/** ① ホストへ: 正解と、選択肢ごとに選んだ人数（F13）と、選択肢のコメント（F20） */
 export function revealedFor(outcome: QuestionOutcome): Revealed {
   const choiceCounts = Array.from({ length: outcome.choiceCount }, () => 0);
   for (const { answer } of outcome.participants) {
@@ -166,6 +169,7 @@ export function revealedFor(outcome: QuestionOutcome): Revealed {
     choiceCounts,
     answeredCount: outcome.participants.filter(({ answer }) => answer !== null).length,
     participantCount: outcome.participants.length,
+    choiceComments: outcome.choiceComments,
   };
 }
 

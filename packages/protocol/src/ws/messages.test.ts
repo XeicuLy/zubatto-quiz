@@ -464,6 +464,35 @@ describe('serverMessageSchema: 最後の2問は順位を伏せる（F15）', () 
   });
 });
 
+describe('serverMessageSchema: ① 正解発表の選択肢のコメント（F20）', () => {
+  const revealed = {
+    type: 'revealed' as const,
+    questionId: 'q3',
+    correctIndex: 1,
+    choiceCounts: [3, 8, 1],
+    answeredCount: 12,
+    participantCount: 18,
+  };
+
+  it('ホストへの revealed に、選択肢と同じ並びのコメントを持たせる', () => {
+    const choiceComments = ['北海道は2番目', '', '国内では3番目'];
+    expect(sent({ ...revealed, choiceComments })).toMatchObject({ choiceComments });
+  });
+
+  it('コメントを持たない前の API の revealed も、空の配列（コメントなし）として受け取る（画面の Worker だけを先にデプロイしたとき）', () => {
+    expect(serverMessageSchema.parse(revealed)).toMatchObject({ choiceComments: [] });
+  });
+
+  it('コメントは選択肢の数の上限より多く持てない', () => {
+    const choiceComments = Array.from({ length: 5 }, () => 'x');
+    expect(serverMessageSchema.safeParse({ ...revealed, choiceComments }).success).toBe(false);
+  });
+
+  it('回答者への myResult はコメントを持たない（投影にだけ出す）', () => {
+    expectTypeOf<MyResult>().not.toHaveProperty('choiceComments');
+  });
+});
+
 describe('serverMessageSchema: 途中経過と最終ランキング', () => {
   const entry = { participantId, name: 'たろう', rank: 1, points: 1_000, totalScore: 2_980 };
 
