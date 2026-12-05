@@ -19,6 +19,11 @@ describe('describeApiError', () => {
     expect(describeApiError(new ApiError(status))).toBe(kind);
   });
 
+  it('409 のうち limit_reached は limitReached。数の上限は、ほかの操作とぶつかった（conflict）のとは直し方が違う', () => {
+    expect(describeApiError(new ApiError(409, 'limit_reached'))).toBe('limitReached');
+    expect(describeApiError(new ApiError(409, 'already_exists'))).toBe('conflict');
+  });
+
   it('fetch が届かなかった（TypeError、オフラインなど）なら offline。5xx と分け、つながっているかを確かめてもらう', () => {
     expect(describeApiError(new TypeError('Failed to fetch'))).toBe('offline');
   });

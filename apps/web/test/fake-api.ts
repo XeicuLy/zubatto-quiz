@@ -1,6 +1,7 @@
 import {
   addHostRequestSchema,
   createRoomRequestSchema,
+  MAX_QUESTION_SETS_PER_HOST,
   questionSetSchema,
   type Host,
   type OpenRoom,
@@ -39,7 +40,7 @@ interface FakeApiOptions {
 
 /**
  * 画面のテスト用の、偽の API。グローバルの fetch を差し替えて、Better Auth（/api/auth/*）と
- * 問題セットの HTTP API（/api/question-sets）と部屋の作成と一覧（/api/rooms）、
+ * 問題セットの HTTP API（/api/question-sets、作成は MAX_QUESTION_SETS_PER_HOST まで）と部屋の作成と一覧（/api/rooms）、
  * ホスト自身のこと（GET /api/me）と管理者のホストの管理（/api/admin/hosts）に答える。作成と更新の本文は、本物と同じく protocol のスキーマで確かめ、
  * 通らなければ 400 を返す。Better Auth のクライアントも fetch を通るので、
  * 本物のクライアントの要求の形のまま確かめられる。
@@ -100,6 +101,10 @@ export function stubFakeApi({
       const input = questionSetSchema.safeParse(body);
       if (!input.success) {
         return Response.json({ error: 'invalid_request' }, { status: 400 });
+      }
+      // 本物と同じく、ホストが持てる数の上限で断る（所見 A6）
+      if (state.questionSets.length >= MAX_QUESTION_SETS_PER_HOST) {
+        return Response.json({ error: 'limit_reached' }, { status: 409 });
       }
       const id = `00000000-0000-4000-8000-${String(nextId++).padStart(12, '0')}`;
       state.details.set(id, { id, ...input.data });

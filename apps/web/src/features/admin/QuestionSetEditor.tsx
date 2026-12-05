@@ -1,5 +1,5 @@
 import { Link, useLocation, useMatch, useRouterState } from '@tanstack/react-router';
-import { MAX_QUESTIONS, type QuestionSetDetail } from '@zubatto-quiz/protocol';
+import { MAX_QUESTION_SETS_PER_HOST, MAX_QUESTIONS, type QuestionSetDetail } from '@zubatto-quiz/protocol';
 import { useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
@@ -254,6 +254,16 @@ function SaveStatus({ errorSummary, isPending, error, dirty }: SaveStatusProps) 
           </>
         }
         notFound="この問題セットは消されているため、保存できません。"
+        // 一覧へ移ると下書きが消えるので、ログインし直すときと同じく、別のタブで消してもらう
+        limitReached={
+          <>
+            問題セットは{MAX_QUESTION_SETS_PER_HOST}個までしか作れません。
+            <a href="/admin" target="_blank" rel="noopener" className="underline">
+              別のタブで一覧を開いて
+            </a>
+            、使わない問題セットを消してから、もう一度保存してください。
+          </>
+        }
       />
     );
   }
