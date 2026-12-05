@@ -8,9 +8,11 @@ import {
   findFastest,
   positionOf,
   rankByScore,
+  rankChanges,
   rankUps,
   type Competitor,
   type PlayerPosition,
+  type RankChange,
 } from './ranking.ts';
 import { scoreAnswer } from './score.ts';
 
@@ -72,6 +74,18 @@ describe('rankUps と findBiggestClimber', () => {
       const current = rankByScore(input.current);
       expect(Object.fromEntries(rankUps(previous, current))).toEqual(expected.rankUps);
       expect(findBiggestClimber(previous, current)).toEqual(expected.biggestClimber);
+    });
+  }
+});
+
+describe('rankChanges', () => {
+  // input は rankUps と同じく、前の問題までの合計点とこの問題までの合計点。expected は回答者ごとの変化
+  for (const { name, input, expected } of fixture.rankChanges) {
+    it(`${name}`, () => {
+      const changes: Record<string, RankChange | null> = Object.fromEntries(
+        rankChanges(rankByScore(input.previous), rankByScore(input.current)),
+      );
+      expect(changes).toEqual(expected);
     });
   }
 });
