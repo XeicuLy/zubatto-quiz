@@ -89,11 +89,13 @@ const surfacePairs = [
   ['foreground', 'background'],
   ['card-foreground', 'card'],
   ['popover-foreground', 'popover'],
+  // 途中経過の自分の行は bg-primary で反転し、順位の変化の印にも色を付けず primary-foreground のまま出す
   ['primary-foreground', 'primary'],
   ['secondary-foreground', 'secondary'],
   ['muted-foreground', 'muted'],
   // 補足の文字は、面の背景にもカードの上にも置く。入力欄の placeholder（components/ui/field.tsx）は、欄の背景の card の上
   ['muted-foreground', 'background'],
+  // 途中経過の行（shared/results/StandingsRanking.tsx）の順位の変化の ―・▼・NEW も、行の card の上
   ['muted-foreground', 'card'],
   ['accent-foreground', 'accent'],
   ['destructive-foreground', 'destructive'],
@@ -106,7 +108,8 @@ const surfacePairs = [
  * 回答者画面にしか出ないので、明るい面では測らない
  */
 const fixedOnStageTextPairs = [
-  // 「○ 正解」（shared/results/QuestionResult.tsx）は面の背景に、「▲ 順位が上がりました」（shared/results/MyPosition.tsx）はカードに置く
+  // 「○ 正解」（shared/results/QuestionResult.tsx）は面の背景に、「▲ 順位が上がりました」（shared/results/MyPosition.tsx）と
+  // 途中経過の行の「▲3」（shared/results/StandingsRanking.tsx）はカードに置く
   ['correct', 'background'],
   ['correct', 'card'],
 ] as const;

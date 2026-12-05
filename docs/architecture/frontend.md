@@ -302,6 +302,8 @@ props だけで見た目が決まる表示部品を、Storybook の autodocs（p
   - 少ない人数でも格子にすると、場所が余っているのに名前が約5文字で切れるので、人数で切り替える
   - `e2e/host-lobby-fit.spec.ts` が、ふつうの名前に長い名前を1割まぜた50人と、全員が上限の32文字の名前の30人・50人で、高さを測る
 - ③ 途中経過（`StandingsRanking`）の投影の行は、見出しと同じ `text-stage-title`。列の幅（`col` の `em`）は表の文字の大きさで決まるので、大きさは表全体に付け、列の名前（`thead`）だけを `text-stage-label` に戻す。10行でも 1440×900 の1画面に収まる
+- ③ 途中経過の各行の順位の変化（▲幅・―・▼・NEW）は、順位の数字と同じセルに置く（#433）。どの印にするかは protocol の `rankChange` の `kind` だけで分け、画面は前の順位と比べない。`null`（第1問）なら何も出さない。記号は `aria-hidden`、文は `sr-only`（`MyPosition` の ▲ と同じ形）。大きさと色は `rankChangeVariants` の1つの `cva` に `variant`×`kind`×`isMe` の組で全文を書き、自分の行では色のクラスを付けない。順位の列は `w-[6.5em]` で、一番広い「10位 NEW」が回答者画面の 14px でも入る
+  - 通しの E2E は3問で、途中経過を出せるのは第1問のあとだけ（全員 `null`）なので、印は部品のテストと route のテスト（`FakeRoomServer`）で確かめる
 - ホストが持ち主でない部屋と、ない部屋は 4404 で閉じ、`HostConnectionNotice` が「部屋が見つかりません」と一覧へ戻るリンクを出す
 - `HostPage` は、映す部分（`lobby` では `HostLobby`、そのあとは `HostStage`）を、`HostControls` の帯（`sticky bottom-0`）の上に重ねる
 - 問題セットの一覧（`/admin`）の上に、`OpenRoomList`（`features/admin/`）が「進行中の部屋」を出す（#337、[ADR 0018](../adr/0018-list-open-rooms-in-d1.md)）。`GET /api/rooms`（`openRoomsQueryOptions`）を `/admin/` の loader が問題セットと並べて先に読み、行ごとに題名・段階（`参加の受付中`・`第N問 / 全M問`・`最終ランキング`）・参加者の数・作った時刻（日本の時刻）と、`/rooms/$roomId/host` への「進行に戻る」を出す。部屋の ID は文字として出さず、リンクの行き先にだけ入れる（S3）。開いている部屋が無い・読んでいるあいだは、節ごと出さない
