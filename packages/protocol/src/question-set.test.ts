@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_LIMIT_MS, questionSchema, questionSetSchema } from './question-set.ts';
+import { choiceCommentLength, DEFAULT_LIMIT_MS, questionSchema, questionSetSchema } from './question-set.ts';
 
 const validQuestion = {
   text: '去年の忘年会で、部長が二次会で最初に歌った曲のジャンルは？',
@@ -80,6 +80,13 @@ describe('choiceComments', () => {
       '',
       '',
     ]);
+  });
+
+  // 編集画面の字数の目安（「12/40」）も、この関数で数える
+  it('choiceCommentLength は、前後の空白を除いてからコードポイントで数える', () => {
+    expect(choiceCommentLength('  あい  ')).toBe(2);
+    expect(choiceCommentLength('🎤🎤')).toBe(2);
+    expect(choiceCommentLength('\u3000')).toBe(0);
   });
 
   it('改行・タブなどの制御文字と、行・段落の区切りを拒む', () => {

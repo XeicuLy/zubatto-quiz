@@ -1,10 +1,25 @@
-import { MAX_CHOICES, MAX_LIMIT_MS, MIN_CHOICES, MIN_LIMIT_MS } from '@zubatto-quiz/protocol';
+import {
+  CHOICE_COMMENT_MAX_LENGTH,
+  choiceCommentLength,
+  MAX_CHOICES,
+  MAX_LIMIT_MS,
+  MIN_CHOICES,
+  MIN_LIMIT_MS,
+} from '@zubatto-quiz/protocol';
 import { useId, useImperativeHandle, useRef, type Dispatch, type Ref } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog, useConfirm } from '@/components/ui/confirm-dialog';
 import { Field, Input, Textarea } from '@/components/ui/field';
+import { cn } from '@/lib/tailwind';
 
-import type { DraftErrors, EditorAction, QuestionDraft, QuestionField } from './question-set-draft';
+import {
+  hasChoiceComments,
+  type DraftErrors,
+  type EditorAction,
+  type QuestionDraft,
+  type QuestionField,
+} from './question-set-draft';
 
 interface QuestionEditorProps {
   question: QuestionDraft;
@@ -37,7 +52,10 @@ const choiceBadge = [
  */
 const choiceExamples = ['例: 演歌', '例: アニソン', '例: 洋楽ロック', '例: 歌わない'] as const;
 
-/** 1問の編集（F4・F9）。問題文・2〜4個の選択肢・正解・制限時間を入れ、並べ替えと消すもここから行う */
+/**
+ * 1問の編集（F4・F9・F20）。問題文・2〜4個の選択肢・正解・制限時間を入れ、並べ替えと消すもここから行う。
+ * 選択肢のコメントは任意で、書く人は少ないので、問題ごとのボタンで欄を開く。閉じるとコメントは消える（中身があれば確かめる）
+ */
 export function QuestionEditor({ question, index, count, errors, dispatch, ref }: QuestionEditorProps) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -47,11 +65,18 @@ export function QuestionEditor({ question, index, count, errors, dispatch, ref }
   const limit = useRef<HTMLInputElement>(null);
   const moveUp = useRef<HTMLButtonElement>(null);
   const moveDown = useRef<HTMLButtonElement>(null);
+  const commentInputs = useRef<(HTMLTextAreaElement | null)[]>([]);
+  const commentsToggle = useRef<HTMLButtonElement>(null);
+  const confirm = useConfirm<'clearComments'>();
   // Field は id を自分で作るので、欄は id ではなく ref で指す
   useImperativeHandle(ref, () => ({
     focus(field) {
-      const targets = { heading, text, correct: firstRadio, limit, moveUp, moveDown };
-      (typeof field === 'object' ? choiceInputs.current[field.choice] : targets[field].current)?.focus();
+      const targets = { heading, text, correct: firstRadio, limit, moveUp, moveDown, comments: commentsToggle };
+      if (typeof field === 'object') {
+        ('choice' in field ? choiceInputs.current[field.choice] : commentInputs.current[field.comment])?.focus();
+      } else {
+        targets[field].current?.focus();
+      }
     },
   }));
   const number = index + 1;
@@ -60,6 +85,15 @@ export function QuestionEditor({ question, index, count, errors, dispatch, ref }
   const textError = errorOf('text');
   const correctError = errorOf('correctIndex') ?? errorOf('choices');
   const limitError = errorOf('limitMs');
+
+  // 閉じるとコメントは消える。書いたものがあれば、ボタンと置き換えて確かめる
+  function toggleComments() {
+    if (question.commentsOpen && hasChoiceComments(question)) {
+      confirm.open('clearComments', commentsToggle);
+      return;
+    }
+    dispatch({ type: 'toggleComments', index });
+  }
 
   return (
     <li
@@ -127,19 +161,28 @@ export function QuestionEditor({ question, index, count, errors, dispatch, ref }
             （{MIN_CHOICES}〜{MAX_CHOICES}個。正解を1つ選ぶ）
           </span>
         </legend>
-        {correctError !== undefined && <FieldError id={`${id}-correct-error`} message={correctError} />}
+        {correctError !== undefined && (
+          <FieldError id={`${id}-correct-error`} message={correctError} className="mt-related" />
+        )}
         {/* grid-cols-1 は minmax(0, 1fr)。列を指さないと auto の列になり、スマホの幅で入力欄が元の幅より縮まずにはみ出す。
             スマホでは1つの選択肢が2段になるので、選択肢の間を段の間より広げ、どの欄の「正解」「消す」かを見分けられるようにする */}
         <div className="mt-2 grid grid-cols-1 gap-item md:gap-2">
           {question.choices.map((choice, choiceIndex) => {
             const choiceNumber = choiceIndex + 1;
             const choiceError = errorOf(`choices.${choiceIndex}`);
+            const comment = question.choiceComments[choiceIndex] ?? '';
+            const commentError = errorOf(`choiceComments.${choiceIndex}`);
+            const commentErrorId = `${id}-comment-${choiceIndex}-error`;
+            const commentCountId = `${id}-comment-${choiceIndex}-count`;
             return (
               // 選択肢は並べ替えないので、番号を key にしてよい
               <div key={choiceIndex}>
                 {/* スマホの幅では、正解と消すを欄の下の段へ回し、欄を行いっぱいに広げて入れた値を読めるようにする。
                     下の段は欄の幅にそろえ、正解を左、消すを右に離して、正解を押すつもりで消すを押さないようにする。
-                    広い画面では3列目に戻し、1段に並べる */}
+                    広い画面では3列目に戻し、1段に並べる。
+                    誤りとコメントの欄は、どちらの幅でも2列目（欄の幅）に置く。col-start-2 で次の段へ送られるので、
+                    スマホでは「欄 → 正解・消す → 誤り → コメント」、広い画面では欄の下に「誤り → コメント」と並ぶ。
+                    コメントを正解・消すより上に置くと、選択肢の欄が2つ並んだように見える */}
                 <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 md:grid-cols-[auto_minmax(0,1fr)_auto]">
                   <span
                     aria-hidden="true"
@@ -186,27 +229,94 @@ export function QuestionEditor({ question, index, count, errors, dispatch, ref }
                       消す
                     </Button>
                   </div>
+                  {choiceError !== undefined && (
+                    <FieldError
+                      id={`${id}-choice-${choiceIndex}-error`}
+                      message={choiceError}
+                      className="col-start-2 mt-1"
+                    />
+                  )}
+                  {question.commentsOpen && (
+                    <div className="col-start-2 mt-1">
+                      {/* 2行あれば、スマホの幅でも40字の大半が見える。中身に合わせて伸びる（Textarea の field-sizing-content） */}
+                      <Textarea
+                        ref={(element) => {
+                          commentInputs.current[choiceIndex] = element;
+                        }}
+                        rows={2}
+                        aria-label={`選択肢${choiceNumber}のコメント`}
+                        value={comment}
+                        placeholder={`コメント（${CHOICE_COMMENT_MAX_LENGTH}字まで）`}
+                        onChange={(event) =>
+                          dispatch({ type: 'setChoiceComment', index, choiceIndex, text: event.target.value })
+                        }
+                        aria-invalid={commentError !== undefined}
+                        aria-describedby={
+                          commentError === undefined ? commentCountId : `${commentErrorId} ${commentCountId}`
+                        }
+                      />
+                      <div className="mt-1 flex items-start justify-between gap-3">
+                        {commentError !== undefined && <FieldError id={commentErrorId} message={commentError} />}
+                        {/* 字数の目安。数え方は protocol と同じ（前後の空白を除いたコードポイント）。打つたびに読み上げると
+                            うるさいので、live region にはせず、欄の説明としてだけ読ませる */}
+                        <p
+                          id={commentCountId}
+                          className="ml-auto shrink-0 text-note text-muted-foreground tabular-nums"
+                        >
+                          {choiceCommentLength(comment)}/{CHOICE_COMMENT_MAX_LENGTH}
+                        </p>
+                      </div>
+                    </div>
+                  )}
                 </div>
-                {choiceError !== undefined && (
-                  <FieldError id={`${id}-choice-${choiceIndex}-error`} message={choiceError} indent />
-                )}
               </div>
             );
           })}
         </div>
-        {question.choices.length < MAX_CHOICES ? (
-          // 破線: まだない選択肢の置き場所に見せる（「問題を追加」と同じ）
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => dispatch({ type: 'addChoice', index })}
-            className="mt-3 border-dashed"
-          >
-            選択肢を追加
-          </Button>
-        ) : (
-          <p className="mt-3 text-note text-muted-foreground">選択肢は{MAX_CHOICES}つまでです</p>
-        )}
+        {/* legend の行は fieldset の名前なので、コメントのボタンは「選択肢を追加」の横に置く。390 px では折り返す */}
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3">
+          {question.choices.length < MAX_CHOICES ? (
+            // 破線: まだない選択肢の置き場所に見せる（「問題を追加」と同じ）
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => dispatch({ type: 'addChoice', index })}
+              className="border-dashed"
+            >
+              選択肢を追加
+            </Button>
+          ) : (
+            <p className="text-note text-muted-foreground">選択肢は{MAX_CHOICES}つまでです</p>
+          )}
+          {confirm.confirming === 'clearComments' ? (
+            // 「残す」に初めからフォーカスし、押したらボタンへ戻す（useConfirm）
+            <ConfirmDialog
+              title="選択肢のコメントを消しますか？"
+              detail={`第${number}問の選択肢に書いたコメントは、すべて消えます。`}
+              confirmLabel="コメントを消す"
+              cancelLabel="残す"
+              onConfirm={() => {
+                // 先に閉じてから消す。消す操作の flushSync で両方が描かれ、戻ったボタンへフォーカスを移せる
+                confirm.close();
+                dispatch({ type: 'toggleComments', index });
+              }}
+              onCancel={confirm.close}
+              size="sm"
+              className="w-full"
+            />
+          ) : (
+            // 閉じているときは、まだないものを足す印の破線。開いたら「この問題を消す」と同じ、消す操作の見た目にする
+            <Button
+              ref={commentsToggle}
+              variant={question.commentsOpen ? 'link' : 'outline'}
+              size="sm"
+              onClick={toggleComments}
+              className={question.commentsOpen ? 'text-destructive' : 'border-dashed'}
+            >
+              {question.commentsOpen ? 'コメントをすべて消す' : '選択肢にコメントを書く'}
+            </Button>
+          )}
+        </div>
       </fieldset>
 
       <Field label="制限時間" hint="受付を始めてからの時間" error={limitError} className="mt-cluster">
@@ -231,12 +341,12 @@ export function QuestionEditor({ question, index, count, errors, dispatch, ref }
 }
 
 /**
- * Field の外の誤り（選択肢と、選択肢と正解のまとまり）。aria-describedby から id で指す。見た目は Field の誤りにそろえる。
+ * Field の外の誤り（選択肢・コメントと、選択肢と正解のまとまり）。aria-describedby から id で指す。見た目は Field の誤りにそろえる。
  * role="alert" は付けない。保存を押したときは帯の「直すところがあります」が知らせ、選択肢ごとに読み上げると多すぎる
  */
-function FieldError({ id, message, indent = false }: { id: string; message: string; indent?: boolean }) {
+function FieldError({ id, message, className }: { id: string; message: string; className?: string }) {
   return (
-    <p id={id} className={`mt-related font-bold text-destructive ${indent ? 'pl-12' : ''}`}>
+    <p id={id} className={cn('font-bold text-destructive', className)}>
       {message}
     </p>
   );
