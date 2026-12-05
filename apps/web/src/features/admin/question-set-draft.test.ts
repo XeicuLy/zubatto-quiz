@@ -290,6 +290,7 @@ describe('validateDraft（F4・F9）', () => {
   ])('コメントが全部$nameなら、choiceComments を送らない', ({ choiceComments }) => {
     const result = validateDraft(draftWith(question({ choiceComments })));
 
+    expect(result.ok).toBe(true);
     expect(result.ok && result.input.questions[0]).not.toHaveProperty('choiceComments');
   });
 
