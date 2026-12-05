@@ -75,7 +75,7 @@ CSP と noindex のほかに、`apps/web/public/_headers` の `/*` に次の2つ
 - 前の名前（`stage*`、`backstage*`、`on-*`、`alert-strong`）は #134 で消した。Tailwind は知らない class を黙って捨てるので、画面に書き戻しても色が抜けるだけで、型もほかのテストも落ちない。`test/color-roles.test.ts` が、src の画面のファイルにその名前があると落ちる。暗い面の印の `.stage` と、投影の大きさの `text-stage-*`・`p-stage` は残る名前で、数えない
 - 暗い面の一段明るい紺は、`card`・`secondary`・`muted`・`accent` が今は同じ値。値でなく役割で選ぶ。囲み（参加用 URL の箱、あなたの位置、ランキングの行）は `card`、名前のチップは `secondary`、押せなくなった選択肢や時間のバーの溝は `muted` と `muted-foreground`
 - 色を反転させて目立たせるもの（ランキングの自分の行、QR の白い板、時間のバー）は `bg-primary text-primary-foreground`、その中の「あなた」は `bg-primary-foreground text-primary`。選択肢のパネルの上の番号の丸の影は `bg-background/25`（パネルは暗い面にしか出ない）
-- 文字と背景の組は、投影でもスマホでも 4.5:1 以上にする（ADR 0007）。`test/contrast.test.ts` が、組の表（`<name>-foreground` と `<name>`、面ごとの `foreground` と `background` など）のコントラストを、コンパイルした CSS の値から計算する。計算は oklch → OKLab → 線形 sRGB → 相対輝度で、依存は増やさない。sRGB の外の色は、sRGB の画面では切り詰められ、P3 の画面ではそのまま出て明るさが変わるので、2通りに測って低いほうを見る。新しい組を作ったら表に足す。実際の画面は、E2E の axe の `color-contrast` でも確かめる（[testing.md](testing.md#アクセシビリティの自動チェック)）。どのトークンをどこで使うかの一覧は [docs/design/README.md](../design/README.md#トークンの一覧と使い分け) にある
+- 文字と背景の組は、投影でもスマホでも 4.5:1 以上にする（ADR 0007）。`test/contrast.test.ts` が、組の表（`<name>-foreground` と `<name>`、面ごとの `foreground` と `background` など）のコントラストを、コンパイルした CSS の値から計算する。計算は oklch → OKLab → 線形 sRGB → 相対輝度で、依存は増やさない。sRGB の外の色は、sRGB の画面では切り詰められ、P3 の画面ではそのまま出て明るさが変わるので、2通りに測って低いほうを見る。新しい組を作ったら表に足す。回答の分布の外れの行は、選択肢の色の棒（`choiceColors` の `bar`）を半透明で重ねた上に `muted-foreground` の文字を書くので、`bar` の不透明度を読み、sRGB の値どうしで重ねた色と比べる。明るい黄色（4番）だけ、35% では 3.15:1 になるので 20% にしている。実際の画面は、E2E の axe の `color-contrast` でも確かめる（[testing.md](testing.md#アクセシビリティの自動チェック)）。どのトークンをどこで使うかの一覧は [docs/design/README.md](../design/README.md#トークンの一覧と使い分け) にある
 - 選択肢の白い文字が 4.5:1 に届くよう、`choice-1`〜`3` は文字ではなく背景を暗くした（#126）。番号がいつも出ているので、4色の見分けは番号でもできる。どれも sRGB の中に収まる値にしてある
 
 ## 文字と余白とフォーカス
@@ -276,6 +276,7 @@ props だけで見た目が決まる表示部品を、Storybook の autodocs（p
 - `projector` は vw のトークン（`text-stage-*`、`text-timer`、`text-hero`、`p-stage`）を使う。`mobile` は決まった大きさを使い、`md:` のクラスは使わない。PC のブラウザでは、`max-w-md` の列の中でもそれが効いてしまうため
 - `meId` を渡すのは回答者だけで、自分の行を目立たせる
 - 秒は scoring の `formatSeconds` で書き、別の書き方の関数を作らない
+- 選択肢のコメント（F20）は、投影の正解発表の `AnswerDistribution` だけが `revealed.choiceComments` から出す。`revealed` はホストにだけ届くので、回答者の `QuestionResult` には出しようがない。各選択肢の行の中で、選択肢の文の下に `<p>` で置き、正解発表で見出しへフォーカスが移ったあと、行と一緒に読まれるようにする。文字のまま出し（Markdown にも改行の分割にもしない）、空文字の選択肢には何も出さない。配列が選択肢より短くても（protocol の既定は空の配列）、足りない番号は空として扱う。`md` 未満では `hidden md:block` で出さない（[docs/design/README.md](../design/README.md#選択肢のコメント)）
 - `goalOf` が「次の目標」の行を作る。4位より下では順位の数を出さない
 - `ResultView` は ① と ② を重ねて出し、③ は単独で出す。`PlayerPage` は `final` で `FinalRanking` を出す
 
@@ -338,7 +339,7 @@ props だけで見た目が決まる表示部品を、Storybook の autodocs（p
 - 「部屋を終える」を確かめて部屋が終わると、操作の帯が `HostEndedBar`（最終ランキングのあと）か `MessageScreen`（途中で終えたとき）に替わり、フォーカスが `body` へ落ちる。どちらも「この部屋は終わりました」の文（見出し）で拾い、何が起きたかを先に読ませる。次の Tab で「問題セットの一覧に戻る」へ進む（#331。[文字と余白とフォーカス](#文字と余白とフォーカス)）
 - `HostStage` は段階を振り分けるだけにし、出題・受付中・① は `stage/` の `QuestionStage`・`AcceptingStage`・`RevealedStage` が、問題の番号の帯（`StageFrame`）の中に描く。`AcceptingStage` は `useCountdown` を呼んで残りを数えるだけで、描くのは props だけで見た目が決まる `AcceptingStageView`（ストーリーにするのはこちら）
 - ① は `AnswerDistribution`（`shared/results/`）で描く（映す画面だけなので `variant` はない。棒は回答した人のうちの割合で、回答が0なら `NaN%` にせず棒を描かない。ブラウザは `NaN%` を捨てるため）。②③ と最終順位は T28 の `projector` の部品で描く
-- 選択肢の色（省かずに書く）と `ChoiceNumber` は `shared/results/choice-style.tsx` にあり、受け付け中のステージと ① で共有する
+- 選択肢の色（省かずに書く）は `shared/results/choice-colors.ts`、`ChoiceNumber` は `shared/results/choice-style.tsx` にあり、受け付け中のステージと ① で共有する。色を JSX のないファイルに分けるのは、node で動く `test/contrast.test.ts` が棒の不透明度を読むため（`test/` の tsconfig は JSX を読まない）
 
 ## 締切の予備のタイマー
 
