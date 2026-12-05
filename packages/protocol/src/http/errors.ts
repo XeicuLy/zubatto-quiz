@@ -25,6 +25,8 @@ export const httpErrorSchema = z.object({
     'already_exists',
     /** 管理者のホストは、画面から外せない。印はコマンドで外す（409, ADR 0013） */
     'admin_host',
+    /** ホストが持てる数の上限に達していて、もう作れない。問題セットは MAX_QUESTION_SETS_PER_HOST まで（409、所見 A6） */
+    'limit_reached',
     /** GitHub が答えなかった（403・429・5xx・時間切れ・形の違う応答）。時間をおいて入れ直す（502, ADR 0013） */
     'github_unavailable',
   ]),

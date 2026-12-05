@@ -12,6 +12,12 @@ export const DEFAULT_LIMIT_MS = 10_000;
 /** 1つの問題セットに入れられる問題の数 */
 export const MAX_QUESTIONS = 100;
 
+/**
+ * 1人のホストが持てる問題セットの数。D1 の容量（500 MB）を1人で埋められないようにする（所見 A6）。
+ * API はこれを超える作成を 409 limit_reached で断り、画面は断られたときの文にこの数を出す
+ */
+export const MAX_QUESTION_SETS_PER_HOST = 50;
+
 export const questionSetTitleSchema = z.string().trim().min(1).max(100);
 export const questionTextSchema = z.string().trim().min(1).max(1_000);
 export const choiceTextSchema = z.string().trim().min(1).max(100);

@@ -99,8 +99,8 @@ describe('removeHost', () => {
   /** userId のホストがログインし、2問の問題セットを1つ作る。作ったセットの ID を返す */
   async function seedHost(userId: string) {
     await loginAs(userId);
-    const { id } = await createQuestionSet(db, { ownerId: userId, input: twoQuestions });
-    return id;
+    const created = await createQuestionSet(db, { ownerId: userId, input: twoQuestions });
+    return created!.id;
   }
 
   /**

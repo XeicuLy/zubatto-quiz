@@ -1,6 +1,7 @@
 import {
   questionSetSchema,
   type CreateQuestionSetResponse,
+  type HttpError,
   type ListQuestionSetsResponse,
   type QuestionSetDetail,
 } from '@zubatto-quiz/protocol';
@@ -41,11 +42,15 @@ export const questionSetRoutes = new Hono<HostEnv>()
     } satisfies ListQuestionSetsResponse);
   })
   .post('/', questionSetBody, async (c) => {
-    const { id } = await createQuestionSet(createDb(c.env.DB), {
+    const created = await createQuestionSet(createDb(c.env.DB), {
       ownerId: c.get('ownerId'),
       input: c.req.valid('json'),
     });
-    return c.json({ id } satisfies CreateQuestionSetResponse, 201);
+    // 持てる数の上限に達している（所見 A6）。消せば作れるので、要求の誤り（400）ではなく、今の状態とぶつかった 409 にする
+    if (!created) {
+      return c.json({ error: 'limit_reached' } satisfies HttpError, 409);
+    }
+    return c.json({ id: created.id } satisfies CreateQuestionSetResponse, 201);
   })
   .get('/:id', async (c) => {
     const set = await getQuestionSet(createDb(c.env.DB), { ownerId: c.get('ownerId'), setId: c.req.param('id') });

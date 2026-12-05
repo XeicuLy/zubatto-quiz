@@ -1,11 +1,17 @@
 import {
   DEFAULT_LIMIT_MS,
+  MAX_QUESTION_SETS_PER_HOST,
   type CreateQuestionSetResponse,
+  type HttpError,
   type ListQuestionSetsResponse,
   type QuestionSetDetail,
   type QuestionSetInput,
 } from '@zubatto-quiz/protocol';
+import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
+
+import { createDb } from '@/db';
+import { questionSets } from '@/db/schema';
 
 import { apiRequest, apiRequestAs, loginAs, ORIGIN, resetHosts } from '../../test/host-request';
 
@@ -117,6 +123,41 @@ describe('他人のセット（S1・ADR 0002）', () => {
     expect(missing.status).toBe(404);
     expect(await missing.json()).toEqual({ error: 'not_found' });
     expect(await (await requestAs('alice', 'GET', `/${id}`)).json()).toEqual({ id, ...input });
+  });
+});
+
+describe('ホストごとの問題セットの数の上限（所見 A6）', () => {
+  /** alice のセットを上限まで直に入れる。D1 の値の上限（1文に100個）に収まるよう、20行ずつに分ける */
+  async function fillAliceToLimit() {
+    const rows = Array.from({ length: MAX_QUESTION_SETS_PER_HOST }, (_, i) => ({
+      ownerId: 'alice',
+      title: `埋めるセット${i + 1}`,
+    }));
+    for (let i = 0; i < rows.length; i += 20) {
+      await createDb(env.DB)
+        .insert(questionSets)
+        .values(rows.slice(i, i + 20));
+    }
+  }
+
+  it('上限まで持つホストの POST は 409 limit_reached を返し、セットを作らない', async () => {
+    await fillAliceToLimit();
+
+    const response = await requestAs('alice', 'POST', '', input);
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'limit_reached' } satisfies HttpError);
+    const { questionSets: listed } = await (await requestAs('alice', 'GET', '')).json<ListQuestionSetsResponse>();
+    expect(listed).toHaveLength(MAX_QUESTION_SETS_PER_HOST);
+  });
+
+  it('上限でも、持っているセットの PUT は断らない（数は増えない）', async () => {
+    await fillAliceToLimit();
+    const [first] = await createDb(env.DB).select({ id: questionSets.id }).from(questionSets).limit(1);
+
+    const response = await requestAs('alice', 'PUT', `/${first!.id}`, input);
+
+    expect(response.status).toBe(204);
   });
 });
 

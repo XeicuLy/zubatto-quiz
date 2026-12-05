@@ -68,6 +68,26 @@ describe('ActionError', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/^通信できませんでした。$/);
   });
 
+  it('数の上限（409 limit_reached）は、limitReached を渡せばその文を、渡さなければ failed を出す', async () => {
+    const limit = new ApiError(409, 'limit_reached');
+    const { unmount } = await renderInRouter(
+      <ActionError error={limit} failed={FAILED} limitReached="問題セットは50個までしか作れません。" />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('問題セットは50個までしか作れません。');
+    unmount();
+
+    await renderInRouter(<ActionError error={limit} failed={FAILED} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(FAILED);
+  });
+
+  it('ほかの 409 には limitReached を出さない', async () => {
+    await renderInRouter(
+      <ActionError error={new ApiError(409, 'already_exists')} failed={FAILED} limitReached="上限です。" />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(FAILED);
+  });
+
   it.each([
     ['5xx', new ApiError(503)],
     ['そのほか', new ApiError(400)],
