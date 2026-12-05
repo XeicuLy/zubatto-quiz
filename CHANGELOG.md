@@ -1,5 +1,25 @@
 # Changelog
 
+## v1.9.0
+
+[compare changes](https://github.com/XeicuLy/zubatto-quiz/compare/v1.8.0...v1.9.0)
+
+### 🚀 Enhancements
+
+- 不正なメッセージを送り続ける接続を切る ([#424](https://github.com/XeicuLy/zubatto-quiz/pull/424))
+- 部屋が終わったら回答者の秘密を消す ([#430](https://github.com/XeicuLy/zubatto-quiz/pull/430))
+- 問題セットに選択肢ごとのコメントを書けるようにする ([#440](https://github.com/XeicuLy/zubatto-quiz/pull/440))
+- 途中経過の各行に順位の変化を載せる ([#441](https://github.com/XeicuLy/zubatto-quiz/pull/441))
+- 途中経過の表に順位の変化を出す ([#442](https://github.com/XeicuLy/zubatto-quiz/pull/442))
+- 正解発表で投影に選択肢のコメントを送る ([#443](https://github.com/XeicuLy/zubatto-quiz/pull/443))
+- 問題の編集画面で選択肢にコメントを書けるようにする ([#444](https://github.com/XeicuLy/zubatto-quiz/pull/444))
+- 投影の正解発表に選択肢のコメントを出す ([#445](https://github.com/XeicuLy/zubatto-quiz/pull/445))
+
+### 🩹 Fixes
+
+- 見えない名前と、重ねた結合文字を断る ([#422](https://github.com/XeicuLy/zubatto-quiz/pull/422))
+- Better Auth の設定を明示し、ログインの開始で D1 に書かない ([#423](https://github.com/XeicuLy/zubatto-quiz/pull/423))
+
 ## v1.8.0
 
 [compare changes](https://github.com/XeicuLy/zubatto-quiz/compare/v1.7.1...v1.8.0)
