@@ -70,8 +70,8 @@ const STANDINGS: Standings = {
   questionIndex: 2,
   participantCount: 8,
   entries: [
-    { participantId: TARO, name: 'たろう', rank: 1, totalScore: 2980, points: 1000 },
-    { participantId: HANAKO, name: 'はなこ', rank: 2, totalScore: 2845, points: 912 },
+    { participantId: TARO, name: 'たろう', rank: 1, totalScore: 2980, points: 1000, rankChange: null },
+    { participantId: HANAKO, name: 'はなこ', rank: 2, totalScore: 2845, points: 912, rankChange: null },
   ],
 };
 

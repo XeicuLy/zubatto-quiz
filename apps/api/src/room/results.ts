@@ -11,6 +11,7 @@ import {
   findFastest,
   positionOf,
   rankByScore,
+  rankChanges,
   rankUps,
   remainingMaxPoints,
   type Competitor,
@@ -239,17 +240,25 @@ export function fastestFor(outcome: QuestionOutcome): FastestRevealed {
 /** ③ 全員へ: 上位10人の途中経過（F15）。最後の2問では、進行の操作（canShowStandings）が断るので呼ばれない */
 export function standingsFor(outcome: QuestionOutcome): Standings {
   const participantOf = byId(outcome);
+  const { previous, current } = rankingsOf(outcome);
+  // 第1問（前のランキングが空）は全員 null。どの印を出すかはここで決め、画面は順位を数えない
+  const changeById = rankChanges(previous, current);
   return {
     type: 'standings',
     questionId: outcome.questionId,
     questionIndex: outcome.questionIndex,
     participantCount: outcome.participants.length,
-    entries: rankingsOf(outcome)
-      .current.slice(0, STANDINGS_COUNT)
-      .map(({ participantId, rank, score }) => {
-        const { name, points } = participantOf(participantId);
-        return { participantId, name, rank, totalScore: score, points };
-      }),
+    entries: current.slice(0, STANDINGS_COUNT).map(({ participantId, rank, score }) => {
+      const { name, points } = participantOf(participantId);
+      return {
+        participantId,
+        name,
+        rank,
+        totalScore: score,
+        points,
+        rankChange: changeById.get(participantId) ?? null,
+      };
+    }),
   };
 }
 

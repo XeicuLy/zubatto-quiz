@@ -231,12 +231,47 @@ describe('standingsFor（③ 全員へ）', () => {
     expect(result.questionIndex).toBe(1);
     expect(result.participantCount).toBe(12);
     expect(result.entries).toHaveLength(10);
+    // 全員が同じ点を足したので、前の問題と順位は変わらない
+    const same = { kind: 'same' } as const;
     expect(result.entries.slice(2, 6)).toEqual([
-      { participantId: 'p2', name: 'p2さん', rank: 3, totalScore: 1000, points: 50 },
-      { participantId: 'p3', name: 'p3さん', rank: 4, totalScore: 900, points: 50 },
-      { participantId: 'p4', name: 'p4さん', rank: 4, totalScore: 900, points: 50 },
-      { participantId: 'p5', name: 'p5さん', rank: 6, totalScore: 700, points: 50 },
+      { participantId: 'p2', name: 'p2さん', rank: 3, totalScore: 1000, points: 50, rankChange: same },
+      { participantId: 'p3', name: 'p3さん', rank: 4, totalScore: 900, points: 50, rankChange: same },
+      { participantId: 'p4', name: 'p4さん', rank: 4, totalScore: 900, points: 50, rankChange: same },
+      { participantId: 'p5', name: 'p5さん', rank: 6, totalScore: 700, points: 50, rankChange: same },
     ]);
+  });
+
+  it('各行に、前の問題の締切からの順位の変化を出す。下がった人に幅は付けず、途中で入った人は new', () => {
+    // 前: a 1位・b 2位・c 3位 → 今: b 1位・a 2位・c 3位・late 4位
+    const result = standingsFor(
+      outcome([
+        participant('a', { previousTotal: 1000 }),
+        participant('b', { previousTotal: 900, points: 950 }),
+        participant('c', { previousTotal: 800 }),
+        participant('late', { inPreviousRanking: false, points: 50 }),
+      ]),
+    );
+
+    expect(result.entries.map(({ participantId, rankChange }) => [participantId, rankChange])).toEqual([
+      ['b', { kind: 'up', by: 1 }],
+      ['a', { kind: 'down' }],
+      ['c', { kind: 'same' }],
+      ['late', { kind: 'new' }],
+    ]);
+  });
+
+  it('第1問は前のランキングがないので、全員の順位の変化が null（何も出さない）', () => {
+    const result = standingsFor(
+      outcome(
+        [
+          participant('a', { inPreviousRanking: false, points: 900 }),
+          participant('b', { inPreviousRanking: false, points: 1100 }),
+        ],
+        { questionIndex: 0 },
+      ),
+    );
+
+    expect(result.entries.map(({ rankChange }) => rankChange)).toEqual([null, null]);
   });
 });
 

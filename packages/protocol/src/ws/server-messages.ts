@@ -249,13 +249,38 @@ const rankedEntrySchema = z.object({
   totalScore: pointsSchema,
 });
 
+/**
+ * 途中経過の1行の、前の問題の締切からの順位の変化（F15）。どの印を出すかはサーバーが決め、画面は順位を数えない。
+ * 下がった幅は持たない（▼ に幅を付けない）。比べ方は packages/scoring の rankChanges
+ */
+export const rankChangeSchema = z.discriminatedUnion('kind', [
+  /** 上がった。上げた幅 */
+  z.object({ kind: z.literal('up'), by: z.int().min(1) }),
+  z.object({ kind: z.literal('same') }),
+  z.object({ kind: z.literal('down') }),
+  /** 前のランキングにいない（途中で入った人） */
+  z.object({ kind: z.literal('new') }),
+]);
+export type RankChange = z.infer<typeof rankChangeSchema>;
+
 /** ③ 全員へ: 上位10人の途中経過。最後の2問では送らない */
 export const standingsSchema = z.object({
   type: z.literal('standings'),
   questionId: questionIdSchema,
   questionIndex: questionIndexSchema,
   participantCount: countSchema,
-  entries: z.array(rankedEntrySchema.extend({ points: pointsSchema })).max(10),
+  entries: z
+    .array(
+      rankedEntrySchema.extend({
+        points: pointsSchema,
+        /**
+         * 何も出さないときは null（第1問は前のランキングがないので全員）。
+         * 送る形では必須。画面の Worker だけを先にデプロイしても前の API の途中経過を捨てないよう、ないときは null として受け取る
+         */
+        rankChange: rankChangeSchema.nullable().default(null),
+      }),
+    )
+    .max(10),
 });
 export type Standings = z.infer<typeof standingsSchema>;
 
