@@ -250,6 +250,7 @@ export function buildOpenApiDocument() {
         'JSON Schema に出ない条件は、packages/protocol の zod のコードも合わせて読む。',
         '- 文字列は前後の空白を取り除いてから長さを数え、取り除いた値を保存する',
         '- 正解の番号は選択肢の数より小さい（Question の description にも書く）',
+        '- 選択肢のコメントは、あるなら選択肢と同じ数（Question の description にも書く）。全部が空文字のコメントは保存せず、読み出すと欄ごと省く',
         '',
         'すべての経路の前に、次の守りを置く（ADR 0017）。',
         '- すべての応答に X-Content-Type-Options: nosniff と Cache-Control: no-store を付ける（WebSocket の握手の 101 は除く）',

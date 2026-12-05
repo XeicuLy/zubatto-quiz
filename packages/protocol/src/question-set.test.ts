@@ -49,6 +49,46 @@ describe('questionSchema', () => {
   });
 });
 
+describe('choiceComments', () => {
+  const withComments = (choiceComments: string[]) => ({ ...validQuestion, choiceComments });
+
+  it('省いてもよく、選択肢と同じ数なら受け付ける。空文字は「コメントなし」', () => {
+    expect(questionSchema.parse(validQuestion)).not.toHaveProperty('choiceComments');
+    expect(questionSchema.safeParse(withComments(['', '定番だが外れ', '', '']))).toMatchObject({ success: true });
+  });
+
+  it('選択肢と数が違えば拒む', () => {
+    const result = questionSchema.safeParse(withComments(['', '', '']));
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([['choiceComments']]);
+    expect(questionSchema.safeParse(withComments(['', '', '', '', ''])).success).toBe(false);
+  });
+
+  it('40字まで。絵文字は1字と数える', () => {
+    expect(questionSchema.safeParse(withComments(['あ'.repeat(40), '', '', ''])).success).toBe(true);
+    expect(questionSchema.safeParse(withComments(['あ'.repeat(41), '', '', ''])).success).toBe(false);
+    // 🎤 は UTF-16 で2つ分。.max(40) なら20個で上限になる
+    expect(questionSchema.safeParse(withComments(['🎤'.repeat(40), '', '', ''])).success).toBe(true);
+    expect(questionSchema.safeParse(withComments(['🎤'.repeat(41), '', '', ''])).success).toBe(false);
+  });
+
+  it('前後の空白を除いてから数え、除いた値にする', () => {
+    const padded = `  ${'あ'.repeat(40)}  `;
+    expect(questionSchema.parse(withComments([padded, ' ', '', ''])).choiceComments).toEqual([
+      'あ'.repeat(40),
+      '',
+      '',
+      '',
+    ]);
+  });
+
+  it('改行・タブなどの制御文字と、行・段落の区切りを拒む', () => {
+    for (const text of ['一行目\n二行目', '前\tうしろ', '前\r後', '前\u2028後', '前\u2029後']) {
+      expect(questionSchema.safeParse(withComments([text, '', '', ''])).success).toBe(false);
+    }
+  });
+});
+
 describe('questionSetSchema', () => {
   it('タイトルと1問以上の問題を持つ', () => {
     expect(questionSetSchema.safeParse({ title: '内輪クイズ', questions: [validQuestion] }).success).toBe(true);

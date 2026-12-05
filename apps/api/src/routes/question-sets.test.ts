@@ -155,6 +155,24 @@ describe('入力の検査（F4・F9）', () => {
     expect(detail.questions[0]?.limitMs).toBe(DEFAULT_LIMIT_MS);
     expect(DEFAULT_LIMIT_MS).toBe(10_000);
   });
+
+  it('選択肢のコメントは、取得の応答でもそのまま返る（F20）', async () => {
+    const withComments = { ...input, questions: [{ ...question, choiceComments: ['', '先週も食べていた', ''] }] };
+
+    const id = await createAs('alice', withComments);
+
+    expect(await (await requestAs('alice', 'GET', `/${id}`)).json()).toEqual({ id, ...withComments });
+  });
+
+  it('選択肢と数の違うコメントは 400 を返す', async () => {
+    const response = await requestAs('alice', 'POST', '', {
+      ...input,
+      questions: [{ ...question, choiceComments: ['', ''] }],
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'invalid_request' });
+  });
 });
 
 describe('別のオリジンからのフォームの形の要求（S1・ADR 0003）', () => {
