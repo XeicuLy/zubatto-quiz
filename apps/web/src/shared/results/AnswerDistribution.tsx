@@ -1,6 +1,7 @@
 import type { Revealed } from '@zubatto-quiz/protocol';
 
-import { ChoiceNumber, choiceColors } from './choice-style';
+import { choiceColors } from './choice-colors';
+import { ChoiceNumber } from './choice-style';
 
 export interface AnswerDistributionProps {
   revealed: Revealed;
@@ -11,7 +12,9 @@ export interface AnswerDistributionProps {
 /**
  * ① 回答の分布（F13）。正解だけ色を残し、ほかは沈める。人数は棒の長さと数字の両方で出す。
  * 投影する進行画面でだけ使うので、文字は vw で伸びるトークン（text-choice）で書く。
- * 人数は部屋の DO が締切のあとに数えたものなので、ここでは数え直さない
+ * 人数は部屋の DO が締切のあとに数えたものなので、ここでは数え直さない。
+ * 選択肢のコメント（F20）は、行の中で選択肢の文の下に出し、行と一緒に読まれるようにする。
+ * revealed はホストにだけ届くので、回答者の画面には出ない
  */
 export function AnswerDistribution({ revealed, choices }: AnswerDistributionProps) {
   return (
@@ -19,6 +22,8 @@ export function AnswerDistribution({ revealed, choices }: AnswerDistributionProp
       {revealed.choiceCounts.map((count, index) => {
         const isCorrect = index === revealed.correctIndex;
         const colors = choiceColors[index];
+        // コメントは任意で、空文字は「ない」。protocol は空の配列も許すので、届かない番号も空として扱う
+        const comment = revealed.choiceComments[index] ?? '';
         return (
           <li
             // 選択肢の並びは締切のあとに変わらないので、番号を key にしてよい
@@ -37,7 +42,13 @@ export function AnswerDistribution({ revealed, choices }: AnswerDistributionProp
             />
             <div className="relative flex items-center gap-[0.6em] px-[0.7em] py-[0.4em]">
               <ChoiceNumber index={index} className={isCorrect ? colors.badge : colors.badgeMuted} />
-              <span className="min-w-0 flex-1 wrap-anywhere">{choices?.[index] ?? ''}</span>
+              <div className="min-w-0 flex-1 wrap-anywhere">
+                {choices?.[index] ?? ''}
+                {comment !== '' && (
+                  // ホストのスマホの幅では行が倍の高さになり、正解と人数が埋もれるので出さない（docs/design/README.md）
+                  <p className="hidden text-stage-comment font-normal md:block">{comment}</p>
+                )}
+              </div>
               {isCorrect && <span className="shrink-0 text-[0.7em]">○ 正解</span>}
               <span className="shrink-0 font-bold tabular-nums">
                 <span className="font-numeral">{count}</span>

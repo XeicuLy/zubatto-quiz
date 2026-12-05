@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
+import { choiceColors } from '@/shared/results/choice-colors';
+
 import { buildCss, themeVariablesOf, valueOf, variablesOf } from './compiled-css';
 
 /**
@@ -53,6 +55,25 @@ function contrastRatio(text: string, background: string): number {
     return (lighter + 0.05) / (darker + 0.05);
   });
   return Math.min(...ratios);
+}
+
+/** 線形の値を、画面に出す sRGB の値（0〜1）にする。半透明の色は、ブラウザがこの値どうしで重ねる */
+const encodeSrgb = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+const decodeSrgb = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+
+/**
+ * 半透明の色（bg-choice-4/35 など）を背景に重ねたときの、文字とのコントラスト比。
+ * 重ねるのは sRGB の画面に出した値どうしなので、sRGB の範囲に切り詰めてから混ぜる
+ */
+function overlayContrastRatio(text: string, overlay: string, alpha: number, background: string): number {
+  const encoded = (value: string) =>
+    toLinearSrgb(parseOklch(value)).map((v) => encodeSrgb(Math.min(1, Math.max(0, v))));
+  const top = encoded(overlay);
+  const [r, g, b] = encoded(background).map((v, i) => decodeSrgb(alpha * top[i]! + (1 - alpha) * v));
+  const [lighter, darker] = [relativeLuminance(parseOklch(text), true), 0.2126 * r! + 0.7152 * g! + 0.0722 * b!].sort(
+    (x, y) => y - x,
+  );
+  return (lighter! + 0.05) / (darker! + 0.05);
 }
 
 describe('コントラスト比の計算', () => {
@@ -171,6 +192,28 @@ describe(`文字と背景のコントラストは ${minimumRatio}:1 以上（ADR
   it.each(fixedOnStageTextPairs)('暗い面（.stage）で、%s の文字を %s の上に置ける', async (text, background) => {
     expect(await fixedOnStageRatio(text, background, 'text')).toBeGreaterThanOrEqual(minimumRatio);
   });
+});
+
+describe(`回答の分布の棒に重なった文字も ${minimumRatio}:1 以上（ADR 0007）`, () => {
+  // 外れの行（shared/results/AnswerDistribution.tsx）は、muted の行に選択肢の色の棒を半透明で重ね、
+  // その上に muted-foreground で選択肢の文とコメント（細字）を書く。棒の長さは人数で変わるので、文字のどこにでも重なる
+  it.each(choiceColors.map(({ bar }, index) => [index + 1, bar] as const))(
+    '選択肢%iの棒（%s）の上に、外れの行の文字を置ける',
+    async (number, bar) => {
+      const alpha = Number(bar.match(/\/(\d+)$/)?.[1]) / 100;
+      const css = await buildCss([bar]);
+      const stage = variablesOf(css, '.stage');
+
+      expect(
+        overlayContrastRatio(
+          valueOf(stage, '--muted-foreground'),
+          valueOf(themeVariablesOf(css), `--color-choice-${number}`),
+          alpha,
+          valueOf(stage, '--muted'),
+        ),
+      ).toBeGreaterThanOrEqual(minimumRatio);
+    },
+  );
 });
 
 describe(`枠は隣の色に ${nonTextMinimumRatio}:1 以上（ADR 0007）`, () => {

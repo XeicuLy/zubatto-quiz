@@ -58,6 +58,27 @@ describe('① 回答の分布（F13）', () => {
     }
   });
 
+  it('選択肢のコメント（F20）は、コメントのある選択肢の行にだけ、選択肢の文の下に出す', () => {
+    render(
+      <AnswerDistribution
+        revealed={{ ...revealed, choiceComments: ['昭和の定番', '', '', '<b>そのまま</b>'] }}
+        choices={choices}
+      />,
+    );
+
+    const comments = rows().map((row) => row.querySelector('p')?.textContent ?? null);
+    // 文字のまま出す（innerHTML にしない）ので、タグに見える文字もそのまま見える
+    expect(comments).toEqual(['昭和の定番', null, null, '<b>そのまま</b>']);
+    // ホストのスマホの幅（md 未満）では出さない
+    expect(rows()[0]!.querySelector('p')).toHaveClass('hidden', 'md:block');
+  });
+
+  it('コメントが1つもなければ、コメントの段を出さない', () => {
+    render(<AnswerDistribution revealed={{ ...revealed, choiceComments: ['', '', '', ''] }} choices={choices} />);
+
+    expect(rows().map((row) => row.querySelector('p'))).toEqual([null, null, null, null]);
+  });
+
   it('選択肢が届いていなくても、番号と人数は出す', () => {
     render(<AnswerDistribution revealed={revealed} choices={null} />);
 

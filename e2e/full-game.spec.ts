@@ -4,9 +4,18 @@ import { collectCspViolations } from './helpers/csp';
 import { loginAsHost } from './helpers/login';
 import { joinRoom, PHONE } from './helpers/player';
 
-/** 作る問題セット。correct は正解の番号（0から）。たろうはいつも正解し、はなこは第2問だけ正解する */
+/**
+ * 作る問題セット。correct は正解の番号（0から）。たろうはいつも正解し、はなこは第2問だけ正解する。
+ * comments は選択肢のコメント（F20）で、空文字は書かない選択肢
+ */
 const QUESTIONS = [
-  { text: '日本でいちばん高い山は？', choices: ['富士山', '高尾山', '阿蘇山'], correct: 0, hanako: 1 },
+  {
+    text: '日本でいちばん高い山は？',
+    choices: ['富士山', '高尾山', '阿蘇山'],
+    correct: 0,
+    hanako: 1,
+    comments: ['標高3776m', '', '熊本県にある火山'],
+  },
   { text: '1 + 1 は？', choices: ['1', '2'], correct: 1, hanako: 1 },
   { text: '晴れた日の空の色は？', choices: ['赤', '青', '緑', '黄'], correct: 1, hanako: 3 },
 ] as const;
@@ -31,6 +40,10 @@ async function newActor(browser: Browser, viewport: { width: number; height: num
   return { context, page: await context.newPage(), violations };
 }
 
+/** 選択肢のコメント。書かない問題は空の配列 */
+const commentsOf = (question: (typeof QUESTIONS)[number]): readonly string[] =>
+  'comments' in question ? question.comments : [];
+
 /** 編集画面で、n 問目（0から）を QUESTIONS[n] の中身にする（F4・F9） */
 async function fillQuestion(page: Page, index: number) {
   const question = QUESTIONS[index]!;
@@ -43,6 +56,13 @@ async function fillQuestion(page: Page, index: number) {
     await item.getByLabel(`選択肢${choice + 1}`, { exact: true }).fill(text);
   }
   await item.getByLabel(`選択肢${question.correct + 1}を正解にする`).check();
+  const comments = commentsOf(question);
+  if (comments.length > 0) {
+    await item.getByRole('button', { name: '選択肢にコメントを書く' }).click();
+    for (const [choice, comment] of comments.entries()) {
+      if (comment !== '') await item.getByLabel(`選択肢${choice + 1}のコメント`).fill(comment);
+    }
+  }
   await item.getByLabel('制限時間').fill(LIMIT_SECONDS);
 }
 
@@ -138,6 +158,14 @@ test('ホストが問題セットを作って部屋を開き、2人が最後ま�
     } else {
       await expect(hanakoResult.getByRole('heading', { name: '× 不正解' })).toBeVisible();
       await expect(hanakoResult).toContainText('+0点');
+    }
+    // 選択肢のコメント（F20）は投影にだけ出し、回答者の画面には出さない
+    for (const comment of commentsOf(question).filter((text) => text !== '')) {
+      const distribution = host.page.getByRole('list', { name: '回答の分布' });
+      await expect(distribution.getByText(comment, { exact: true })).toBeVisible();
+      for (const player of players) {
+        await expect(player.locator('body')).not.toContainText(comment);
+      }
     }
 
     // ② 最速正解（F14）。たろうはいつも正解するので、必ず最速の3人に入る
