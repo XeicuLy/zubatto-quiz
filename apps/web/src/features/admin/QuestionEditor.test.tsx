@@ -1,9 +1,16 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { useReducer } from 'react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { useReducer, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { describe, expect, it } from 'vitest';
 
-import { editorReducer, type DraftErrors, type QuestionDraft } from './question-set-draft';
-import { QuestionEditor } from './QuestionEditor';
+import {
+  editorReducer,
+  focusAfter,
+  type DraftErrors,
+  type EditorAction,
+  type QuestionDraft,
+} from './question-set-draft';
+import { QuestionEditor, type QuestionEditorHandle } from './QuestionEditor';
 
 interface HarnessProps {
   question: QuestionDraft;
@@ -12,12 +19,32 @@ interface HarnessProps {
   errors?: DraftErrors;
 }
 
-/** 1問だけの下書きを reducer で持ち、入力が下書きに入って画面に戻ることまで確かめる */
+/**
+ * 1問だけの下書きを reducer で持ち、入力が下書きに入って画面に戻ることまで確かめる。
+ * フォーカスも QuestionSetEditor と同じく、描いてから focusAfter の行き先へ移す
+ */
 function Harness({ question, index = 0, count = 1, errors = {} }: HarnessProps) {
   const [draft, dispatch] = useReducer(editorReducer, { title: 'クイズ', questions: [question] });
+  const handle = useRef<QuestionEditorHandle>(null);
+  function edit(action: EditorAction) {
+    // Harness は1問だけを持つので、index を0に置き換えて reducer と focusAfter に渡す
+    const own = { ...action, index: 0 };
+    const target = focusAfter(draft, own);
+    flushSync(() => dispatch(own));
+    if (target !== null && target !== 'title') {
+      handle.current?.focus(target.field);
+    }
+  }
   return (
     <ol>
-      <QuestionEditor question={draft.questions[0]!} index={index} count={count} errors={errors} dispatch={dispatch} />
+      <QuestionEditor
+        ref={handle}
+        question={draft.questions[0]!}
+        index={index}
+        count={count}
+        errors={errors}
+        dispatch={edit}
+      />
     </ol>
   );
 }
@@ -31,6 +58,7 @@ function question(overrides: Partial<QuestionDraft> = {}): QuestionDraft {
     correctIndex: null,
     limitSeconds: '10',
     choiceComments: choices.map(() => ''),
+    commentsOpen: false,
     ...overrides,
   };
 }
@@ -165,5 +193,108 @@ describe('1問の編集（F4・F9）', () => {
     expect(within(card).getByRole('button', { name: `第${index + 1}問を上へ` })).toHaveProperty('disabled', !up);
     expect(within(card).getByRole('button', { name: `第${index + 1}問を下へ` })).toHaveProperty('disabled', !down);
     expect(within(card).getByRole('button', { name: 'この問題を消す' })).toHaveProperty('disabled', !remove);
+  });
+});
+
+describe('選択肢のコメント（F20）', () => {
+  it('ふだんは閉じていて、ボタンでその問題の全選択肢のコメントの欄を開き、最初の欄へフォーカスを移す', () => {
+    render(<Harness question={question({ choices: ['A', 'B', 'C'] })} />);
+
+    expect(screen.queryByLabelText('選択肢1のコメント')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '選択肢にコメントを書く' }));
+
+    expect(screen.getByLabelText('選択肢1のコメント')).toHaveFocus();
+    expect(screen.getByLabelText('選択肢3のコメント')).toHaveAttribute('placeholder', 'コメント（40字まで）');
+    expect(screen.queryByRole('button', { name: '選択肢にコメントを書く' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'コメントをすべて消す' })).toBeInTheDocument();
+  });
+
+  it('コメントがあれば、初めから欄が開いている', () => {
+    render(<Harness question={question({ choiceComments: ['', 'Bの説明'], commentsOpen: true })} />);
+
+    expect(screen.getByLabelText('選択肢2のコメント')).toHaveValue('Bの説明');
+  });
+
+  it('字数の目安は、前後の空白を除き、絵文字を1字と数えて、欄の説明につなぐ', () => {
+    render(<Harness question={question({ commentsOpen: true })} />);
+
+    fireEvent.change(screen.getByLabelText('選択肢1のコメント'), { target: { value: ' 🎤盛り上がった🎤 ' } });
+
+    // 8字。UTF-16 で数えると10、前後の空白を残すと10になる
+
+    expect(screen.getByLabelText('選択肢1のコメント')).toHaveAccessibleDescription('8/40');
+    expect(screen.getByLabelText('選択肢2のコメント')).toHaveAccessibleDescription('0/40');
+  });
+
+  it('選択肢を足しても消しても、コメントは同じ選択肢についたまま', () => {
+    render(
+      <Harness
+        question={question({ choices: ['A', 'B', 'C'], choiceComments: ['a', 'b', 'c'], commentsOpen: true })}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '選択肢1を消す' }));
+    fireEvent.click(screen.getByRole('button', { name: '選択肢を追加' }));
+
+    expect(screen.getByLabelText('選択肢1のコメント')).toHaveValue('b');
+    expect(screen.getByLabelText('選択肢2のコメント')).toHaveValue('c');
+    expect(screen.getByLabelText('選択肢3のコメント')).toHaveValue('');
+  });
+
+  it('コメントの誤りを、その欄のそばに出し、字数の目安と並べて説明につなぐ', () => {
+    render(
+      <Harness
+        question={question({ choiceComments: ['', 'あ'.repeat(41)], commentsOpen: true })}
+        errors={{ 'questions.0.choiceComments.1': 'コメントは40字までです。' }}
+      />,
+    );
+
+    expect(screen.getByLabelText('選択肢2のコメント')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('選択肢2のコメント')).toHaveAccessibleDescription('コメントは40字までです。 41/40');
+    expect(screen.getByLabelText('選択肢1のコメント')).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('全部空なら、確かめずに閉じて、ボタンへフォーカスを移す', () => {
+    render(<Harness question={question({ commentsOpen: true })} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'コメントをすべて消す' }));
+
+    expect(screen.queryByLabelText('選択肢1のコメント')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '選択肢にコメントを書く' })).toHaveFocus();
+  });
+
+  it('中身があれば、閉じる前に確かめる。「残す」ならコメントが残り、ボタンへフォーカスを戻す', () => {
+    render(
+      <Harness question={question({ choiceComments: ['', 'Bの説明'], commentsOpen: true })} index={2} count={3} />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'コメントをすべて消す' }));
+    const dialog = screen.getByRole('alertdialog', { name: '選択肢のコメントを消しますか？' });
+
+    expect(dialog).toHaveAccessibleDescription('第3問の選択肢に書いたコメントは、すべて消えます。');
+    expect(within(dialog).getByRole('button', { name: '残す' })).toHaveFocus();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '残す' }));
+
+    expect(screen.getByLabelText('選択肢2のコメント')).toHaveValue('Bの説明');
+    expect(screen.getByRole('button', { name: 'コメントをすべて消す' })).toHaveFocus();
+  });
+
+  it('確かめて「コメントを消す」なら、コメントを消して閉じ、ボタンへフォーカスを移す', () => {
+    render(<Harness question={question({ choiceComments: ['', 'Bの説明'], commentsOpen: true })} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'コメントをすべて消す' }));
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'コメントを消す' }));
+    });
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('選択肢2のコメント')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '選択肢にコメントを書く' })).toHaveFocus();
+
+    // 開き直しても、前のコメントは戻らない
+    fireEvent.click(screen.getByRole('button', { name: '選択肢にコメントを書く' }));
+    expect(screen.getByLabelText('選択肢2のコメント')).toHaveValue('');
   });
 });

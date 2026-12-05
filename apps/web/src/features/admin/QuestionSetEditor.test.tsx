@@ -556,6 +556,68 @@ describe('問題セットを作る（F4・F7）', () => {
 });
 
 // 保存のあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、保存が終わっても戻らなかった（#331）
+describe('選択肢のコメント（F20）', () => {
+  const WITH_COMMENTS: QuestionSetDetail = {
+    ...SET,
+    questions: [{ ...SET.questions[0]!, choiceComments: ['', '正解！入社した年のアニメ', '', ''] }, SET.questions[1]!],
+  };
+
+  it('開くと、コメントのある問題だけ欄が開いていて、書いたコメントが入っている', async () => {
+    stubFakeApi({ questionSetDetails: [WITH_COMMENTS] });
+    await openEditor();
+    await screen.findByLabelText('問題セットの名前');
+
+    expect(within(card(1)).getByLabelText('選択肢2のコメント')).toHaveValue('正解！入社した年のアニメ');
+    expect(within(card(1)).getByLabelText('選択肢1のコメント')).toHaveValue('');
+    expect(within(card(2)).queryByLabelText('選択肢1のコメント')).not.toBeInTheDocument();
+    expect(within(card(2)).getByRole('button', { name: '選択肢にコメントを書く' })).toBeInTheDocument();
+  });
+
+  it('41字や改行があれば保存せず、欄の下に誤りを出して、上から最初の誤りの欄へフォーカスを移す', async () => {
+    const api = stubFakeApi({ questionSetDetails: [WITH_COMMENTS] });
+    await openEditor();
+    await screen.findByLabelText('問題セットの名前');
+
+    fireEvent.change(within(card(1)).getByLabelText('選択肢3のコメント'), { target: { value: '一行目\n二行目' } });
+    fireEvent.click(within(card(2)).getByRole('button', { name: '選択肢にコメントを書く' }));
+    fireEvent.change(within(card(2)).getByLabelText('選択肢2のコメント'), { target: { value: 'あ'.repeat(41) } });
+    fireEvent.click(saveButton());
+
+    expect(screen.getByText('第1問・第2問に直すところがあります')).toBeInTheDocument();
+    expect(within(card(1)).getByLabelText('選択肢3のコメント')).toHaveFocus();
+    expect(within(card(1)).getByLabelText('選択肢3のコメント')).toHaveAccessibleDescription(
+      'コメントに改行やタブは入れられません。 7/40',
+    );
+    expect(within(card(2)).getByLabelText('選択肢2のコメント')).toHaveAccessibleDescription(
+      'コメントは40字までです。 41/40',
+    );
+    expect(api.requestsTo('PUT', `/api/question-sets/${SET.id}`)).toEqual([]);
+
+    fireEvent.change(within(card(1)).getByLabelText('選択肢3のコメント'), { target: { value: '洋楽は聴かない' } });
+    fireEvent.click(saveButton());
+    expect(within(card(2)).getByLabelText('選択肢2のコメント')).toHaveFocus();
+  });
+
+  it('書いたコメントを保存し、開き直すと欄が開いて同じコメントが入っている', async () => {
+    stubFakeApi({ questionSetDetails: [SET] });
+    const first = await openEditor();
+    await screen.findByLabelText('問題セットの名前');
+
+    fireEvent.click(within(card(2)).getByRole('button', { name: '選択肢にコメントを書く' }));
+    fireEvent.change(within(card(2)).getByLabelText('選択肢2のコメント'), {
+      target: { value: '  水をやり忘れた🌱  ' },
+    });
+    fireEvent.click(saveButton());
+    expect(await within(toasts()).findByText(`「${SET.title}」を保存しました`)).toBeVisible();
+
+    first.unmount();
+    await openEditor();
+
+    expect(await within(card(2)).findByLabelText('選択肢2のコメント')).toHaveValue('水をやり忘れた🌱');
+    expect(within(card(1)).queryByLabelText('選択肢1のコメント')).not.toBeInTheDocument();
+  });
+});
+
 describe('編集の操作のあとのフォーカス', () => {
   async function openSet() {
     stubFakeApi({ questionSetDetails: [SET] });

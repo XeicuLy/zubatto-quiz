@@ -20,6 +20,14 @@ export const choiceTextSchema = z.string().trim().min(1).max(100);
 export const CHOICE_COMMENT_MAX_LENGTH = 40;
 
 /**
+ * 選択肢のコメントの長さ。前後の空白を除いてから、コードポイントで数える（絵文字も1字）。
+ * スキーマと、編集画面の字数の目安（「12/40」）が同じ数え方をするよう、ここだけに置く
+ */
+export function choiceCommentLength(text: string): number {
+  return [...text.trim()].length;
+}
+
+/**
  * 選択肢のコメント（F20）。空文字は「その選択肢にはコメントなし」。
  * 投影では1行で出すので、改行やタブなどの制御文字（Cc）と、行や段落を区切る文字（Zl の U+2028、Zp の U+2029）は拒む。
  * 改行を残すと行が増えてはみ出し、残さないと編集画面と見え方が違ってしまう
@@ -29,7 +37,10 @@ export const choiceCommentSchema = z
   .trim()
   .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]*$/u, '改行や制御文字は使えない')
   // .max() は UTF-16 の長さで数えるので、絵文字が2文字分になる。JSON Schema の maxLength（コードポイント）にそろえる
-  .refine((text) => [...text].length <= CHOICE_COMMENT_MAX_LENGTH, `コメントは${CHOICE_COMMENT_MAX_LENGTH}文字まで`)
+  .refine(
+    (text) => choiceCommentLength(text) <= CHOICE_COMMENT_MAX_LENGTH,
+    `コメントは${CHOICE_COMMENT_MAX_LENGTH}文字まで`,
+  )
   .meta({
     maxLength: CHOICE_COMMENT_MAX_LENGTH,
     description: '前後の空白を除いてから、長さ（コードポイント）と制御文字を確かめる。空文字はコメントなし',

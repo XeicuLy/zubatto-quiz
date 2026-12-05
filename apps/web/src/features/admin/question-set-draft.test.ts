@@ -9,6 +9,7 @@ import {
   errorSummaryOf,
   firstErrorFocus,
   focusAfter,
+  hasChoiceComments,
   newQuestion,
   validateDraft,
   type DraftErrors,
@@ -34,6 +35,7 @@ function question(overrides: Partial<QuestionDraft> = {}): QuestionDraft {
     correctIndex: 0,
     limitSeconds: '10',
     choiceComments: choices.map(() => ''),
+    commentsOpen: false,
     ...overrides,
   };
 }
@@ -55,6 +57,7 @@ describe('draftOf', () => {
         correctIndex: 1,
         limitSeconds: '10',
         choiceComments: ['', '', ''],
+        commentsOpen: false,
       },
       {
         key: expect.any(String),
@@ -63,11 +66,12 @@ describe('draftOf', () => {
         correctIndex: 0,
         limitSeconds: '5',
         choiceComments: ['', ''],
+        commentsOpen: false,
       },
     ]);
   });
 
-  it('選択肢のコメントを読み込む。コメントのない問題は、選択肢と同じ数の空にする', () => {
+  it('選択肢のコメントを読み込み、コメントのある問題だけ欄を開いておく。コメントのない問題は、選択肢と同じ数の空にする', () => {
     const draft = draftOf({
       ...DETAIL,
       questions: [
@@ -80,6 +84,7 @@ describe('draftOf', () => {
       ['', '十八番はアニソン', '洋楽は聴かない'],
       ['', ''],
     ]);
+    expect(draft.questions.map((q) => q.commentsOpen)).toEqual([true, false]);
   });
 
   it('問題ごとに別の key を付ける', () => {
@@ -117,7 +122,7 @@ describe('emptyDraft', () => {
 });
 
 describe('newQuestion', () => {
-  it('2択・正解なし・制限時間10秒（F9 の初期値）で始まる', () => {
+  it('2択・正解なし・制限時間10秒（F9 の初期値）・コメントの欄は閉じて始まる', () => {
     expect(newQuestion('k1')).toEqual({
       key: 'k1',
       text: '',
@@ -125,6 +130,7 @@ describe('newQuestion', () => {
       correctIndex: null,
       limitSeconds: '10',
       choiceComments: ['', ''],
+      commentsOpen: false,
     });
   });
 });
@@ -240,7 +246,37 @@ describe('editorReducer', () => {
       correctIndex: 1,
       limitSeconds: '30',
       choiceComments: ['', ''],
+      commentsOpen: false,
     });
+  });
+
+  it('コメントの欄を開き、選んだ選択肢にだけコメントを入れる', () => {
+    let state = draftWith(question());
+
+    state = editorReducer(state, { type: 'toggleComments', index: 0 });
+    state = editorReducer(state, { type: 'setChoiceComment', index: 0, choiceIndex: 1, text: 'Bの説明' });
+
+    expect(state.questions[0]).toMatchObject({ commentsOpen: true, choiceComments: ['', 'Bの説明'] });
+  });
+
+  // 隠したまま保存され、知らないうちに投影に出ることがないよう、閉じたら消す
+  it('コメントの欄を閉じると、コメントをすべて消す。選択肢の数は変わらない', () => {
+    const state = draftWith(question({ commentsOpen: true, choiceComments: ['Aの説明', 'Bの説明'] }));
+
+    const next = editorReducer(state, { type: 'toggleComments', index: 0 });
+
+    expect(next.questions[0]).toMatchObject({ commentsOpen: false, choices: ['A', 'B'], choiceComments: ['', ''] });
+  });
+});
+
+describe('hasChoiceComments', () => {
+  it.each([
+    { comments: ['', ''], expected: false },
+    // 空白だけのコメントは送らない（validateDraft が空にする）ので、書いていないのと同じ
+    { comments: [' ', '\u3000'], expected: false },
+    { comments: ['', 'Bの説明'], expected: true },
+  ])('$comments なら $expected', ({ comments, expected }) => {
+    expect(hasChoiceComments(question({ choiceComments: comments }))).toBe(expected);
   });
 });
 
@@ -349,6 +385,18 @@ describe('validateDraft（F4・F9）', () => {
       key: 'questions.0.correctIndex',
       message: '正解を1つ選んでください。',
     },
+    {
+      name: '選択肢のコメントが41字',
+      draft: draftWith(question({ choiceComments: ['', 'あ'.repeat(41)] })),
+      key: 'questions.0.choiceComments.1',
+      message: 'コメントは40字までです。',
+    },
+    {
+      name: '選択肢のコメントに改行がある',
+      draft: draftWith(question({ choiceComments: ['一行目\n二行目', ''] })),
+      key: 'questions.0.choiceComments.0',
+      message: 'コメントに改行やタブは入れられません。',
+    },
     ...['4', '61', '7.5', ''].map((limitSeconds) => ({
       name: `制限時間が「${limitSeconds}」`,
       draft: draftWith(question({ limitSeconds })),
@@ -360,6 +408,10 @@ describe('validateDraft（F4・F9）', () => {
 
     expect(result.ok).toBe(false);
     expect(!result.ok && result.errors).toEqual({ [key]: message });
+  });
+
+  it('選択肢のコメントは、絵文字を1字と数えて40字まで通る', () => {
+    expect(validateDraft(draftWith(question({ choiceComments: ['🎤'.repeat(40), ''] }))).ok).toBe(true);
   });
 
   it.each(['5', '60'])('制限時間の境目（%s秒）は通る', (limitSeconds) => {
@@ -418,6 +470,22 @@ describe('firstErrorFocus', () => {
       overrides: { choices: ['A', '', ''], correctIndex: null },
       field: { choice: 1 },
     },
+    // 選択肢の欄の下にコメントの欄があるので、選択肢ごとに欄・コメントの順に見る
+    {
+      name: 'コメント（下の選択肢より上にあるもの）',
+      overrides: { choices: ['A', 'B', ''], choiceComments: ['', 'あ'.repeat(41), ''], commentsOpen: true },
+      field: { comment: 1 },
+    },
+    {
+      name: '選択肢（同じ選択肢のコメントより上）',
+      overrides: { choices: ['', 'B'], choiceComments: ['あ'.repeat(41), ''], commentsOpen: true },
+      field: { choice: 0 },
+    },
+    {
+      name: 'コメント（正解のまとまりより上）',
+      overrides: { correctIndex: null, choiceComments: ['', 'あ'.repeat(41)], commentsOpen: true },
+      field: { comment: 1 },
+    },
     { name: '正解（最初のラジオ）', overrides: { correctIndex: null, limitSeconds: '' }, field: 'correct' },
     { name: '制限時間', overrides: { limitSeconds: '61' }, field: 'limit' },
   ])('1つの問題の中では、上から $name へ移す', ({ overrides, field }) => {
@@ -452,6 +520,14 @@ describe('focusAfter', () => {
       key: 'q',
       field: { choice: 1 },
     });
+  });
+
+  it('コメントの欄を開いたら最初のコメントの欄へ、閉じたらボタンへ移す', () => {
+    const opened = draftWith(question({ key: 'q', commentsOpen: true }));
+
+    expect(focusAfter(three, { type: 'toggleComments', index: 1 })).toEqual({ key: 'b', field: { comment: 0 } });
+    expect(focusAfter(opened, { type: 'toggleComments', index: 0 })).toEqual({ key: 'q', field: 'comments' });
+    expect(focusAfter(opened, { type: 'setChoiceComment', index: 0, choiceIndex: 0, text: 'x' })).toBeNull();
   });
 
   it('並べ替えたら、動いた問題の押したボタンへ移す。端に着いて押せなくなったら、反対のボタンへ移す', () => {

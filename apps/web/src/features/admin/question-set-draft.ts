@@ -1,4 +1,5 @@
 import {
+  CHOICE_COMMENT_MAX_LENGTH,
   DEFAULT_LIMIT_MS,
   MAX_CHOICES,
   MAX_LIMIT_MS,
@@ -25,11 +26,13 @@ export interface QuestionDraft {
   choices: string[];
   correctIndex: number | null;
   limitSeconds: string;
-  /**
-   * 選択肢ごとのコメント（F20）。いつも choices と同じ長さで、空文字はコメントなし。
-   * 書く欄はまだないが、読み込んだコメントを保存で落とさないよう、選択肢と一緒に動かして持ち続ける
-   */
+  /** 選択肢ごとのコメント（F20）。いつも choices と同じ長さで、空文字はコメントなし。選択肢と一緒に足し、消す */
   choiceComments: string[];
+  /**
+   * コメントの欄を開いているか。書く人は少ないので、ふだんは閉じておく。保存はしない。
+   * 閉じているときは、コメントはいつも全部空にする。隠したまま保存され、知らないうちに投影に出ることがないようにするため
+   */
+  commentsOpen: boolean;
 }
 
 export interface QuestionSetDraft {
@@ -48,16 +51,28 @@ export function newQuestionKey(): string {
 export function draftOf(detail: QuestionSetDetail): QuestionSetDraft {
   return {
     title: detail.title,
-    questions: detail.questions.map((question) => ({
-      key: newQuestionKey(),
-      text: question.text,
-      choices: [...question.choices],
-      correctIndex: question.correctIndex,
-      limitSeconds: String(question.limitMs / 1000),
-      choiceComments: question.choiceComments ? [...question.choiceComments] : question.choices.map(() => ''),
-    })),
+    questions: detail.questions.map((question) => {
+      const choiceComments = question.choiceComments ? [...question.choiceComments] : question.choices.map(() => '');
+      return {
+        key: newQuestionKey(),
+        text: question.text,
+        choices: [...question.choices],
+        correctIndex: question.correctIndex,
+        limitSeconds: String(question.limitMs / 1000),
+        choiceComments,
+        // 書いたコメントが見えるよう、コメントのある問題は欄を開いておく
+        commentsOpen: choiceComments.some(isWritten),
+      };
+    }),
   };
 }
+
+/** コメントを1つでも書いているか。閉じる前に確かめるかどうかを決める。空白だけのものは送らないので、書いていないのと同じ */
+export function hasChoiceComments(question: QuestionDraft): boolean {
+  return question.choiceComments.some(isWritten);
+}
+
+const isWritten = (comment: string) => comment.trim() !== '';
 
 /** 足したばかりの問題。正解は、ホストが選ぶまで決めない */
 export function newQuestion(key: string): QuestionDraft {
@@ -68,6 +83,7 @@ export function newQuestion(key: string): QuestionDraft {
     correctIndex: null,
     limitSeconds: String(DEFAULT_LIMIT_MS / 1000),
     choiceComments: Array.from({ length: MIN_CHOICES }, () => ''),
+    commentsOpen: false,
   };
 }
 
@@ -87,6 +103,8 @@ export type EditorAction =
   | { type: 'removeChoice'; index: number; choiceIndex: number }
   | { type: 'setCorrect'; index: number; choiceIndex: number }
   | { type: 'setLimit'; index: number; limitSeconds: string }
+  | { type: 'toggleComments'; index: number }
+  | { type: 'setChoiceComment'; index: number; choiceIndex: number; text: string }
   | { type: 'addQuestion'; key: string }
   | { type: 'removeQuestion'; index: number }
   | { type: 'moveQuestion'; index: number; offset: -1 | 1 };
@@ -127,6 +145,18 @@ export function editorReducer(state: QuestionSetDraft, action: EditorAction): Qu
       return updateQuestion(state, action.index, (question) => ({ ...question, correctIndex: action.choiceIndex }));
     case 'setLimit':
       return updateQuestion(state, action.index, (question) => ({ ...question, limitSeconds: action.limitSeconds }));
+    case 'toggleComments':
+      // 閉じるときは消す。中身があるときの確かめは画面が先に済ませる
+      return updateQuestion(state, action.index, (question) =>
+        question.commentsOpen
+          ? { ...question, commentsOpen: false, choiceComments: question.choices.map(() => '') }
+          : { ...question, commentsOpen: true },
+      );
+    case 'setChoiceComment':
+      return updateQuestion(state, action.index, (question) => ({
+        ...question,
+        choiceComments: question.choiceComments.map((comment, i) => (i === action.choiceIndex ? action.text : comment)),
+      }));
     case 'addQuestion':
       return state.questions.length >= MAX_QUESTIONS
         ? state
@@ -242,6 +272,12 @@ function messageOf(path: PropertyKey[], code: string): string {
   if (path.at(-2) === 'choices') {
     return tooLong ? '選択肢は100文字までです。' : '選択肢を入れてください。';
   }
+  // コメントは空でもよいので、誤りは2つだけ。改行などは regex（invalid_format）、長さはコードポイントで数える refine（custom）で断られる
+  if (path.at(-2) === 'choiceComments') {
+    return code === 'invalid_format'
+      ? 'コメントに改行やタブは入れられません。'
+      : `コメントは${CHOICE_COMMENT_MAX_LENGTH}字までです。`;
+  }
   if (field === 'correctIndex') {
     return '正解を1つ選んでください。';
   }
@@ -264,10 +300,20 @@ export function errorSummaryOf(errors: DraftErrors): string | null {
 }
 
 /**
- * 1問の中の、フォーカスを移す先。choice は選択肢の欄（0始まりの番号）、correct は正解のまとまりの最初のラジオ。
+ * 1問の中の、フォーカスを移す先。choice は選択肢の欄、comment はそのコメントの欄（どちらも0始まりの番号）、
+ * correct は正解のまとまりの最初のラジオ。comments はコメントの欄を開け閉めするボタン。
  * heading（第N問の見出し）と moveUp・moveDown（上へ・下へ）は、押したボタンが消えるか押せなくなったときの行き先
  */
-export type QuestionField = 'heading' | 'text' | 'correct' | 'limit' | 'moveUp' | 'moveDown' | { choice: number };
+export type QuestionField =
+  | 'heading'
+  | 'text'
+  | 'correct'
+  | 'limit'
+  | 'moveUp'
+  | 'moveDown'
+  | 'comments'
+  | { choice: number }
+  | { comment: number };
 
 /** 編集画面の中の、フォーカスを移す先。問題は位置ではなく key で指し、並べ替えや削除のあとでも同じ問題を指す */
 export type EditorFocus = 'title' | { key: string; field: QuestionField };
@@ -279,6 +325,7 @@ export type EditorFocus = 'title' | { key: string; field: QuestionField };
  *   「この問題を消す」には移さない。Enter を続けて押すと、次の問題まで消えてしまうため
  * - 並べ替えると、React が行の DOM を動かし、中のフォーカスが外れる。動いた問題の押したボタンへ移し直す。
  *   端に着いて押せなくなったら、同じ問題の反対のボタンへ移す
+ * - コメントの欄を開いたら、最初のコメントの欄へ移し、続けて書けるようにする。閉じたら、欄は消えるので開け閉めのボタンへ移す
  * 上限・下限・端の外で何も変わらない操作と、欄に打つ操作は、フォーカスを動かさない
  */
 export function focusAfter(state: QuestionSetDraft, action: EditorAction): EditorFocus | null {
@@ -303,6 +350,13 @@ export function focusAfter(state: QuestionSetDraft, action: EditorAction): Edito
       const lastAfterRemoving = question.choices.length - 2;
       return { key: question.key, field: { choice: Math.min(action.choiceIndex, lastAfterRemoving) } };
     }
+    case 'toggleComments': {
+      const question = state.questions[action.index];
+      if (question === undefined) {
+        return null;
+      }
+      return { key: question.key, field: question.commentsOpen ? 'comments' : { comment: 0 } };
+    }
     case 'moveQuestion': {
       const question = state.questions[action.index];
       const to = action.index + action.offset;
@@ -323,7 +377,7 @@ export function focusAfter(state: QuestionSetDraft, action: EditorAction): Edito
 
 /**
  * 保存を押して誤りが出たときの、フォーカスの行き先。画面の上から最初の誤りの欄を選ぶ。
- * 1問の中では、問題文・選択肢・正解・制限時間の順。正解の誤り（と選択肢の数の誤り）はまとまりの説明なので、最初のラジオへ移す
+ * 1問の中では、問題文・選択肢（とその下のコメント）・正解・制限時間の順。正解の誤り（と選択肢の数の誤り）はまとまりの説明なので、最初のラジオへ移す
  */
 export function firstErrorFocus(draft: QuestionSetDraft, errors: DraftErrors): EditorFocus | null {
   if (errors.title !== undefined) {
@@ -343,9 +397,14 @@ function firstErrorFieldOf(question: QuestionDraft, has: (place: string) => bool
   if (has('text')) {
     return 'text';
   }
-  const choice = question.choices.findIndex((_, choiceIndex) => has(`choices.${choiceIndex}`));
-  if (choice !== -1) {
-    return { choice };
+  // コメントの欄は、その選択肢の欄の下にある。選択肢ごとに、欄・コメントの順に見る
+  for (const choice of question.choices.keys()) {
+    if (has(`choices.${choice}`)) {
+      return { choice };
+    }
+    if (has(`choiceComments.${choice}`)) {
+      return { comment: choice };
+    }
   }
   if (has('correctIndex') || has('choices')) {
     return 'correct';
