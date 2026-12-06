@@ -27,6 +27,11 @@ export const httpErrorSchema = z.object({
     'admin_host',
     /** ホストが持てる数の上限に達していて、もう作れない。問題セットは MAX_QUESTION_SETS_PER_HOST まで（409、所見 A6） */
     'limit_reached',
+    /**
+     * 同じ IP からのログインの開始、または同じホストの書き込みが、短い時間に多すぎる（429、ADR 0017）。
+     * 上限は1分ごとの窓で数えるので、時間をおいてやり直せば通る
+     */
+    'too_many_requests',
     /** GitHub が答えなかった（403・429・5xx・時間切れ・形の違う応答）。時間をおいて入れ直す（502, ADR 0013） */
     'github_unavailable',
   ]),

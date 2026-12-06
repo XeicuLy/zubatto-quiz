@@ -10,6 +10,7 @@ describe('describeApiError', () => {
     [401, 'unauthorized'],
     [404, 'notFound'],
     [409, 'conflict'],
+    [429, 'unavailable'],
     [500, 'unavailable'],
     [502, 'unavailable'],
     [503, 'unavailable'],

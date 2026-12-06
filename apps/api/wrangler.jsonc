@@ -23,6 +23,17 @@
   // database_id は書かない。デプロイと D1 のコマンドは名前で D1 を探す。database_name は変えない（ADR 0005）
   // migrations_dir は drizzle-kit の出力先（drizzle.config.ts の out）と同じ
   "d1_databases": [{ "binding": "DB", "database_name": "zubakui", "migrations_dir": "migrations" }],
+  // 要求の絞り込み（ADR 0017）。数は Cloudflare の拠点ごとの概算で、上限よりかなり多く通ることがある。ちょうどの回数で止まることをあてにせず、桁を抑える値にする。
+  // 上限の値はここだけに書く（src/http/throttle.ts が読む）。env.e2e にも同じ値を書く（tools/docs-check/test/ratelimits.test.ts）。
+  // namespace_id はアカウントの中で数を分け合う単位なので、binding ごとに別の値にする。period は 10 か 60 しか選べない
+  "ratelimits": [
+    // 部屋への接続（/ws/host・/ws/play）。cf-connecting-ip ごと。1つの会場の NAT から 5部屋 × 50名が入り、全員が1回つなぎ直しても通る
+    { "name": "CONNECT_LIMITER", "namespace_id": "35601", "simple": { "limit": 600, "period": 60 } },
+    // ログインの開始（/api/auth/sign-in/*）。cf-connecting-ip ごと。同じ会場のホスト数人が、やり直しても通る
+    { "name": "LOGIN_LIMITER", "namespace_id": "35602", "simple": { "limit": 20, "period": 60 } },
+    // ホストの書き込み（問題セット・部屋・管理者の非 GET）。セッションの user.id ごと。保存は手で押すので、人の速さなら届かない
+    { "name": "WRITE_LIMITER", "namespace_id": "35603", "simple": { "limit": 30, "period": 60 } },
+  ],
   // O1: エラーのログを Workers Logs に残す。Traces は上限を分け合うので使わない（ADR 0005）
   "observability": {
     "enabled": true,
@@ -44,6 +55,12 @@
       // 誤って --remote を付けても、この名前で探して見つからずに止まり、本番の D1 には届かない。本番の名前（zubakui）を直接書くと、
       // --env e2e を付けても本番の D1 を探す。手元のファイルは binding 名と persist の場所で決まり、名前では変わらない
       "d1_databases": [{ "binding": "DB", "database_name": "zubakui-e2e", "migrations_dir": "migrations" }],
+      // ratelimits も引き継がれない。上限は本番と同じにして、E2E が本番の値で断られないことを確かめる。namespace_id は本番と分ける
+      "ratelimits": [
+        { "name": "CONNECT_LIMITER", "namespace_id": "35611", "simple": { "limit": 600, "period": 60 } },
+        { "name": "LOGIN_LIMITER", "namespace_id": "35612", "simple": { "limit": 20, "period": 60 } },
+        { "name": "WRITE_LIMITER", "namespace_id": "35613", "simple": { "limit": 30, "period": 60 } },
+      ],
     },
   },
 }

@@ -7,7 +7,7 @@ import { ApiError } from '@/api/errors';
  * - conflict: ほかの操作とぶつかった（409）
  * - limitReached: 持てる数の上限に達していて、作れない（409 limit_reached、所見 A6）。消せば作れる
  * - offline: 届かなかった（オフライン、DNS、接続の切断）。つながっているかを確かめてから、やり直してもらう
- * - unavailable: サーバーの失敗（5xx）。やり直せば通るかもしれない
+ * - unavailable: サーバーの失敗（5xx）か、書き込みが短い時間に多すぎて断られた（429、ADR 0017）。やり直せば通るかもしれない
  * - other: それ以外（400・403、応答の形の誤りなど）。やり直しても同じ答えが来る
  */
 export type ApiErrorKind =
@@ -28,7 +28,7 @@ export function describeApiError(error: unknown): ApiErrorKind {
     if (error.status === 401) return 'unauthorized';
     if (error.status === 404) return 'notFound';
     if (error.status === 409) return error.code === 'limit_reached' ? 'limitReached' : 'conflict';
-    if (error.status >= 500) return 'unavailable';
+    if (error.status === 429 || error.status >= 500) return 'unavailable';
     return 'other';
   }
   // fetch は、届かなかったとき（オフライン、DNS、接続の切断）に TypeError で失敗する
