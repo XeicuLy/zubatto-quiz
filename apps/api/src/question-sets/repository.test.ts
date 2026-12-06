@@ -224,6 +224,30 @@ describe('ホストごとの問題セットの数の上限（所見 A6）', () =
     expect(await db.select().from(questions)).toEqual([]);
   });
 
+  it('断ったすぐあとに別のタブで1つ消されても、今回は上限で断ったまま null を返す', async () => {
+    await fillSets('alice', MAX_QUESTION_SETS_PER_HOST);
+    const [other] = await db.select({ id: questionSets.id }).from(questionSets).limit(1);
+    // batch が終わった直後に、別の要求が alice のセットを1つ消す。断った理由は、あとから数え直さず batch の中で決める
+    const racingDb = new Proxy(db, {
+      get(target, property, receiver) {
+        if (property !== 'batch') {
+          return Reflect.get(target, property, receiver);
+        }
+        return async (...args: Parameters<typeof db.batch>) => {
+          try {
+            return await target.batch(...args);
+          } finally {
+            await target.delete(questionSets).where(eq(questionSets.id, other!.id));
+          }
+        };
+      },
+    });
+
+    expect(await createQuestionSet(racingDb, { ownerId: 'alice', input })).toBeNull();
+    expect(await countOf('alice')).toBe(MAX_QUESTION_SETS_PER_HOST - 1);
+    expect(await db.select().from(questions)).toEqual([]);
+  });
+
   it('数えるのはホストごと。ほかのホストが上限でも、自分は作れる', async () => {
     await fillSets('mallory', MAX_QUESTION_SETS_PER_HOST);
 

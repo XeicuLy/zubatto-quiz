@@ -73,9 +73,9 @@ export async function getQuestionSet(db: Db, owned: OwnedSet): Promise<StoredQue
  * ホストがすでに MAX_QUESTION_SETS_PER_HOST 個持っていたら、作らずに null を返す（所見 A6）。
  *
  * 数えてから INSERT する2つの文に分けると、その間に同じホストの別の要求が入り、どちらも「まだ空いている」と数えて上限を超える。
- * そこで、数えるのを同じ batch の中に入れる。セットを入れた直後に、上限を超えていればそのセットを消す。
- * 消すと続く問題の INSERT が外部キーで断られ、batch 全体が取り消される。D1 は batch を順に1つずつ流すので、間に別の要求は入らない。
- * batch は失敗の理由を返さないので、失敗したら数え直し、上限なら null、そうでなければその失敗を投げる
+ * そこで、数えるのを同じ batch の最後の文に入れる。セットと問題を入れたあとで、上限を超えていればそのセットを消す（問題は cascade で消える）。
+ * D1 は batch を順に1つずつ1つのトランザクションで流すので、間に別の要求は入らない。
+ * 上限でも batch は成功し、消した行が返ったかどうかで断ったと分かる。あとから数え直すと、その間に消されたときに理由を取り違える
  */
 export async function createQuestionSet(
   db: Db,
@@ -83,22 +83,25 @@ export async function createQuestionSet(
 ): Promise<{ id: string } | null> {
   // 問題の set_id に使うので、id は D1 ではなくここで作る
   const id = crypto.randomUUID();
-  const countOwned = () => db.$count(questionSets, eq(questionSets.ownerId, ownerId));
-  try {
-    await db.batch([
-      db.insert(questionSets).values({ id, ownerId, title: input.title }),
-      // 「数えてから入れる」INSERT … SELECT は drizzle では全列を選ぶ必要があり、D1 の batch は生の SQL（db.run）を受け付けない。
-      // そこで、入れたあとで数え、上限を超えた分を消す。いま入れたセットを数に含むので、比べるのは「より多い」
-      db.delete(questionSets).where(and(eq(questionSets.id, id), gt(countOwned(), MAX_QUESTION_SETS_PER_HOST))),
-      ...insertQuestions(db, id, input.questions),
-    ]);
-  } catch (error) {
-    if ((await countOwned()) >= MAX_QUESTION_SETS_PER_HOST) {
-      return null;
-    }
-    throw error;
-  }
-  return { id };
+  // 「数えてから入れる」INSERT … SELECT は drizzle では全列を選ぶ必要があり、D1 の batch は生の SQL（db.run）を受け付けない。
+  // そこで、入れたあとで数え、上限を超えた分を消す。いま入れたセットを数に含むので、比べるのは「より多い」
+  const removeIfOverLimit = db
+    .delete(questionSets)
+    .where(
+      and(
+        eq(questionSets.id, id),
+        gt(db.$count(questionSets, eq(questionSets.ownerId, ownerId)), MAX_QUESTION_SETS_PER_HOST),
+      ),
+    )
+    .returning({ id: questionSets.id });
+  const results = await db.batch([
+    db.insert(questionSets).values({ id, ownerId, title: input.title }),
+    ...insertQuestions(db, id, input.questions),
+    removeIfOverLimit,
+  ]);
+  // 最後の文の結果。batch の型は、問題の INSERT の数が決まらないので、どの文の結果かを位置から絞れない
+  const removed = results.at(-1) as Awaited<typeof removeIfOverLimit>;
+  return removed.length > 0 ? null : { id };
 }
 
 /**
