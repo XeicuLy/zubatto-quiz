@@ -76,6 +76,7 @@
 | [0016](adr/0016-do-not-keep-host-personal-data.md)          | ホストの個人情報は D1 に持たず、ホストを外したら user の行ごと消す                                            | accepted                                                                                                   |
 | [0017](adr/0017-throttle-in-api-worker.md)                  | 要求の絞り込みと HTTP の守りは API の Worker に置き、守れない Workers のリクエストの枠は受け入れる            | accepted                                                                                                   |
 | [0018](adr/0018-list-open-rooms-in-d1.md)                   | ホストの部屋の一覧を D1 に持ち、部屋の状態は部屋の DO に尋ねる                                                | accepted                                                                                                   |
+| [0019](adr/0019-keep-separate-tools-without-vite-plus.md)   | Vite+ は採らず、vite・vitest・oxlint・oxfmt を別々に固定したままにする                                        | accepted                                                                                                   |
 
 ## 用語集
 
