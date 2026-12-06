@@ -33,6 +33,31 @@ API の全体にかける守りは、`http/guards.ts` の `apiGuards` の1か所
 - 非 GET の `Origin` を求めるので、curl などで手で書き込みを試すときは `Origin` を付ける。テストも、ログインしていないことを確かめる要求に `Origin` を付ける
 - 静的ファイル（画面）のヘッダーは `apps/web/public/_headers` が付ける（[frontend.md](frontend.md#静的ファイルのヘッダー)）。`_headers` は Worker の応答に効かないので、API の応答のヘッダーはここで付ける
 
+## 要求の絞り込み
+
+DO を呼ぶ前と D1 に書く前に、短い時間に多すぎる要求を API の Worker で断る（[ADR 0017](../adr/0017-throttle-in-api-worker.md) の G1・K1）。数えるのは Workers の Rate Limiting binding で、`http/throttle.ts` が3つの middleware を持つ。上限の値は `wrangler.jsonc` の `ratelimits` にだけ書く（コードには書かない）。
+
+| middleware            | 置き場所                                                                                                 | 鍵                | 上限（60秒） | 断ったら                                       |
+| --------------------- | -------------------------------------------------------------------------------------------------------- | ----------------- | ------------ | ---------------------------------------------- |
+| `throttleConnections` | `routes/ws.ts` の `requireSameOrigin`・`requireUpgrade` のあと、`requireRoom` の前                       | `connect:<IP>`    | 600          | `refuseConnection('connection_limit')` で 4503 |
+| `throttleLogin`       | `index.ts` の `app.use('/auth/sign-in/*')`。`apiGuards` のあと、Better Auth の手前                       | `login:<IP>`      | 20           | JSON の 429 `too_many_requests`                |
+| `throttleHostWrites`  | `question-sets`・`rooms`・`admin-hosts` の `.use()` の最後（`requireHost` のあと）。GET・HEAD は数えない | `write:<user.id>` | 30           | JSON の 429 `too_many_requests`                |
+
+- IP は `cf-connecting-ip` だけを読む。ブラウザが自分で付けると Cloudflare の入口が断るので偽れないが、`x-forwarded-for` は偽の値がそのまま届く（#342）。無い要求（テストと、`vite dev`）は `unknown` の1つの鍵でまとめて数え、絞り込みを外さない。`e2e:serve` では miniflare が `127.0.0.1` を付ける
+- 部屋への接続は、Cookie を読む前、DO の stub を作る前に数える。断った接続は DO に届かないので、DO の要求も alarm の書き込みも使わない。HTTP の 429 で断るとブラウザには 1006 にしか見えないので、受け入れてから閉じる（[WebSocket の入口](#websocket-の入口)）。`connection_limit` は部屋の本数の上限と同じ code で、端末は一時的な断りとしてつなぎ直す
+- 部屋への接続の 600 は、1つの会場の NAT から5部屋の回答者とホストが入り、全員が1回つなぎ直しても通る値。`tools/docs-check/test/ratelimits.test.ts` が、これと `env.e2e` の値が本番と同じことを確かめる
+- ホストの書き込みは IP より狭いホストごとに数え、同じ会場のほかのホストを巻き込まない。断る要求も `requireHost` で D1 を数行読むが、書く前に止まる。`.use()` の最後に足したので、`.use(csrf(), requireHost)` と `requireAdmin` の順は変わらない
+- 本番の数は拠点ごとの概算で、上限よりかなり多く通る（#342）。上限は「桁を抑える値」で、ちょうどの回数はあてにしない。抑えるのは枠が尽きる速さで、1日の枠そのものと Workers のリクエストの枠は守れない（[脅威モデル](../security/threat-model.md#workers-free-の1日10万リクエストの枠)）。気付いたときの手順は [event-abuse.md](../runbooks/event-abuse.md)
+- 鍵（IP と user.id）はログに出さない
+- `RateLimiter`（`limit({ key })`）は binding の `RateLimit` に合う形で、middleware は要求のたびに `c.env` から読む。binding が無料プランで使えなくなったら、isolate の中で数える部品を同じ形で作って差し替える（今は作らない）
+- 429 の JSON は `httpErrorSchema` の `too_many_requests` で、`openapi.json` の非 GET の操作に `TooManyRequests` として書く（Go 版との約束。上限の値は約束に含めない）。画面は `describeApiError` で `unavailable`（やり直せば通る）に分ける
+
+テストは次のように分ける（[testing.md](testing.md#workers-のテスト)）。
+
+- `src/http/throttle.test.ts`: 偽の limiter（`test/fake-limiter.ts` の `fakeLimiter`）を `fetchWithBindings` で env に差し替え、ちょうどの回数で断ること、DO の stub を作る前に断ること、鍵の形、数えない要求を確かめる。1つの IP から5部屋 × 50名が入っても断られないことは、本物の binding で確かめる（通ることは、窓の境目をまたいでも揺れない）
+- `test/throttle-routes.test.ts`: `app.routes` の `/api/auth/*` を除く非 GET の操作がすべて 429 を返し、`/ws/` の入口がすべて 4503 で閉じることを確かめる。ルートを足しても付け忘れない
+- vitest-plugin の binding は miniflare が時計に合わせた窓で厳密に数える（1.10.2 で、同じ鍵の22回のうちちょうど20回が通った。2026-12-06 に確かめた）。テストは同じ3人のホストで1分に何十回も書き込むので、`vitest.config.ts` で `WRITE_LIMITER` の上限だけを上げる。部屋への接続とログインの開始は `wrangler.jsonc` の値のまま動く
+
 ## 問題セットと部屋を作る
 
 - 問題セットは D1 に置き、`owner_id` で持ち主ごとに分ける（[ADR 0002](../adr/0002-question-set-storage-and-room-handoff.md)）。D1 を読み書きする層は、どれも `owner_id` を必須の引数に取る
@@ -86,7 +111,7 @@ API の全体にかける守りは、`http/guards.ts` の `apiGuards` の1か所
 
 - 入口は2つある。ホストは `/api/rooms/:roomId/ws/host`、回答者は `/api/rooms/:roomId/ws/play` からつなぐ
 - ホストの WebSocket の入口は、`Origin` を確かめ、cookie のセッションから `ownerId` を引いて DO へ渡す
-- `routes/ws.ts` は次の順に確かめる。`Origin` が `new URL(c.req.url).origin` と同じか（違えば 403。ないときも 403 で、cookie を読む前に断る）、`Upgrade` があるか（なければ 426）、部屋の ID が小文字の16進64文字で `idFromString` に通るか（通らなければ `refuseConnection('room_not_found')` で 4404）。ホストの入口は、そのあとで `requireHost` を通す
+- `routes/ws.ts` は次の順に確かめる。`Origin` が `new URL(c.req.url).origin` と同じか（違えば 403。ないときも 403 で、cookie を読む前に断る）、`Upgrade` があるか（なければ 426）、IP ごとの接続の数が上限の中か（超えたら 4503。[要求の絞り込み](#要求の絞り込み)）、部屋の ID が小文字の16進64文字で `idFromString` に通るか（通らなければ `refuseConnection('room_not_found')` で 4404）。ホストの入口は、そのあとで `requireHost` を通す
 - Worker は、ブラウザのリクエストをそのまま DO へ渡さない。`room/connections.ts` の `roomRequest` が、`Upgrade` と、ホストなら内部用の持ち主のヘッダーだけを持つ新しいリクエストを作る。そのため cookie や偽の持ち主のヘッダーは DO に届かない
 - `index.ts` は `wsRoutes` を `roomRoutes` より先に登録する。`roomRoutes` の `csrf()` と `requireHost` が `/api/rooms/*` 全体にかかるため。順番を入れ替えると、回答者の入口が 401 になってテストが落ちる
 - DO の `fetch` は同期で動く。初期化されていない部屋と、持ち主でないホストには、4404 `room_not_found` で閉じる（`refuseConnection`）。これは `ended_at` より先に確かめるので、ほかのホストの部屋は、HTTP API の 404 と同じく、ない部屋に見える（S1）

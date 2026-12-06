@@ -51,6 +51,8 @@ D1 の動きは D1 の FAQ に書かれている。Durable Objects の1日ごと
 
 エラーの中身は、Workers Logs（ダッシュボードの各 Worker の Logs）で見る（O1）。
 
+数が本番の人数に比べて桁違いに多く、外から送り続けられていそうなときは、[event-abuse.md](event-abuse.md) で、どこから来ているかを見て、減っている枠ごとに止めるものを選ぶ。
+
 ## 止める
 
 止めるときは Worker を消す（ADR 0001）。次の順に、画面の Worker から消す。API の Worker を先に消そうとすると、画面の Worker が Service binding で使っていると wrangler が警告し、それでも消すかを聞かれる。

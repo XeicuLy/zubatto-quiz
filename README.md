@@ -107,6 +107,7 @@ make loadtest       # O2 のボット（先に make e2e-serve と、環境変数
 | [host-allowlist.md](docs/runbooks/host-allowlist.md)       | ホストを足す・外す（取り消す）                                                |
 | [host-data.md](docs/runbooks/host-data.md)                 | 前からあるホストの行を保存の規則にそろえる・データを消してほしいと頼まれた    |
 | [stop-and-usage.md](docs/runbooks/stop-and-usage.md)       | 本番の前後に使用量を確かめる・すぐに止める                                    |
+| [event-abuse.md](docs/runbooks/event-abuse.md)             | 外から送り続けられて無料枠が速く減っている・要求の絞り込みの上限を変える      |
 | [logs.md](docs/runbooks/logs.md)                           | 本番中と本番のあとにエラーのログを見る・手元に残す（O1）                      |
 | [branch-protection.md](docs/runbooks/branch-protection.md) | main と `v*` のタグのルールセットを見る・作り直す・一時的に止める             |
 | [release.md](docs/runbooks/release.md)                     | 版の上がり方・CHANGELOG の PR をマージする・GitHub App を作る・鍵を入れ替える |
