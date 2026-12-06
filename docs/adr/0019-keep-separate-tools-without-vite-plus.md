@@ -8,7 +8,7 @@ accepted
 
 Vite+（npm の `vite-plus`、コマンドは `vp`）は、vite・vitest・oxlint・oxfmt などを1つの版にまとめて同梱し、dev・build・test・lint・fmt を `vp` 1つで動かす道具。npm の記録では 1.0.0 が 2026-09-28 に出て、最新は 2026-12-03 の 1.9.0（2026-12-06 に確かめた）。ライセンスは MIT で、作っている VoidZero は Cloudflare に入った。
 
-この repo は今、vite・vitest・oxlint・oxfmt を別々に入れ、`saveExact` で版を固定している。lint は `.oxlintrc.json`、整形は `.oxfmtrc.json` に書き、層の柵（`oxlint-layers.test.ts`）と Tailwind の class の並べ替えを任せている。1つの Vite で画面と API の Worker を作り（ADR 0006）、`vitest.config.ts` は Cloudflare のプラグインを読まないように `vite.config.ts` と分けている。
+この repo は今、vite・vitest・oxlint・oxfmt を別々に入れ、`saveExact` で版を固定している。lint は `.oxlintrc.json`、整形は `.oxfmtrc.json` に書き、層の柵（`oxlint-layers.test.ts`）と Tailwind の class の並べ替えを任せている。1つの Vite で画面と API の Worker を作り（ADR 0006）、web の `vitest.config.ts` は Cloudflare のプラグインを読まないように `vite.config.ts` と分けている（api の `vitest.config.ts` は、Workers のテストに `@cloudflare/vitest-plugin` を使う）。
 
 `vp migrate` は、`vite` そのものを `@voidzero-dev/vite-plus-core` に差し替え、vitest の import と、lint・整形の設定の置き場も変える。文書を読むだけでは相性を決められないので、使い捨てのブランチで試した（#449）。
 
@@ -55,7 +55,7 @@ V2 の形（`vite` は差し替えず、`vp lint`・`vp fmt`・`vp test` だけ�
 
 ## Decision Outcome
 
-採用する選択肢: 「V1. 採らない」。理由: 1.9.0 が同梱する版は今と同じで、採っても検査は何も変わらず（DD5）、速さはむしろ落ちた。その一方で、V3 は本番の2つの Worker を作る `vite` を別のパッケージに替え（DD2）、oxlint や vitest の版を上げる順番を vite-plus のリリースに預けることになる（DD4）。V2 は、試した形で DD1 を満たさなかった。
+採用する選択肢: 「V1. 採らない」。理由: 1.9.0 が同梱する版は今と同じなので、採っても検査の中身（ルール・テスト・ビルド）は増えず（DD5）、速さはむしろ落ちた。移行したままでは lint が347件、docs-check が6件で落ち、手で直したあとにようやく今と同じ結果になった。その一方で、V3 は本番の2つの Worker を作る `vite` を別のパッケージに替え（DD2）、oxlint や vitest の版を上げる順番を vite-plus のリリースに預けることになる（DD4）。V2 は、試した形で DD1 を満たさなかった。
 
 |     | V1 採らない            | V2 lint・fmt・test だけ                                                                                                  | V3 全面                                                                                                                                                                          |
 | --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
