@@ -42,6 +42,7 @@
 回答者の秘密は localStorage に置く（[ADR 0004](../adr/0004-player-identification-and-reconnection.md)）。XSS が起きると、HttpOnly の cookie にしても、開いている WebSocket から本人として回答できてしまう。そのため、ここでは HttpOnly のかわりに、XSS そのものを起こさない対策で守る。
 
 - CSP は `script-src 'self'` で、`apps/web/public/_headers` に書く。`apps/web/index.html` には、インラインのスクリプト・スタイル・イベントハンドラを置かない。`test/static-files.test.ts` が両方のファイルを確かめる
+- `index.html` に書いたコメント（`<!-- -->`）は、`vite build` で消える（#448）。Vite は JS と CSS を minify するが HTML はしないので、そのままだと設計のメモがブラウザの Elements に出る。`strip-html-comments.ts` のプラグインが、Vite が `<script>` と `<link>` を差し込んだあとの HTML（`transformIndexHtml` の `order: 'post'`）から、コメントだけの行を行ごと消す。元の `index.html` のコメントは残し、`vite dev` では消さない（`apply: 'build'`）。`test/strip-html-comments.test.ts` が関数を、E2E の `csp.spec.ts` が `/` の応答の本文を確かめる
 - `_headers` が効くのは `vite build`/`vite preview`/デプロイだけで、`vite dev` では効かない。Worker の応答（`/api/*`）にも効かない。API の応答の `nosniff` と `no-store` は、API の Worker が付ける（[backend.md](backend.md#http-の守り)）
 - 問題文もただの文字列として扱う。F5 は Markdown だったが、改行だけに変えた（#44）。`question.text` は JSX の文字としてそのまま描き、Markdown として読んだり、改行で `<br>` に分けたりしない。こうすると、利用者の入力が要素になることはない
 - 改行は、`question.text` を出す要素にすべて付けた `whitespace-pre-line` で見せる。これは空白と改行の見せ方を決める CSS で、XSS を防ぐのは上の「文字のまま描く」ほう
@@ -52,7 +53,7 @@
 本番の URL は公開されているが、検索から部屋の参加画面やログイン画面に来ても使い道がない。そのため、全ページを noindex にする（#284）。
 
 - `apps/web/public/_headers` の `/*` に `X-Robots-Tag: noindex, nofollow` を書く。CSP と同じブロックなので、静的アセットの応答すべて（ない URL に返す SPA の `index.html`、画像、JS、CSS）に付く。`/*` のブロックを2つに分けない。`test/static-files.test.ts` は `/*` の行で分けて読んでいる
-- `apps/web/index.html` にも `<meta name="robots" content="noindex, nofollow" />` を書く。ヘッダーを読まない経路への保険
+- `apps/web/index.html` にも `<meta name="robots" content="noindex, nofollow" />` を書く。ヘッダーを読まない経路への保険。そう書いたコメントは、ビルドで消える（[XSS を防ぐ](#xss-を防ぐ)）
 - `/api/*` は Worker の応答なので `_headers` が付かない（ADR 0006）。API は JSON と WebSocket だけで、ページとして載ることはないので、付けない
 - `robots.txt` の `Disallow: /` は使わない。クロールを止めると、クローラーが noindex を読めなくなり、ほかのサイトからのリンクで URL だけ載ることがある。`public/robots.txt` がないことも `test/static-files.test.ts` が確かめる
 - `vite dev` では `_headers` が効かない。確かめるときは `e2e:serve` に `curl -sI` を送る

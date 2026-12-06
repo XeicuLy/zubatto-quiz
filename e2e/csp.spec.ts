@@ -27,6 +27,17 @@ test('ルートのタイトルを HeadContent が出しても、CSP の違反は
   expect(violations).toEqual([]);
 });
 
+// Vite は HTML を minify しないので、index.html の設計のメモはプラグイン（apps/web/strip-html-comments.ts）で消す。
+// DOM ではなく応答の本文を見る（Comment ノードは locator で数えられない）
+test('ビルドした index.html は、HTML のコメントを持たない', async ({ request }) => {
+  const response = await request.get('/');
+
+  expect(response.ok()).toBe(true);
+  const html = await response.text();
+  expect(html).toContain('<div id="app"></div>');
+  expect(html).not.toContain('<!--');
+});
+
 // 使い方の画像は、同じオリジンのハッシュ付きの URL で配る（assetsInlineLimit: 0）。data: に埋め込むと default-src 'self' に止められる
 test('使い方のページは、画像をすべて同じオリジンから読み込み、CSP の違反を出さない', async ({ context, page }) => {
   const violations = collectCspViolations(context);
