@@ -199,7 +199,7 @@
       },
       "post": {
         "operationId": "createQuestionSet",
-        "summary": "問題セットを作る（F4）",
+        "summary": "問題セットを作る（F4）。1人のホストが持てるのは 50 個まで",
         "requestBody": {
           "required": true,
           "content": {
@@ -230,6 +230,16 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "すでに 50 個持っている（limit_reached）。同時に作っても上限を超えない。消せばまた作れる",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
@@ -767,6 +777,7 @@
               "not_found",
               "already_exists",
               "admin_host",
+              "limit_reached",
               "github_unavailable"
             ]
           }

@@ -8,7 +8,7 @@ import { describeApiError } from './api-error';
 interface ActionErrorProps {
   /** 投げられた値。ルートの errorComponent の error は unknown なので、そのまま渡せる */
   error: unknown;
-  /** 5xx・409・そのほかのときの文。「保存できませんでした。もう一度押してください。」のように、やり直し方まで書く */
+  /** 5xx・409（limit_reached を除く）・そのほかのときの文。「保存できませんでした。もう一度押してください。」のように、やり直し方まで書く */
   failed: ReactNode;
   /** 401 の文と導線。省くと「ログインが切れました。ログインし直す」で、同じタブの /login へ移る */
   unauthorized?: ReactNode;
@@ -16,6 +16,8 @@ interface ActionErrorProps {
   offline?: ReactNode;
   /** 404 の文。省くと failed を出す。404 で何も出さない（一覧から行が消える）なら、呼ぶ側がこの部品を描かない */
   notFound?: ReactNode;
+  /** 持てる数の上限に達した（409 limit_reached）ときの文。何を消せば作れるかまで書く。省くと failed を出す */
+  limitReached?: ReactNode;
   /** 置く場所の class（ボタンの下へ回す order-last w-full など） */
   className?: string;
 }
@@ -32,7 +34,14 @@ export function ActionError({ className, ...messages }: ActionErrorProps) {
   );
 }
 
-function messageOf({ error, failed, unauthorized, offline, notFound }: Omit<ActionErrorProps, 'className'>): ReactNode {
+function messageOf({
+  error,
+  failed,
+  unauthorized,
+  offline,
+  notFound,
+  limitReached,
+}: Omit<ActionErrorProps, 'className'>): ReactNode {
   switch (describeApiError(error)) {
     case 'unauthorized':
       return (
@@ -46,6 +55,8 @@ function messageOf({ error, failed, unauthorized, offline, notFound }: Omit<Acti
       return offline ?? '通信できませんでした。つながっているか確かめてから、もう一度押してください。';
     case 'notFound':
       return notFound ?? failed;
+    case 'limitReached':
+      return limitReached ?? failed;
     case 'conflict':
     case 'unavailable':
     case 'other':

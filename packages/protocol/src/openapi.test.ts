@@ -61,7 +61,7 @@ describe('buildOpenApiDocument', () => {
     expect(statusesOf('/api/admin/hosts', 'post')).toEqual(['201', '400', '401', '403', '404', '409', '413', '502']);
     expect(statusesOf('/api/admin/hosts/{githubUserId}', 'delete')).toEqual(['204', '401', '403', '404', '409', '413']);
     expect(statusesOf('/api/question-sets', 'get')).toEqual(['200', '401']);
-    expect(statusesOf('/api/question-sets', 'post')).toEqual(['201', '400', '401', '403', '413']);
+    expect(statusesOf('/api/question-sets', 'post')).toEqual(['201', '400', '401', '403', '409', '413']);
     expect(statusesOf('/api/question-sets/{id}', 'get')).toEqual(['200', '401', '404']);
     expect(statusesOf('/api/question-sets/{id}', 'put')).toEqual(['204', '400', '401', '403', '404', '413']);
     expect(statusesOf('/api/question-sets/{id}', 'delete')).toEqual(['204', '401', '403', '404', '413']);

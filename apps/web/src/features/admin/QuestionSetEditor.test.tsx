@@ -1,6 +1,6 @@
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { QuestionSetDetail } from '@zubatto-quiz/protocol';
+import { MAX_QUESTION_SETS_PER_HOST, type QuestionSetDetail } from '@zubatto-quiz/protocol';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createAppRouter } from '@/router';
@@ -527,6 +527,32 @@ describe('問題セットを作る（F4・F7）', () => {
     expect(await screen.findByRole('heading', { level: 3, name: '書き終えた問題セット' })).toBeInTheDocument();
     expect(within(toasts()).getByText('「書き終えた問題セット」を作りました')).toBeVisible();
     expect(api.requestsTo('POST', '/api/question-sets')).toHaveLength(1);
+  });
+
+  it('上限まで持っているホストが作ろうとすると、上限の文と、別のタブで一覧を開くリンクを出し、下書きのまま留まる（所見 A6）', async () => {
+    const full = Array.from({ length: MAX_QUESTION_SETS_PER_HOST }, (_, i) => ({
+      id: `00000000-0000-4000-9000-${String(i).padStart(12, '0')}`,
+      title: `問題セット${i + 1}`,
+      questionCount: 1,
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    }));
+    const api = stubFakeApi({ questionSets: full });
+    const { router } = await openEditor(NEW_PATH);
+    await screen.findByLabelText('問題セットの名前');
+    fillNewSet('51個目の問題セット');
+
+    fireEvent.click(saveButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      `問題セットは${MAX_QUESTION_SETS_PER_HOST}個までしか作れません。別のタブで一覧を開いて、使わない問題セットを消してから、もう一度保存してください。`,
+    );
+    const link = screen.getByRole('link', { name: '別のタブで一覧を開いて' });
+    expect(link).toHaveAttribute('href', '/admin');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener');
+    expect(api.requestsTo('POST', '/api/question-sets')).toHaveLength(1);
+    expect(router.state.location.pathname).toBe(NEW_PATH);
+    expect(screen.getByLabelText('問題セットの名前')).toHaveValue('51個目の問題セット');
   });
 
   it('何か打ったら、作る前に離れようとすると確かめる', async () => {

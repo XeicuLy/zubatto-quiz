@@ -8,7 +8,7 @@ import {
 } from './http/question-sets.ts';
 import { createRoomRequestSchema, createRoomResponseSchema, listRoomsResponseSchema } from './http/rooms.ts';
 import { toDef } from './json-schema.ts';
-import { questionSetSchema } from './question-set.ts';
+import { MAX_QUESTION_SETS_PER_HOST, questionSetSchema } from './question-set.ts';
 
 type Ref = { $ref: string };
 type Operation = {
@@ -162,7 +162,7 @@ export function buildOpenApiDocument() {
       },
       post: {
         operationId: 'createQuestionSet',
-        summary: '問題セットを作る（F4）',
+        summary: `問題セットを作る（F4）。1人のホストが持てるのは ${MAX_QUESTION_SETS_PER_HOST} 個まで`,
         requestBody: requestBody('QuestionSetInput'),
         'x-body-limit-bytes': BODY_LIMIT_BYTES.questionSet,
         responses: {
@@ -170,6 +170,10 @@ export function buildOpenApiDocument() {
           '400': response('BadRequest'),
           '401': response('Unauthorized'),
           '403': response('Forbidden'),
+          '409': {
+            description: `すでに ${MAX_QUESTION_SETS_PER_HOST} 個持っている（limit_reached）。同時に作っても上限を超えない。消せばまた作れる`,
+            content: jsonBody('HttpError'),
+          },
           '413': response('PayloadTooLarge'),
         },
       },

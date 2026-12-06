@@ -1,5 +1,5 @@
-import type { Question, QuestionSet } from '@zubatto-quiz/protocol';
-import { and, asc, desc, eq, getTableColumns } from 'drizzle-orm';
+import { MAX_QUESTION_SETS_PER_HOST, type Question, type QuestionSet } from '@zubatto-quiz/protocol';
+import { and, asc, desc, eq, getTableColumns, gt } from 'drizzle-orm';
 
 import type { Db } from '@/db';
 import { questions, questionSets } from '@/db/schema';
@@ -68,18 +68,40 @@ export async function getQuestionSet(db: Db, owned: OwnedSet): Promise<StoredQue
   };
 }
 
-/** セットを作り、id を返す。セットと問題は1つの batch（D1 の1トランザクション）で書くので、途中で失敗しても半端に残らない */
+/**
+ * セットを作り、id を返す。セットと問題は1つの batch（D1 の1トランザクション）で書くので、途中で失敗しても半端に残らない。
+ * ホストがすでに MAX_QUESTION_SETS_PER_HOST 個持っていたら、作らずに null を返す（所見 A6）。
+ *
+ * 数えてから INSERT する2つの文に分けると、その間に同じホストの別の要求が入り、どちらも「まだ空いている」と数えて上限を超える。
+ * そこで、数えるのを同じ batch の最後の文に入れる。セットと問題を入れたあとで、上限を超えていればそのセットを消す（問題は cascade で消える）。
+ * D1 は batch を順に1つずつ1つのトランザクションで流すので、間に別の要求は入らない。
+ * 上限でも batch は成功し、消した行が返ったかどうかで断ったと分かる。あとから数え直すと、その間に消されたときに理由を取り違える
+ */
 export async function createQuestionSet(
   db: Db,
   { ownerId, input }: Owner & { input: QuestionSet },
-): Promise<{ id: string }> {
+): Promise<{ id: string } | null> {
   // 問題の set_id に使うので、id は D1 ではなくここで作る
   const id = crypto.randomUUID();
-  await db.batch([
+  // 「数えてから入れる」INSERT … SELECT は drizzle では全列を選ぶ必要があり、D1 の batch は生の SQL（db.run）を受け付けない。
+  // そこで、入れたあとで数え、上限を超えた分を消す。いま入れたセットを数に含むので、比べるのは「より多い」
+  const removeIfOverLimit = db
+    .delete(questionSets)
+    .where(
+      and(
+        eq(questionSets.id, id),
+        gt(db.$count(questionSets, eq(questionSets.ownerId, ownerId)), MAX_QUESTION_SETS_PER_HOST),
+      ),
+    )
+    .returning({ id: questionSets.id });
+  const results = await db.batch([
     db.insert(questionSets).values({ id, ownerId, title: input.title }),
     ...insertQuestions(db, id, input.questions),
+    removeIfOverLimit,
   ]);
-  return { id };
+  // 最後の文の結果。batch の型は、問題の INSERT の数が決まらないので、どの文の結果かを位置から絞れない
+  const removed = results.at(-1) as Awaited<typeof removeIfOverLimit>;
+  return removed.length > 0 ? null : { id };
 }
 
 /**
