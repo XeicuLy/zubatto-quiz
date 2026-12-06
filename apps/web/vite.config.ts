@@ -6,6 +6,7 @@ import { defineConfig } from 'vite';
 
 import { apiWorker } from './api-worker.ts';
 import { reactCompiler } from './react-compiler.ts';
+import { stripHtmlComments } from './strip-html-comments.ts';
 
 /** E2E のローカルの D1 と DO の置き場所。package.json の e2e:serve が、毎回空にしてからマイグレーションを当てる */
 const E2E_STATE_PATH = '.wrangler/e2e';
@@ -27,6 +28,8 @@ export default defineConfig(({ command, mode, isPreview }) => ({
       auxiliaryWorkers: [apiWorker({ command, isPreview })],
       persistState: mode === 'e2e' ? { path: E2E_STATE_PATH } : true,
     }),
+    // ビルドした index.html から HTML のコメントを消す。Vite は HTML を minify しないので、設計のメモが Elements に出てしまう
+    stripHtmlComments(),
   ],
   // @/ はこのアプリの src/（ADR 0007）。alias ではなく、import する側のファイルに一番近い tsconfig の paths で解決する。
   // この Vite は API の Worker（auxiliaryWorkers）も作るので、alias で @ を apps/web/src に向けると、API の @/ まで web を指してしまう
