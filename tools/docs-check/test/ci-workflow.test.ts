@@ -23,11 +23,16 @@ type Job = {
   'timeout-minutes'?: number;
   steps?: Step[];
 };
-type Workflow = { permissions?: Record<string, string>; env?: Record<string, string>; jobs: Record<string, Job> };
+type Workflow = {
+  on?: Record<string, unknown>;
+  permissions?: Record<string, string>;
+  env?: Record<string, string>;
+  jobs: Record<string, Job>;
+};
 
 const ciWorkflow = parse(readRepoFile('.github/workflows/ci.yaml')) as Workflow;
-const storybookText = readRepoFile('.github/workflows/storybook.yaml');
-const storybookWorkflow = parse(storybookText) as Workflow;
+const storybookWorkflow = parse(readRepoFile('.github/workflows/storybook.yaml')) as Workflow;
+const auditWorkflow = parse(readRepoFile('.github/workflows/audit.yaml')) as Workflow;
 const workflowFiles = readdirSync(new URL('../../../.github/workflows/', import.meta.url)).filter((file) =>
   /\.ya?ml$/.test(file),
 );
@@ -37,15 +42,19 @@ const cacheSteps = (steps: Step[]) => steps.filter(({ uses }) => uses?.startsWit
 const indexOfRun = (steps: Step[], pattern: RegExp) => steps.findIndex(({ run }) => pattern.test(run ?? ''));
 
 /**
- * run: の中に ${{ }} で直接埋め込んだ、利用者が書ける値（PR の題名、コミットのメッセージ、ブランチ名など）を返す。
- * Actions は ${{ }} をシェルに渡す前に文字列として埋め込むので、題名に `"; curl ... #` と書かれると、そのまま命令として動く
+ * run: の中に ${{ }} で直接埋め込んだ式を、値を問わずすべて返す。
+ * Actions は ${{ }} をシェルに渡す前に文字列として埋め込むので、題名に `"; curl ... #` と書かれると、そのまま命令として動く。
+ * 利用者が書ける値（github.event.* や github.head_ref）だけを止めると、step の出力や needs の outputs を通って届く題名を見落とす。
+ * 式がどこから来たかをテストで見分けるのはやめ、すべて env: で渡して "$NAME" で読む決まりにする
  */
-function untrustedExpressionsInRun(text: string): string[] {
+function expressionsInRun(text: string): string[] {
   const jobs = Object.values((parse(text) as Workflow).jobs);
-  return jobs
-    .flatMap(({ steps }) => (steps ?? []).map(({ run }) => run ?? ''))
-    .flatMap((run) => [...run.matchAll(/\$\{\{([^}]*)\}\}/g)].map(([, body = '']) => body.trim()))
-    .filter((body) => /\bgithub\.(event|head_ref)\b/.test(body));
+  return (
+    jobs
+      .flatMap(({ steps }) => (steps ?? []).map(({ run }) => run ?? ''))
+      // 式の中の文字列（format('{0}', …)）に } が入ることがあるので、[^}] ではなく、最初の }} までを最短で読む
+      .flatMap((run) => [...run.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].map(([, body = '']) => body.trim()))
+  );
 }
 
 /**
@@ -89,25 +98,48 @@ function playwrightCommandsThatRun(hit: boolean): string[] {
     .filter((line) => /\bplaywright install/.test(line));
 }
 
-describe('untrustedExpressionsInRun', () => {
+describe('expressionsInRun', () => {
   it.each([
-    ['PR の題名を埋め込む', 'jobs:\n  a:\n    steps:\n      - run: echo "${{ github.event.pull_request.title }}"\n', 1],
-    ['ブランチ名を埋め込む', 'jobs:\n  a:\n    steps:\n      - run: git log ${{ github.head_ref }}\n', 1],
+    [
+      'PR の題名を埋め込む',
+      'jobs:\n  a:\n    steps:\n      - run: echo "${{ github.event.pull_request.title }}"\n',
+      ['github.event.pull_request.title'],
+    ],
+    [
+      'ブランチ名を埋め込む',
+      'jobs:\n  a:\n    steps:\n      - run: git log ${{ github.head_ref }}\n',
+      ['github.head_ref'],
+    ],
+    [
+      '前の step の出力も止める（出力の中身は、その step が読んだ値しだい）',
+      'jobs:\n  a:\n    steps:\n      - run: echo ${{ steps.x.outputs.path }}\n',
+      ['steps.x.outputs.path'],
+    ],
+    [
+      '1つの run: に2つあれば2つ返す',
+      'jobs:\n  a:\n    steps:\n      - run: |\n          echo ${{ inputs.bump }}\n          echo ${{ needs.a.outputs.tag }}\n',
+      ['inputs.bump', 'needs.a.outputs.tag'],
+    ],
+    [
+      '式の中に } があっても見落とさない',
+      "jobs:\n  a:\n    steps:\n      - run: echo ${{ format('{0}', github.head_ref) }}\n",
+      ["format('{0}', github.head_ref)"],
+    ],
     [
       '環境変数で渡すのはよい',
       'jobs:\n  a:\n    steps:\n      - run: echo "$T"\n        env:\n          T: ${{ github.event.pull_request.title }}\n',
-      0,
+      [],
     ],
-    ['利用者が書けない値はよい', 'jobs:\n  a:\n    steps:\n      - run: echo ${{ steps.x.outputs.path }}\n', 0],
-  ])('%s', (_, workflow, count) => {
-    expect(untrustedExpressionsInRun(workflow)).toHaveLength(count);
+    ['シェルの変数はよい', 'jobs:\n  a:\n    steps:\n      - run: echo "${GITHUB_OUTPUT}"\n', []],
+  ])('%s', (_, workflow, expected) => {
+    expect(expressionsInRun(workflow)).toEqual(expected);
   });
 });
 
 describe('run: への埋め込み（すべての workflow）', () => {
-  it.each(workflowFiles)('%s の run: は、github.event や github.head_ref を ${{ }} で直接埋め込まない', (file) => {
-    // 題名などは env: で環境変数にして、シェルの変数として読む
-    expect(untrustedExpressionsInRun(readRepoFile(`.github/workflows/${file}`))).toEqual([]);
+  it.each(workflowFiles)('%s の run: は、${{ }} を1つも埋め込まない', (file) => {
+    // 値は env: で環境変数にして、シェルの変数として "$NAME" で読む
+    expect(expressionsInRun(readRepoFile(`.github/workflows/${file}`))).toEqual([]);
   });
 });
 
@@ -233,36 +265,70 @@ describe('pnpm の store のキャッシュ（ci.yaml・storybook.yaml）', () =
   });
 });
 
-describe('Storybook のビルド（storybook.yaml）', () => {
+describe('必須にしない workflow（storybook.yaml・audit.yaml）', () => {
   const ruleset = JSON.parse(readRepoFile('docs/runbooks/main-ruleset.json')) as {
     rules: { type: string; parameters?: { required_status_checks?: { context: string }[] } }[];
   };
   const requiredChecks = ruleset.rules
     .flatMap(({ parameters }) => parameters?.required_status_checks ?? [])
     .map(({ context }) => context);
+  const optionalWorkflows = [
+    ['storybook.yaml', 'storybook'],
+    ['audit.yaml', 'audit'],
+  ] as const;
 
-  it('job は storybook の1つで、main のルールセットの必須のチェックに入れない', () => {
-    // 仕様書のビルドが不調でも、本番の修正の PR を止めない。チェックの名前は name: がなければ job ID になる
-    expect(Object.keys(storybookWorkflow.jobs)).toEqual(['storybook']);
-    expect(storybookWorkflow.jobs.storybook?.name).toBeUndefined();
-    expect(requiredChecks.length).toBeGreaterThan(0);
-    expect(requiredChecks).not.toContain('storybook');
-  });
+  it.each(optionalWorkflows)(
+    '%s の job は %s の1つで、main のルールセットの必須のチェックに入れない',
+    (file, jobId) => {
+      // 仕様書のビルドの不調や、新しく公開された脆弱性の知らせで、本番の修正の PR を止めない。
+      // チェックの名前は name: がなければ job ID になる
+      const workflow = parse(readRepoFile(`.github/workflows/${file}`)) as Workflow;
+      expect(Object.keys(workflow.jobs)).toEqual([jobId]);
+      expect(workflow.jobs[jobId]?.name).toBeUndefined();
+      expect(requiredChecks.length).toBeGreaterThan(0);
+      expect(requiredChecks).not.toContain(jobId);
+    },
+  );
 
-  it('secrets もトークンも読まず、権限は contents: read だけにする', () => {
-    // 依存パッケージのコードを動かす job なので、読めるものを持たせない
-    expect(storybookText).not.toMatch(/\bsecrets\.|\bgithub\.token\b/);
-    expect(storybookWorkflow.permissions).toEqual({ contents: 'read' });
-    expect(storybookWorkflow.jobs.storybook?.permissions).toBeUndefined();
-    const checkout = stepsOf('storybook', storybookWorkflow).find(({ uses }) => uses?.startsWith('actions/checkout@'));
+  it.each(optionalWorkflows)('%s は secrets もトークンも読まず、権限は contents: read だけにする', (file, jobId) => {
+    // 依存パッケージや外の registry の答えを扱う job なので、読めるものを持たせない
+    const text = readRepoFile(`.github/workflows/${file}`);
+    const workflow = parse(text) as Workflow;
+    expect(text).not.toMatch(/\bsecrets\.|\bgithub\.token\b/);
+    expect(workflow.permissions).toEqual({ contents: 'read' });
+    expect(workflow.jobs[jobId]?.permissions).toBeUndefined();
+    const checkout = stepsOf(jobId, workflow).find(({ uses }) => uses?.startsWith('actions/checkout@'));
     expect(String(checkout?.with?.['persist-credentials'])).toBe('false');
   });
+});
 
+describe('Storybook のビルド（storybook.yaml）', () => {
   it('pnpm install のあとで storybook:build を動かす', () => {
     const steps = stepsOf('storybook', storybookWorkflow);
     const install = indexOfRun(steps, /^pnpm install --frozen-lockfile$/);
     expect(install).toBeGreaterThanOrEqual(0);
     expect(indexOfRun(steps, /^pnpm --filter @zubatto-quiz\/web run storybook:build$/)).toBeGreaterThan(install);
+  });
+});
+
+describe('依存の定期チェック（audit.yaml）', () => {
+  it('週に1回と手動でだけ動き、PR や push では動かない', () => {
+    // 必須のチェックではないので、PR で動かしても止められない。新しい知らせは、コードの変更と関係なく届く
+    expect(new Set(Object.keys(auditWorkflow.on ?? {}))).toEqual(new Set(['schedule', 'workflow_dispatch']));
+    const schedules = auditWorkflow.on?.schedule as { cron: string }[];
+    expect(schedules).toHaveLength(1);
+    // 分・時・日・月・曜日。曜日だけを決めて、週に1回にする
+    expect(schedules[0]?.cron).toMatch(/^\d+ \d+ \* \* [0-6]$/);
+  });
+
+  it('依存を入れずに、lockfile から本番の依存（--prod）だけを調べる', () => {
+    const steps = stepsOf('audit', auditWorkflow);
+    // 基準を下げる --audit-level や、その場で除外を足す --ignore は書かない。除外は pnpm-workspace.yaml の audit.ignore に理由と一緒に置く
+    expect(steps.filter(({ run }) => /\bpnpm audit\b/.test(run ?? '')).map(({ run }) => run)).toEqual([
+      'pnpm audit --prod',
+    ]);
+    // pnpm audit は lockfile だけを読む。pnpm install は依存のコード（postinstall）を動かすので、要らない job では動かさない
+    expect(indexOfRun(steps, /\bpnpm (install|i|add)\b/)).toBe(-1);
   });
 });
 

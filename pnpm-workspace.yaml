@@ -10,3 +10,9 @@ allowBuilds:
   # どちらも postinstall はプラットフォーム別のバイナリを確かめるだけで、optionalDependencies から入るので走らせなくても動く
   esbuild: false
   workerd: false
+
+# pnpm audit（.github/workflows/audit.yaml）で見ない知らせ。基準（audit.level）は既定の low のままにする。
+# 足すのは、届く経路で穴のある機能を使わないと確かめたものだけ。理由と外す条件は operations.md の「依存の定期チェック」の表に書く
+audit:
+  ignore:
+    - GHSA-67mh-4wv8-2f99

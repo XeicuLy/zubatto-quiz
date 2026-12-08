@@ -1,0 +1,33 @@
+name: Audit
+
+# 本番に入る依存（dependencies）に既知の脆弱性がないかを、週に1回調べる。Dependabot alerts のほかに、落ちた run として目に見える形で残す。
+# 落ちたときの動き方と、audit.ignore に足す基準は docs/architecture/operations.md の「依存の定期チェック」にある
+on:
+  # 月曜 9:17（日本時間）。毎時0分は混んで遅れやすいので外す
+  schedule:
+    - cron: '17 0 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # main のルールセットの必須のチェックには入れない。新しく公開された知らせで、本番の修正の PR まで止めないため。
+  # secrets もトークンも使わない。pnpm install もしない（pnpm audit は lockfile だけを読むので、依存のコードを動かさずに済む）
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install tools via mise
+        uses: jdx/mise-action@v5.4.0
+        with:
+          version: 2026.11.0
+          install_args: node pnpm
+
+      - name: Audit production dependencies
+        run: pnpm audit --prod
