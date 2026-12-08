@@ -25,7 +25,13 @@ export default defineProject({
     cloudflareTest({
       wrangler: { configPath: './wrangler.jsonc' },
       // bindings は wrangler が読んだ値より優先される。手元に .dev.vars（本物の値）があっても、テストはテスト用の値で動く
-      miniflare: { bindings: { TEST_MIGRATIONS: migrations, ...testSecrets } },
+      miniflare: {
+        bindings: { TEST_MIGRATIONS: migrations, ...testSecrets },
+        // ホストの書き込みの上限（wrangler.jsonc の WRITE_LIMITER）だけを、テストの中では上げる。テストは同じ3人のホストで、1分に何十回も書き込むため。
+        // miniflare の binding は時計に合わせた窓で厳密に数えるので、上げないと、書き込みの多いテストのファイルが途中から 429 になる。
+        // ちょうどの回数で断ることは、src/http/throttle.test.ts が偽の limiter で確かめる。部屋への接続とログインの開始は、wrangler.jsonc の値のまま動かす
+        ratelimits: { WRITE_LIMITER: { namespace_id: '35603', simple: { limit: 100_000, period: 60 } } },
+      },
     }),
   ],
   // @/ はこのアプリの src/（ADR 0007）。tsconfig.json の paths で解決する。wrangler（esbuild）は設定なしで paths を読む

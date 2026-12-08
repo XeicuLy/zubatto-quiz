@@ -86,6 +86,11 @@ export function buildOpenApiDocument() {
       description: 'ない、または他人のもの。どちらかは区別しない（S1）',
       content: jsonBody('HttpError'),
     },
+    TooManyRequests: {
+      description:
+        '同じホストの書き込みが、短い時間に多すぎる（too_many_requests、ADR 0017）。経路の処理より前に断るので、何も書き換えない。上限は1分ごとの窓で数えるので、時間をおいてやり直せば通る',
+      content: jsonBody('HttpError'),
+    },
   };
   const response = (name: keyof typeof responses) => ({ $ref: `#/components/responses/${name}` });
 
@@ -132,6 +137,7 @@ export function buildOpenApiDocument() {
             content: jsonBody('HttpError'),
           },
           '413': response('PayloadTooLarge'),
+          '429': response('TooManyRequests'),
         },
       },
     },
@@ -148,6 +154,7 @@ export function buildOpenApiDocument() {
           '404': { description: '許可リストにない', content: jsonBody('HttpError') },
           '409': { description: '管理者のホストは外せない（admin_host）', content: jsonBody('HttpError') },
           '413': response('PayloadTooLarge'),
+          '429': response('TooManyRequests'),
         },
       },
     },
@@ -175,6 +182,7 @@ export function buildOpenApiDocument() {
             content: jsonBody('HttpError'),
           },
           '413': response('PayloadTooLarge'),
+          '429': response('TooManyRequests'),
         },
       },
     },
@@ -201,6 +209,7 @@ export function buildOpenApiDocument() {
           '403': response('Forbidden'),
           '404': response('NotFound'),
           '413': response('PayloadTooLarge'),
+          '429': response('TooManyRequests'),
         },
       },
       delete: {
@@ -213,6 +222,7 @@ export function buildOpenApiDocument() {
           '403': response('Forbidden'),
           '404': response('NotFound'),
           '413': response('PayloadTooLarge'),
+          '429': response('TooManyRequests'),
         },
       },
     },
@@ -238,6 +248,7 @@ export function buildOpenApiDocument() {
           '403': response('Forbidden'),
           '404': response('NotFound'),
           '413': response('PayloadTooLarge'),
+          '429': response('TooManyRequests'),
         },
       },
     },
@@ -260,6 +271,10 @@ export function buildOpenApiDocument() {
         '- すべての応答に X-Content-Type-Options: nosniff と Cache-Control: no-store を付ける（WebSocket の握手の 101 は除く）',
         '- GET・HEAD でない要求は、Origin が画面と同じオリジンでなければ 403（テキスト）で断る。Origin のない要求も断る',
         '- 本文が操作の x-body-limit-bytes を超えたら 413（テキスト）で断る',
+        '',
+        '要求の数も絞る（ADR 0017）。上限の値は約束に含めない。',
+        '- GET・HEAD でない操作は、ログインのあと、同じホストの書き込みが短い時間に多すぎれば 429（too_many_requests）で断る',
+        '- 部屋の WebSocket の入口は、同じ IP からの接続が多すぎれば、受け入れてから connection_limit（4503）で閉じる（ws.schema.json）',
       ].join('\n'),
     },
     // 画面の Worker が /api/* を API の Worker へ渡すので、画面と同じオリジンで呼ぶ（ADR 0006）

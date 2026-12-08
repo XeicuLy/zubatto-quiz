@@ -7,6 +7,7 @@ import { requireHost, type HostEnv } from '@/auth/require-host';
 import { createDb } from '@/db';
 import { lookupGithubUser } from '@/github/lookup-user';
 import { addHost, listHosts, removeHost, type HostRow } from '@/hosts/repository';
+import { throttleHostWrites } from '@/http/throttle';
 
 import { jsonBody, notFound } from './common';
 
@@ -23,7 +24,7 @@ const toHost = <Row extends HostRow>({ createdAt, ...row }: Row) => ({ ...row, c
  * GitHub の名前も ID もログに出さない
  */
 export const adminHostRoutes = new Hono<HostEnv>()
-  .use(csrf(), requireHost, requireAdmin)
+  .use(csrf(), requireHost, requireAdmin, throttleHostWrites)
   .get('/', async (c) => {
     const hosts = await listHosts(createDb(c.env.DB), c.get('ownerId'));
     return c.json({ hosts: hosts.map(toHost) } satisfies ListHostsResponse);

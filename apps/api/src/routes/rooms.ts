@@ -9,6 +9,7 @@ import { csrf } from 'hono/csrf';
 
 import { requireHost, type HostEnv } from '@/auth/require-host';
 import { createDb } from '@/db';
+import { throttleHostWrites } from '@/http/throttle';
 import { getQuestionSet } from '@/question-sets/repository';
 import { addRoom, deleteRooms, listRoomRows } from '@/rooms/repository';
 
@@ -22,7 +23,7 @@ import { jsonBody, notFound } from './common';
  * csrf() と requireHost の順番は、問題セットの API（question-sets.ts）と同じ
  */
 export const roomRoutes = new Hono<HostEnv>()
-  .use(csrf(), requireHost)
+  .use(csrf(), requireHost, throttleHostWrites)
   /**
    * 自分の開いている部屋を、作った新しい順に返す（ADR 0018）。部屋の状態は D1 に写していないので、行ごとに部屋の DO の summary で尋ねる。
    * DO が null を返した行（無い・他人の・終えた部屋）は、ここで D1 から消す。何度流しても同じ結果になる。

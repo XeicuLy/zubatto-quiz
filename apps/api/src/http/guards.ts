@@ -45,8 +45,8 @@ const responseHeaders = createMiddleware(async (c, next) => {
   c.header('Cache-Control', 'no-store');
 });
 
-/** Origin を確かめない方法。状態を変えないので、別のオリジンから読まれても書き換えは起きない */
-const SAFE_METHODS = new Set(['GET', 'HEAD']);
+/** Origin を確かめない方法。状態を変えないので、別のオリジンから読まれても書き換えは起きない。ホストの書き込みの絞り込み（throttle.ts）も数えない */
+export const SAFE_METHODS = new Set(['GET', 'HEAD']);
 
 /**
  * GET・HEAD でない要求は、Origin が要求の URL のオリジンと同じでなければ 403 で断る。Origin のない要求も断る。

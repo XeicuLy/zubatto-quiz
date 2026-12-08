@@ -48,7 +48,7 @@
 
 1. [README.md の「本番の環境を一から作る」](../README.md#本番の環境を一から作る)で、本番が何からできているかを知る
 2. [release.md](runbooks/release.md) と [deploy.md](runbooks/deploy.md) で、版の出し方と本番へのデプロイを読む。本番の最中は API の Worker をデプロイしない。workflow やルールセットがなぜその形かは [architecture/operations.md](architecture/operations.md) にある
-3. [stop-and-usage.md](runbooks/stop-and-usage.md) で、本番の前後の使用量の確かめ方と、すぐに止める方法を読む
+3. [stop-and-usage.md](runbooks/stop-and-usage.md) で、本番の前後の使用量の確かめ方と、すぐに止める方法を読む。外から送り続けられて枠が速く減っているときは [event-abuse.md](runbooks/event-abuse.md) を読む
 4. [logs.md](runbooks/logs.md) で、本番中と本番のあとのログの見方と残し方を読む
 5. ホストを足し外しするときは [host-allowlist.md](runbooks/host-allowlist.md) を、ホストのデータをそろえる・消すときは [host-data.md](runbooks/host-data.md) を読む
 6. 本番の前に、[tools/loadtest/README.md](../tools/loadtest/README.md) でリハーサルを行う。前の結果は [o2-rehearsal.md](rehearsal/o2-rehearsal.md) にある
