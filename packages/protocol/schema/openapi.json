@@ -3,7 +3,7 @@
   "info": {
     "title": "ズバクイの HTTP API",
     "version": "1.0.0",
-    "description": "ホストだけが使う HTTP API（S1）。/api/admin/ の下は、ホストのうち管理者だけが使える（ADR 0013）。部屋の進行は WebSocket で、その仕様は ws.schema.json にある。\n\nJSON Schema に出ない条件は、packages/protocol の zod のコードも合わせて読む。\n- 文字列は前後の空白を取り除いてから長さを数え、取り除いた値を保存する\n- 正解の番号は選択肢の数より小さい（Question の description にも書く）\n- 選択肢のコメントは、あるなら選択肢と同じ数（Question の description にも書く）。全部が空文字のコメントは保存せず、読み出すと欄ごと省く\n\nすべての経路の前に、次の守りを置く（ADR 0017）。\n- すべての応答に X-Content-Type-Options: nosniff と Cache-Control: no-store を付ける（WebSocket の握手の 101 は除く）\n- GET・HEAD でない要求は、Origin が画面と同じオリジンでなければ 403（テキスト）で断る。Origin のない要求も断る\n- 本文が操作の x-body-limit-bytes を超えたら 413（テキスト）で断る"
+    "description": "ホストだけが使う HTTP API（S1）。/api/admin/ の下は、ホストのうち管理者だけが使える（ADR 0013）。部屋の進行は WebSocket で、その仕様は ws.schema.json にある。\n\nJSON Schema に出ない条件は、packages/protocol の zod のコードも合わせて読む。\n- 文字列は前後の空白を取り除いてから長さを数え、取り除いた値を保存する\n- 正解の番号は選択肢の数より小さい（Question の description にも書く）\n- 選択肢のコメントは、あるなら選択肢と同じ数（Question の description にも書く）。全部が空文字のコメントは保存せず、読み出すと欄ごと省く\n\nすべての経路の前に、次の守りを置く（ADR 0017）。\n- すべての応答に X-Content-Type-Options: nosniff と Cache-Control: no-store を付ける（WebSocket の握手の 101 は除く）\n- GET・HEAD でない要求は、Origin が画面と同じオリジンでなければ 403（テキスト）で断る。Origin のない要求も断る\n- 本文が操作の x-body-limit-bytes を超えたら 413（テキスト）で断る\n\n要求の数も絞る（ADR 0017）。上限の値は約束に含めない。\n- GET・HEAD でない操作は、ログインのあと、同じホストの書き込みが短い時間に多すぎれば 429（too_many_requests）で断る\n- 部屋の WebSocket の入口は、同じ IP からの接続が多すぎれば、受け入れてから connection_limit（4503）で閉じる（ws.schema.json）"
   },
   "servers": [
     {
@@ -118,6 +118,9 @@
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "502": {
             "description": "GitHub が答えなかった（github_unavailable）。上限や不調のときに起きるので、時間をおいて入れ直す",
             "content": {
@@ -173,6 +176,9 @@
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       }
@@ -243,6 +249,9 @@
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       }
@@ -307,6 +316,9 @@
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       },
@@ -329,6 +341,9 @@
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       }
@@ -392,6 +407,9 @@
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       }
@@ -778,6 +796,7 @@
               "already_exists",
               "admin_host",
               "limit_reached",
+              "too_many_requests",
               "github_unavailable"
             ]
           }
@@ -849,6 +868,16 @@
       },
       "NotFound": {
         "description": "ない、または他人のもの。どちらかは区別しない（S1）",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/HttpError"
+            }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "同じホストの書き込みが、短い時間に多すぎる（too_many_requests、ADR 0017）。経路の処理より前に断るので、何も書き換えない。上限は1分ごとの窓で数えるので、時間をおいてやり直せば通る",
         "content": {
           "application/json": {
             "schema": {

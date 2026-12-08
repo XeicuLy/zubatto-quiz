@@ -58,15 +58,33 @@ describe('buildOpenApiDocument', () => {
   it('実際の経路が返す状態コードを書く（apps/api/src/routes）', () => {
     expect(statusesOf('/api/me', 'get')).toEqual(['200', '401']);
     expect(statusesOf('/api/admin/hosts', 'get')).toEqual(['200', '401', '403']);
-    expect(statusesOf('/api/admin/hosts', 'post')).toEqual(['201', '400', '401', '403', '404', '409', '413', '502']);
-    expect(statusesOf('/api/admin/hosts/{githubUserId}', 'delete')).toEqual(['204', '401', '403', '404', '409', '413']);
+    expect(statusesOf('/api/admin/hosts', 'post')).toEqual([
+      '201',
+      '400',
+      '401',
+      '403',
+      '404',
+      '409',
+      '413',
+      '429',
+      '502',
+    ]);
+    expect(statusesOf('/api/admin/hosts/{githubUserId}', 'delete')).toEqual([
+      '204',
+      '401',
+      '403',
+      '404',
+      '409',
+      '413',
+      '429',
+    ]);
     expect(statusesOf('/api/question-sets', 'get')).toEqual(['200', '401']);
-    expect(statusesOf('/api/question-sets', 'post')).toEqual(['201', '400', '401', '403', '409', '413']);
+    expect(statusesOf('/api/question-sets', 'post')).toEqual(['201', '400', '401', '403', '409', '413', '429']);
     expect(statusesOf('/api/question-sets/{id}', 'get')).toEqual(['200', '401', '404']);
-    expect(statusesOf('/api/question-sets/{id}', 'put')).toEqual(['204', '400', '401', '403', '404', '413']);
-    expect(statusesOf('/api/question-sets/{id}', 'delete')).toEqual(['204', '401', '403', '404', '413']);
+    expect(statusesOf('/api/question-sets/{id}', 'put')).toEqual(['204', '400', '401', '403', '404', '413', '429']);
+    expect(statusesOf('/api/question-sets/{id}', 'delete')).toEqual(['204', '401', '403', '404', '413', '429']);
     expect(statusesOf('/api/rooms', 'get')).toEqual(['200', '401']);
-    expect(statusesOf('/api/rooms', 'post')).toEqual(['201', '400', '401', '403', '404', '413']);
+    expect(statusesOf('/api/rooms', 'post')).toEqual(['201', '400', '401', '403', '404', '413', '429']);
   });
 
   it('Origin の確認の 403 と壊れた JSON の 400 は、テキストで返ることも書く', () => {
@@ -86,6 +104,10 @@ describe('buildOpenApiDocument', () => {
     it.each(writeOperations)('$method $path は、Origin の 403 と本文の上限の 413 を書く', ({ operation }) => {
       expect(operation?.responses['403']).toBeDefined();
       expect(operation?.responses['413']).toEqual({ $ref: '#/components/responses/PayloadTooLarge' });
+    });
+
+    it.each(writeOperations)('$method $path は、書き込みの絞り込みの 429 を書く', ({ operation }) => {
+      expect(operation?.responses['429']).toEqual({ $ref: '#/components/responses/TooManyRequests' });
     });
 
     it.each(writeOperations)(

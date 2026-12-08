@@ -10,6 +10,7 @@ import { csrf } from 'hono/csrf';
 
 import { requireHost, type HostEnv } from '@/auth/require-host';
 import { createDb } from '@/db';
+import { throttleHostWrites } from '@/http/throttle';
 import {
   createQuestionSet,
   deleteQuestionSet,
@@ -34,7 +35,7 @@ const questionSetBody = jsonBody(questionSetSchema);
  * Origin か Sec-Fetch-Site が同じオリジンを示さなければ断る
  */
 export const questionSetRoutes = new Hono<HostEnv>()
-  .use(csrf(), requireHost)
+  .use(csrf(), requireHost, throttleHostWrites)
   .get('/', async (c) => {
     const sets = await listQuestionSets(createDb(c.env.DB), { ownerId: c.get('ownerId') });
     return c.json({

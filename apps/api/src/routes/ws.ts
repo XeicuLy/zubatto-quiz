@@ -3,6 +3,7 @@ import { createMiddleware } from 'hono/factory';
 
 import { requireHost, type HostEnv } from '@/auth/require-host';
 import { isSameOrigin } from '@/http/guards';
+import { throttleConnections } from '@/http/throttle';
 import { refuseConnection, roomRequest } from '@/room/connections';
 
 type WsEnv = { Bindings: Env; Variables: HostEnv['Variables'] & { room: DurableObjectStub } };
@@ -59,11 +60,11 @@ const requireRoom = createMiddleware<WsEnv>(async (c, next) => {
 /**
  * 部屋の WebSocket の入口（ADR 0003・0004）。index.ts で /api/rooms/:roomId/ws に置く。
  *
- * 関所は軽い順に並べ、Origin は Cookie を読む前に確かめる。DO へはブラウザの要求を渡さず、roomRequest で作り直した要求を渡す。
+ * 関所は軽い順に並べ、Origin は Cookie を読む前に確かめる。接続の数は Origin と Upgrade のあと、DO の stub を作る前に IP ごとに数える（ADR 0017）。DO へはブラウザの要求を渡さず、roomRequest で作り直した要求を渡す。
  * 本数の上限と、ホストが部屋の持ち主かどうかは、DO が確かめる
  */
 export const wsRoutes = new Hono<WsEnv>()
-  .use(requireSameOrigin, requireUpgrade, requireRoom)
+  .use(requireSameOrigin, requireUpgrade, throttleConnections, requireRoom)
   // ホスト用。Cookie のセッションから ownerId を決めて DO に渡す（ADR 0003）
   .get('/host', requireHost, (c) => c.var.room.fetch(roomRequest({ role: 'host', ownerId: c.var.ownerId })))
   // 回答者用。Cookie を読まず、DO にも渡さない。回答者は最初のメッセージの join か resume で名乗る（ADR 0004）

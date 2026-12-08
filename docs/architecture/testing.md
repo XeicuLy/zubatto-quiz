@@ -30,6 +30,7 @@
   - `apiRequest(path, init)` は、`init` をそのまま `fetch` に渡すだけで、ヘッダーを足さない。ヘッダーを自分で決めたいとき（ログインしていない要求、別のオリジンからの要求、WebSocket の入口への `Upgrade` 付きの要求など）に使う。これで状態を変えるルートを呼ぶときは、`init` にヘッダーを自分で入れる
 - GitHub の API への `fetch` は、`test/github-stub.ts` の `stubGithubUsers`（名前ごとの ID と `type`。表にない名前は 404）か `stubGithub`（要求ごとに応答を返す。投げれば時間切れ）で差し替え、`afterEach` の `vi.restoreAllMocks()` で戻す。vitest-plugin では、テストと `exports.default.fetch` で呼んだ Worker が同じ isolate で動くので、`globalThis.fetch` を差し替えればルートの中の呼び出しにも効き、テストから API への要求は差し替わらない。返す `requests` で、送り先の URL とヘッダーを確かめる
 - `test/admin-routes.test.ts` は、`app.routes` から `/api/admin/` の下の経路をすべて拾い、`EXAMPLES` の要求の例で、匿名は 401、一般のホストは 403、管理者は通ることを確かめる。経路を足して例を書かなければ落ち、例を書いて `requireAdmin` を付け忘れれば一般のホストが通って落ちる
+- 要求の絞り込みのテストは `test/fake-limiter.ts` を使う。`fakeLimiter(limit)` は鍵ごとに `limit` 回まで通す偽の limiter で、渡された鍵を `keys` に残す。`fetchWithBindings(overrides, path, init)` は、env の binding の一部（`CONNECT_LIMITER`・`ROOM` など）を差し替えて `app.fetch` で送る。`exports.default.fetch` は env を差し替えられないため。本物の binding は時計に合わせた窓で数え、境目をまたぐと数が戻るので、ちょうどの回数で断ることは偽物で確かめる。`vitest.config.ts` は `WRITE_LIMITER` の上限だけを上げている（[backend.md の「要求の絞り込み」](backend.md#要求の絞り込み)）
 - WebSocket のテストは `test/room-socket.ts` を使う
   - `newRoom(ownerId, questionCount)`: 初期化した部屋を作る。持ち主は `alice` で、問題は既定で1問。`roomSnapshot.questionCount` は1以上でなければならないため。n 問目は `testQuestion(n)` で、ID は `q-n`
   - `connect` は DO へ直につなぐ。`openSocket` は 101 が返ったかを確かめ、クライアントの側を受け入れる。ほかに `closeOf` と `newToken` がある

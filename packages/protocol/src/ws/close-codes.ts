@@ -30,7 +30,10 @@ export const CLOSE_CODES = {
    * 正しい端末では、画面と API の版がずれたときくらいしか起きない。つなぎ直さず、読み込み直してもらう。秘密は消さない
    */
   message_violation: 4429,
-  /** 部屋の接続が上限（回答者用の100本、ホスト用の5本）に達している（503 Service Unavailable）。一時的なので、間を空けて自動で再接続する */
+  /**
+   * 部屋の接続が上限（回答者用の100本、ホスト用の5本）に達している。または、同じ IP からの接続が短い時間に多すぎて、API の入口が断った（ADR 0017）。
+   * どちらも一時的なので（503 Service Unavailable）、間を空けて自動で再接続する
+   */
   connection_limit: 4503,
 } as const satisfies Record<string, number>;
 

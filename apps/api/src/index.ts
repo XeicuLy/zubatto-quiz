@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 
 import { createAuth } from './auth/create-auth';
 import { apiGuards } from './http/guards';
+import { throttleLogin } from './http/throttle';
 import { adminHostRoutes } from './routes/admin-hosts';
 import { meRoutes } from './routes/me';
 import { questionSetRoutes } from './routes/question-sets';
@@ -18,6 +19,9 @@ const app = new Hono<{ Bindings: Env }>().basePath('/api');
 app.use(...apiGuards);
 
 app.get('/health', (c) => c.json({ ok: true }));
+
+// ログインの開始を IP ごとに数える（ADR 0017）。Better Auth の手前で断る
+app.use('/auth/sign-in/*', throttleLogin);
 
 // GitHub のログイン・コールバック・ログアウト・セッションの取得（ADR 0003）。非 GET の Origin と本文の上限は、上の apiGuards が先に確かめる
 app.on(['GET', 'POST'], '/auth/*', (c) => createAuth(c.env).handler(c.req.raw));
