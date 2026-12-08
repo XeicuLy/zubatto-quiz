@@ -264,8 +264,9 @@ pnpm には、公開から1440分（1日）たっていない版を避ける `mi
 
 1. 届く経路と、穴のある機能を読む。この repo がその機能を使うかを確かめる
 2. 直った版があれば、Dependabot の PR を待つか、[上の「手で上げるとき」](#手で上げるとき)のとおり上げる。Dependabot の PR は `chore:` なので、そのままマージすると版が上がらず、`bump: auto` の deploy は「上げるものがない」で止まる。本番の Worker に入る依存なら、PR の題名を `fix:` に書き換えてからマージし、[deploy.md](../runbooks/deploy.md) のとおり deploy する
-3. 直った版がない、または経路で穴のある機能を使わないなら、`pnpm-workspace.yaml` の `audit.ignore` に GHSA を足し、下の表に理由と外す条件を書く
-4. 手動で動かし直し、通ることを確かめる
+3. 上げられない（直った版がない、または上の依存が古い版を持ち続ける）ときは、1で穴のある機能を使わないと確かめたものだけを、`pnpm-workspace.yaml` の `audit.ignore` に足す。下の表に、理由と外す条件を同じ PR で書く
+4. 上げられず、穴のある機能を使っているときは、`audit.ignore` に足さない。使い方を変えるか依存を替える Issue を作り、[脅威モデル](../security/threat-model.md)の「これから入れる守り」に行を足す。直るまでは毎週の run が落ち続け、それが残っていることの知らせになる
+5. 手動で動かし直し、通ることを確かめる（4のときは、直してから）
 
    ```sh
    gh workflow run audit.yaml
@@ -282,6 +283,7 @@ pnpm には、公開から1440分（1日）たっていない版を避ける `mi
 - npx は `@playwright/mcp@0.0.86` のように `@` で、uvx は `--from serena-agent==2.1.0` のように `==` で書く。git の参照は commit を付けても使わず、PyPI の版で書く。serena は 2.0.0 から PyPI の `serena-agent` で配っていて、git の参照の `serena-mcp-server` は 2.x にはない（2026-12-08 に上流の `pyproject.toml` で確かめた）
 - 固定できるのは本体だけで、推移的な依存は起動のたびに解決し直す。npx も uvx も lockfile を持たないので、受け入れる
 - 遠くで動くサーバー（`type: "http"`）は、手元でコードを動かさないので見ない
+- serena は起動のときに、リポジトリの `.serena/` に設定とキャッシュを作る。手元だけのものなので `.gitignore` に入れる。入れないと、oxfmt が `project.yml` を読んで `fmt:check` が落ちる
 
 Dependabot は `.mcp.json` を読まないので、版は手で上げる。
 
