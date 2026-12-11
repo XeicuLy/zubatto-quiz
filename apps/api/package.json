@@ -19,14 +19,14 @@
     "@hono/zod-validator": "0.9.1",
     "@zubatto-quiz/protocol": "workspace:*",
     "@zubatto-quiz/scoring": "workspace:*",
-    "better-auth": "1.7.29",
+    "better-auth": "1.7.30",
     "drizzle-orm": "0.45.4",
-    "hono": "4.13.23",
+    "hono": "4.13.24",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.10.2",
-    "@hono/swagger-ui": "0.6.2",
+    "@hono/swagger-ui": "0.6.3",
     "drizzle-kit": "0.31.11",
     "vitest": "5.1.2",
     "wrangler": "4.170.0"
