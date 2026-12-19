@@ -11,6 +11,16 @@ allowBuilds:
   esbuild: false
   workerd: false
 
+# 依存に同梱された AI エージェント向けの説明（skills/*/SKILL.md）を .claude/skills などにリンクするか。
+# true にすると、あとのバージョンの説明も PR の差分に出ないまま Claude への指示になるので、要るものだけを名前で許す
+permissions:
+  # loader で staleTime: 'static' を勧めていて、権限を毎回読み直す方針（apps/web/src/shared/auth/require-host.ts）とぶつかる
+  '@tanstack/react-router':
+    skills: false
+  # プラグインの設定は apps/web/vite.config.ts で済んでいて、新しく教えることがない
+  '@tanstack/router-plugin':
+    skills: false
+
 # pnpm audit（.github/workflows/audit.yaml）で見ない知らせ。基準（audit.level）は既定の low のままにする。
 # 足すのは、届く経路で穴のある機能を使わないと確かめたものだけ。理由と外す条件は operations.md の「依存の定期チェック」の表に書く
 audit:
