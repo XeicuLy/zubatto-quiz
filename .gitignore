@@ -20,6 +20,8 @@ worker-configuration.d.ts
 !.dev.vars.e2e
 # Playwright MCP のスクリーンショット・スナップショット・コンソールのログ。画面の確認だけに使う
 .playwright-mcp/
+# serena（MCP）が起動のときに作る、手元だけの設定・キャッシュ・メモ。2.x は --project-from-cwd でここに書く
+.serena/
 # Playwright（E2E）の結果。失敗したときのトレースとレポート
 test-results/
 playwright-report/

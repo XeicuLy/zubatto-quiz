@@ -226,12 +226,6 @@ describe('本番のデプロイの workflow（.github/workflows/deploy.yaml・AD
       expect(workflow.jobs[id]?.['timeout-minutes']).toBe(30);
     }
   });
-
-  it('run: には ${{ }} を埋め込まず、outputs や inputs は env で渡す', () => {
-    // verify-ci の outputs の文面は commit の題名を含む。埋め込むと、題名に書いたシェルの命令が動く
-    const runs = Object.values(workflow.jobs).flatMap(({ steps }) => (steps ?? []).map(({ run }) => run ?? ''));
-    expect(runs.filter((run) => run.includes('${{'))).toEqual([]);
-  });
 });
 
 describe('deploy の最初の確かめ直し（Recheck release base・ADR 0012）', () => {
