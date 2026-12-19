@@ -31,6 +31,15 @@
             "command": "file=$(jq -r '.tool_input.file_path'); pnpm exec oxfmt --no-error-on-unmatched-pattern \"$file\""
           }
         ]
+      },
+      {
+        "matcher": "mcp__serena__replace_symbol_body|mcp__serena__replace_content|mcp__serena__replace_in_files|mcp__serena__insert_after_symbol|mcp__serena__insert_before_symbol|mcp__serena__rename_symbol|mcp__serena__safe_delete_symbol",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && { git diff --name-only --diff-filter=d -z HEAD; git ls-files --others --exclude-standard -z; } | xargs -0 -r pnpm exec oxfmt --no-error-on-unmatched-pattern"
+          }
+        ]
       }
     ]
   }
