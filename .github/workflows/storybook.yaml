@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   # main のルールセットの必須のチェックには入れない。仕様書のビルドの不調で、本番の修正の PR まで止めないため。
-  # job 名を ci・e2e・pr-title と同じにしない（同じ名前のチェックが2つになり、main-ruleset.test.ts が落ちる）。secrets もトークンも使わない
+  # job 名を ci・e2e・pr-title と同じにしない（同じ名前のチェックが2つになり、main-ruleset.test.ts が落ちる）。secrets は使わない。読み取りだけの GITHUB_TOKEN は checkout と mise-action の中でだけ使い、あとの step に残さない
   storybook:
     runs-on: ubuntu-latest
     timeout-minutes: 10

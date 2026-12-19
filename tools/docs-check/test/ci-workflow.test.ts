@@ -290,16 +290,26 @@ describe('必須にしない workflow（storybook.yaml・audit.yaml）', () => {
     },
   );
 
-  it.each(optionalWorkflows)('%s は secrets もトークンも読まず、権限は contents: read だけにする', (file, jobId) => {
-    // 依存パッケージや外の registry の答えを扱う job なので、読めるものを持たせない
-    const text = readRepoFile(`.github/workflows/${file}`);
-    const workflow = parse(text) as Workflow;
-    expect(text).not.toMatch(/\bsecrets\.|\bgithub\.token\b/);
-    expect(workflow.permissions).toEqual({ contents: 'read' });
-    expect(workflow.jobs[jobId]?.permissions).toBeUndefined();
-    const checkout = stepsOf(jobId, workflow).find(({ uses }) => uses?.startsWith('actions/checkout@'));
-    expect(String(checkout?.with?.['persist-credentials'])).toBe('false');
-  });
+  it.each(optionalWorkflows)(
+    '%s は secrets を読まず、読み取りだけの GITHUB_TOKEN を run: の step に渡さない',
+    (file, jobId) => {
+      // 依存パッケージや外の registry の答えを扱う job なので、読めるものを持たせない。
+      // checkout と mise-action は既定で github.token を使う（リポジトリの取得と、GitHub の API の回数制限を避けるため）。
+      // 権限を contents: read に絞り、どちらもあとの step に残さない設定にする
+      const text = readRepoFile(`.github/workflows/${file}`);
+      const workflow = parse(text) as Workflow;
+      expect(text).not.toMatch(/\bsecrets\.|\bgithub\.token\b/);
+      expect(workflow.permissions).toEqual({ contents: 'read' });
+      expect(workflow.jobs[jobId]?.permissions).toBeUndefined();
+      const steps = stepsOf(jobId, workflow);
+      const checkout = steps.find(({ uses }) => uses?.startsWith('actions/checkout@'));
+      // false でないと、token を git の設定に書き、あとの step の git から使える
+      expect(String(checkout?.with?.['persist-credentials'])).toBe('false');
+      const mise = steps.find(({ uses }) => uses?.startsWith('jdx/mise-action@'));
+      // 既定の false なら token は action の中だけで使う。書くと MISE_GITHUB_TOKEN としてあとの step に渡る
+      expect(mise?.with?.persist_github_token).toBeUndefined();
+    },
+  );
 });
 
 describe('Storybook のビルド（storybook.yaml）', () => {
