@@ -88,7 +88,7 @@ make loadtest       # O2 のボット（先に make e2e-serve と、環境変数
 
 3. 本番用の GitHub OAuth App を作る（[github-oauth-apps.md](docs/runbooks/github-oauth-apps.md)）
 4. API の Worker にシークレットを入れる（[secrets.md](docs/runbooks/secrets.md#本番-wrangler-secret-put)）。初めてのときは、ここで空の API の Worker ができる
-5. Cloudflare の API トークンを作り、アカウント ID とあわせて GitHub の Environment（`production`）の secret に入れ、Required reviewers に自分を足す（[deploy.md](docs/runbooks/deploy.md#はじめに一度だけ用意するもの)）
+5. Cloudflare の API トークンを作り、アカウント ID とあわせて GitHub の Environment（`production`）の secret に入れ、Required reviewers に自分を足す（[deploy.md](docs/runbooks/deploy.md#はじめに一度だけ用意するもの)）。トークンは、はじめは[「Worker を作るとき」](docs/runbooks/deploy.md#worker-を作るとき)の権限で作り、2つの Worker ができてから絞る
 6. GitHub Actions のデプロイの workflow を、最新の `v*` タグの上で動かす（[deploy.md](docs/runbooks/deploy.md#出し直す前の版に戻す)）。マイグレーション → API の Worker → 画面の Worker の順に行われ、新しい版は作らない。最新のタグが v1.3.0 までなら、そのタグの deploy.yaml の `target` に `all` を選ぶ（既定の `web` では API の Worker が作られない）。手元からはデプロイしない（ADR 0005）
 7. 本番の D1 の許可リストに自分を入れる（[host-allowlist.md](docs/runbooks/host-allowlist.md)）
 8. 本番の URL の `/login` から GitHub でログインし、最終ランキングまで通せることを確かめる（[deploy.md](docs/runbooks/deploy.md#デプロイのあとに確かめる)）
@@ -99,19 +99,23 @@ make loadtest       # O2 のボット（先に make e2e-serve と、環境変数
 
 ## 運用の手順書
 
-| 手順書                                                     | いつ使うか                                                                    |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| [github-oauth-apps.md](docs/runbooks/github-oauth-apps.md) | GitHub OAuth App を作る・Client Secret を作り直す                             |
-| [secrets.md](docs/runbooks/secrets.md)                     | `.dev.vars` を書く・本番のシークレットを入れる・変える                        |
-| [deploy.md](docs/runbooks/deploy.md)                       | 本番にデプロイする・API トークンを入れる・作り直す                            |
-| [host-allowlist.md](docs/runbooks/host-allowlist.md)       | ホストを足す・外す（取り消す）                                                |
-| [host-data.md](docs/runbooks/host-data.md)                 | 前からあるホストの行を保存の規則にそろえる・データを消してほしいと頼まれた    |
-| [stop-and-usage.md](docs/runbooks/stop-and-usage.md)       | 本番の前後に使用量を確かめる・すぐに止める                                    |
-| [event-abuse.md](docs/runbooks/event-abuse.md)             | 外から送り続けられて無料枠が速く減っている・要求の絞り込みの上限を変える      |
-| [logs.md](docs/runbooks/logs.md)                           | 本番中と本番のあとにエラーのログを見る・手元に残す（O1）                      |
-| [branch-protection.md](docs/runbooks/branch-protection.md) | main と `v*` のタグのルールセットを見る・作り直す・一時的に止める             |
-| [release.md](docs/runbooks/release.md)                     | 版の上がり方・CHANGELOG の PR をマージする・GitHub App を作る・鍵を入れ替える |
-| [tools/loadtest/README.md](tools/loadtest/README.md)       | 本番の前に、ボットで同時参加を再現してリハーサルする（O2）                    |
+| 手順書                                                       | いつ使うか                                                                    |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| [github-oauth-apps.md](docs/runbooks/github-oauth-apps.md)   | GitHub OAuth App を作る・Client Secret を作り直す                             |
+| [secrets.md](docs/runbooks/secrets.md)                       | `.dev.vars` を書く・本番のシークレットを入れる・変える                        |
+| [deploy.md](docs/runbooks/deploy.md)                         | 本番にデプロイする・API トークンを入れる・作り直す                            |
+| [host-allowlist.md](docs/runbooks/host-allowlist.md)         | ホストを足す・外す（取り消す）                                                |
+| [host-data.md](docs/runbooks/host-data.md)                   | 前からあるホストの行を保存の規則にそろえる・データを消してほしいと頼まれた    |
+| [stop-and-usage.md](docs/runbooks/stop-and-usage.md)         | 本番の前後に使用量を確かめる・すぐに止める                                    |
+| [event-abuse.md](docs/runbooks/event-abuse.md)               | 外から送り続けられて無料枠が速く減っている・要求の絞り込みの上限を変える      |
+| [backup-restore.md](docs/runbooks/backup-restore.md)         | D1 を前の時点に戻す・ファイルに書き出す・マイグレーションの前に位置を控える   |
+| [incident.md](docs/runbooks/incident.md)                     | secret が漏れた・アカウントが奪われた・部屋が荒らされている                   |
+| [secret-rotation.md](docs/runbooks/secret-rotation.md)       | secret を年に1回取り替える                                                    |
+| [dashboard-settings.md](docs/runbooks/dashboard-settings.md) | GitHub と Cloudflare の画面にしか無い設定を確かめる                           |
+| [logs.md](docs/runbooks/logs.md)                             | 本番中と本番のあとにエラーのログを見る・手元に残す（O1）                      |
+| [branch-protection.md](docs/runbooks/branch-protection.md)   | main と `v*` のタグのルールセットを見る・作り直す・一時的に止める             |
+| [release.md](docs/runbooks/release.md)                       | 版の上がり方・CHANGELOG の PR をマージする・GitHub App を作る・鍵を入れ替える |
+| [tools/loadtest/README.md](tools/loadtest/README.md)         | 本番の前に、ボットで同時参加を再現してリハーサルする（O2）                    |
 
 ## コントリビュート
 

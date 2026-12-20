@@ -51,7 +51,10 @@
 3. [stop-and-usage.md](runbooks/stop-and-usage.md) で、本番の前後の使用量の確かめ方と、すぐに止める方法を読む。外から送り続けられて枠が速く減っているときは [event-abuse.md](runbooks/event-abuse.md) を読む
 4. [logs.md](runbooks/logs.md) で、本番中と本番のあとのログの見方と残し方を読む
 5. ホストを足し外しするときは [host-allowlist.md](runbooks/host-allowlist.md) を、ホストのデータをそろえる・消すときは [host-data.md](runbooks/host-data.md) を読む
-6. 本番の前に、[tools/loadtest/README.md](../tools/loadtest/README.md) でリハーサルを行う。前の結果は [o2-rehearsal.md](rehearsal/o2-rehearsal.md) にある
+6. secret が漏れた、アカウントが奪われた、部屋が荒らされているときは、[incident.md](runbooks/incident.md) を読む。急いでいるときに初めて開かなくて済むよう、一度は目を通しておく
+7. D1 を戻すとき、マイグレーションのある版を出すときは [backup-restore.md](runbooks/backup-restore.md) を読む
+8. 年に1回、[secret-rotation.md](runbooks/secret-rotation.md) で secret を取り替え、[dashboard-settings.md](runbooks/dashboard-settings.md) で画面にしか無い設定を確かめる
+9. 本番の前に、[tools/loadtest/README.md](../tools/loadtest/README.md) でリハーサルを行う。前の結果は [o2-rehearsal.md](rehearsal/o2-rehearsal.md) にある
 
 ## ADR の一覧
 

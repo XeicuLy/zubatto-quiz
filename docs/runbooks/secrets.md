@@ -69,7 +69,7 @@ Worker を消すと（[stop-and-usage.md](stop-and-usage.md)）、シークレ�
 
 ## 値を変える
 
-同じ `wrangler secret put <名前>` で上書きする。すぐに新しい値で動く。
+同じ `wrangler secret put <名前>` で上書きする。すぐに新しい値で動く。漏れていなくても年に1回取り替える（[secret-rotation.md](secret-rotation.md)）。漏れたときの順番は [incident.md の「secret が漏れた」](incident.md#secret-が漏れた)にある。
 
 - `BETTER_AUTH_SECRET` を変えると、ログイン Cookie の署名が合わなくなり、すべてのホストがログインし直しになる。D1 に暗号化して保存した GitHub のトークンも読めなくなるが、アプリでは使っていないので困らない
 - `GITHUB_CLIENT_SECRET` の作り直しは [github-oauth-apps.md](github-oauth-apps.md#client-secret-を作り直す)

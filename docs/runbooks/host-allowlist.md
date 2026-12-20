@@ -114,6 +114,8 @@ pnpm exec wrangler d1 execute DB --remote --command "SELECT * FROM host_allowlis
 
 外すと、その人の `user` の行も消える。外部キーの cascade で、`account`・`session`・問題セット・問題も一緒に消える（[ADR 0016](../adr/0016-do-not-keep-host-personal-data.md)）。**元に戻せない。** 足し直しても問題セットは戻らない。誤って外したときに戻す方法は、D1 全体を Time Travel で外す前の時点へ戻すことしか無い（下の「誤って外したとき」）。必要なら、外す前に `pnpm exec wrangler d1 time-travel info DB` で今の位置（bookmark）を控えておく。
 
+アカウントが奪われた疑いで、ひとまず締め出すだけなら、外さない。問題セットを残したまま締め出せる（[incident.md の「1人のホストを締め出す」](incident.md#1人のホストを締め出す)）。
+
 ### 誤って外したとき
 
 この手順は、**本番（リモート）の D1 全体**を、控えた bookmark の時点へ戻す。`time-travel` はリモートの D1 にだけ効き、ローカルの D1 は戻せない。
