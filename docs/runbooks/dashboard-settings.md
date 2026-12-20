@@ -6,7 +6,7 @@
 - アカウントが奪われた疑いがあるとき（[incident.md](incident.md)）
 - リポジトリや Cloudflare のアカウントを作り直したとき
 
-どのコマンドも読むだけで、設定は変えない。「こう出れば正しい」と違ったら、なぜ変わったかを先に考える。自分で変えた覚えがなければ、[incident.md の「開発者の GitHub のアカウントが奪われた」](incident.md#開発者の-github-のアカウントが奪われた)へ進む。
+確かめるコマンドは、どれも読むだけで、設定は変えない。変えるコマンドは、終わりの[「違っていたときに直す」](#違っていたときに直す)にだけ置く。「こう出れば正しい」と違ったら、なぜ変わったかを先に考える。自分で変えた覚えがなければ、[incident.md の「開発者の GitHub のアカウントが奪われた」](incident.md#開発者の-github-のアカウントが奪われた)へ進む。
 
 ## GitHub: コマンドで確かめるもの
 
@@ -62,11 +62,7 @@ gh secret list --env release
 gh api repos/XeicuLy/zubatto-quiz/actions/permissions/fork-pr-contributor-approval --jq .approval_policy
 ```
 
-**こう出れば正しい**: `all_external_contributors`。リポジトリの外の人が fork から出した PR では、こちらが承認するまで、毎回 Actions が動かない。`first_time_contributors` だと、一度マージされた人の PR は承認なしで動く。違ったら、次で直す。
-
-```sh
-gh api -X PUT repos/XeicuLy/zubatto-quiz/actions/permissions/fork-pr-contributor-approval -f approval_policy=all_external_contributors
-```
+**こう出れば正しい**: `all_external_contributors`。リポジトリの外の人が fork から出した PR では、こちらが承認するまで、毎回 Actions が動かない。`first_time_contributors` だと、一度マージされた人の PR は承認なしで動く。直し方は[下](#fork-の-pr-の承認)。
 
 ```sh
 gh api repos/XeicuLy/zubatto-quiz/actions/permissions/workflow
@@ -78,10 +74,10 @@ gh api repos/XeicuLy/zubatto-quiz/actions/permissions/workflow
 
 ```sh
 gh api repos/XeicuLy/zubatto-quiz --jq '.security_and_analysis | {secret_scanning: .secret_scanning.status, push_protection: .secret_scanning_push_protection.status}'
-gh api repos/XeicuLy/zubatto-quiz/secret-scanning/alerts --jq length
+gh api 'repos/XeicuLy/zubatto-quiz/secret-scanning/alerts?state=open' --jq length
 ```
 
-**こう出れば正しい**: どちらも `enabled` で、2つ目は `0`。`0` でなければ、リポジトリに secret が入っている。[incident.md の「secret が漏れた」](incident.md#secret-が漏れた)へ進む。
+**こう出れば正しい**: どちらも `enabled` で、2つ目は `0`。`0` でなければ、まだ片づけていない secret がリポジトリに入っている。[incident.md の「secret が漏れた」](incident.md#secret-が漏れた)へ進む。
 
 ### CodeQL の default setup
 
@@ -181,3 +177,15 @@ pnpm exec wrangler secret list --env=""
 | My Profile → Access Management → Connected Applications | Wrangler と、自分で許可した覚えのあるものだけ                                                                                                                                                                   |
 | Manage account → Members                                | 自分だけ                                                                                                                                                                                                        |
 | Workers & Pages の一覧                                  | 覚えのない Worker がない                                                                                                                                                                                        |
+
+## 違っていたときに直す
+
+なぜ変わったかを確かめてから行う。ここのコマンドは、設定を変える。
+
+### fork の PR の承認
+
+```sh
+gh api -X PUT repos/XeicuLy/zubatto-quiz/actions/permissions/fork-pr-contributor-approval -f approval_policy=all_external_contributors
+```
+
+**こう出れば正しい**: [上の「Actions」](#actions)の1つ目のコマンドをもう一度流すと、`all_external_contributors` と出る。

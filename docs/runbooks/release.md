@@ -211,7 +211,7 @@ Re-run では通らない落ち方（deploy.yaml の `permission-*` が足りな
 
 1. App の設定の `key_pairs` のページで、新しい鍵を作る（古い鍵はまだ消さない）
 2. 上の 3 のコマンドで `RELEASE_APP_PRIVATE_KEY` を入れ直し、ダウンロードした鍵を消す
-3. `key_pairs` のページで、古い鍵を消す。漏れたかもしれないときは、1より先に消す
+3. `key_pairs` のページで、古い鍵を消す。漏れたかもしれないときは、1より先に消す。新しい鍵が使えるかを待たずに消してよい。古い鍵は2で secret からも手元からもなくなっているので、残しても戻すのには使えない
 4. 次に版を出したとき、`release` の `Create GitHub App token` が通ることを確かめる。落ちたら、鍵を入れ直してから、その run の `release` を Re-run する
 
 App そのものをやめるときは、App の設定画面の Advanced から Delete GitHub App を押し、Environment `release` も消す。`v*` のタグのルールセットの bypass は消えた App を指したまま残るので、新しい App に替えるときは、5 の手順で `actor_id` を新しい App ID にして当て直す。

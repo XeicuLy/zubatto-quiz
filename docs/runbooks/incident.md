@@ -48,7 +48,7 @@ secret が漏れた、アカウントが奪われた、部屋が荒らされて�
 
 管理者でも同じコマンドで締め出せる。印は許可リストの行にあるので、行と一緒に消える。
 
-**開いたままの進行画面は、これでは切れない**（#359）。その人が進行中の部屋があれば、閉じるまで進められる。今すぐ止めるには [画面を止める](#画面を止める)。
+**開いたままの進行画面は、これでは切れない**（#359）。その人が進行中の部屋があれば、閉じるまで進められる。今すぐ止めるには、[host-allowlist.md の「すぐに止めたいとき」](host-allowlist.md#すぐに止めたいとき)のどちらかを行う。
 
 戻すときは、[host-allowlist.md の「コマンドで足す」](host-allowlist.md#コマンドで足す)（管理者なら[「最初の管理者を入れる」](host-allowlist.md#最初の管理者を入れる)）で足し直す。同じ GitHub のアカウントでログインすれば、問題セットは残っている。足し直しても、締め出す前のセッションは使えない。
 
@@ -65,6 +65,8 @@ pnpm exec wrangler d1 execute DB --remote \
 
 **こう出れば正しい**: 2つ目の `sessions` が `0`。
 
+**開いたままの進行画面は、これでも切れない**（#359）。Cookie を使われて進行画面を開かれていれば、閉じるまで進められる。今すぐ止めるには、[host-allowlist.md の「すぐに止めたいとき」](host-allowlist.md#すぐに止めたいとき)のどちらかを行う。
+
 ### すべてのホストのセッションを切る
 
 `BETTER_AUTH_SECRET` を新しい値にする。ログイン Cookie の署名が合わなくなり、全員がログインし直しになる。
@@ -79,16 +81,19 @@ openssl rand -base64 32 | pnpm exec wrangler secret put BETTER_AUTH_SECRET --env
 
 ### 画面を止める
 
-画面の Worker だけを消す。API の Worker は外から直接呼べないので、これで外からの道がすべて閉じる。API の Worker とシークレット、D1 と部屋のデータは残る。
+画面の Worker だけを消す。API の Worker は外から直接呼べないので、これで外からの新しい要求は、すべて届かなくなる。API の Worker とシークレット、D1 と部屋のデータは残る。
 
 ```sh
-cd apps/web
+cd ../web
 pnpm exec wrangler delete
+cd ../api
 ```
 
 **こう出れば正しい**: 消す Worker の名前が `zubakui-web` であることを見てから `y` と答える。本番の URL を開くと、つながらない（404）。
 
-戻すときは、最新の `v*` タグを出し直す（[deploy.md](deploy.md#出し直す前の版に戻す)）。消した Worker を作り直すので、ふだんのトークンでは権限が足りない。[deploy.md の「Worker を作るとき」](deploy.md#worker-を作るとき)を先に読む。
+前から開いていた WebSocket まで切れるかは、確かめていない。進行中の部屋も確実に止めるときは、API の Worker も消す（[stop-and-usage.md](stop-and-usage.md#止める)）。このときは、部屋とシークレットも消える。
+
+戻すときは、止める前に本番に出ていた `v*` タグを出し直す（[deploy.md](deploy.md#出し直す前の版に戻す)）。覚えのないコードが出ていたのなら、覚えのある最新のタグにする。消した Worker を作り直すので、ふだんのトークンでは権限が足りない。[deploy.md の「Worker を作るとき」](deploy.md#worker-を作るとき)を先に読む。
 
 ## 荒らされている部屋がある
 
@@ -140,6 +145,7 @@ pnpm exec wrangler delete
    **こう出れば正しい**: 本番の URL が開き、GitHub でログインして `/admin` に入れる
 
 4. どこから漏れたかを調べ、同じ所にあったほかの secret も取り替える
+5. GitHub の secret scanning の警告が出ていたら、取り替えたあとで、リポジトリの Security の画面から Revoked として閉じる。開いたままだと、[次の確かめ](dashboard-settings.md#secret-scanning-と-push-protection)で `0` にならない
 
 ## ホストのアカウントが奪われた
 
