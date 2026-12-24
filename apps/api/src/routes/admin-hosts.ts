@@ -6,7 +6,7 @@ import { requireAdmin } from '@/auth/require-admin';
 import { requireHost, type HostEnv } from '@/auth/require-host';
 import { createDb } from '@/db';
 import { lookupGithubUser } from '@/github/lookup-user';
-import { addHost, listHosts, removeHost, type HostRow } from '@/hosts/repository';
+import { addHost, listHosts, removeHost, type HostRow, type RemovedRoom } from '@/hosts/repository';
 import { throttleHostWrites } from '@/http/throttle';
 
 import { jsonBody, notFound } from './common';
@@ -15,6 +15,22 @@ import { jsonBody, notFound } from './common';
 const GITHUB_USER_ID = /^[0-9]+$/;
 
 const toHost = <Row extends HostRow>({ createdAt, ...row }: Row) => ({ ...row, createdAt: createdAt.toISOString() });
+
+/**
+ * 外したホストの部屋の DO を並べて呼び、開いたままの進行の接続を閉じる（所見 Z5）。1つが失敗しても、ほかは閉じる。
+ * 届かなかった呼び出しは Workers のランタイムが送り直すので、ここでは送り直さない（2026-12-25 に確かめた）。
+ * それでも失敗した部屋は、外すことそのものは済んでいるので応答を変えず、数だけをログに残す
+ */
+async function closeHostConnections(namespace: Env['ROOM'], rooms: readonly RemovedRoom[]): Promise<void> {
+  // async の中で呼ぶので、idFromString が投げても、その部屋だけの失敗（rejected）になる
+  const results = await Promise.allSettled(
+    rooms.map(async ({ id, ownerId }) => namespace.get(namespace.idFromString(id)).closeHostConnections(ownerId)),
+  );
+  const failed = results.filter((result) => result.status === 'rejected').length;
+  if (failed > 0) {
+    console.error({ event: 'host_connections_not_closed', rooms: failed });
+  }
+}
 
 /**
  * 管理者がホストを足し・外す HTTP API（ADR 0013）。index.ts で /api/admin/hosts に置く。要求と応答の形は protocol の http/hosts.ts にある。
@@ -51,11 +67,16 @@ export const adminHostRoutes = new Hono<HostEnv>()
       return c.json(notFound, 404);
     }
     const result = await removeHost(createDb(c.env.DB), githubUserId);
-    if (result === 'notFound') {
+    if (result.kind === 'notFound') {
       return c.json(notFound, 404);
     }
-    if (result === 'admin') {
+    if (result.kind === 'admin') {
       return c.json({ error: 'admin_host' } satisfies HttpError, 409);
     }
+    // D1 から消したあとに閉じる。先に閉じると、外し終わるまでの間につなぎ直せる。
+    // 部屋の行はもう無くやり直せないので、管理者がタブを閉じて要求が切れても、waitUntil で最後まで呼ぶ
+    const closing = closeHostConnections(c.env.ROOM, result.rooms);
+    c.executionCtx.waitUntil(closing);
+    await closing;
     return c.body(null, 204);
   });

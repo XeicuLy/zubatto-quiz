@@ -4,8 +4,9 @@ import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createDb } from '@/db';
-import { account, hostAllowlist, questions, questionSets, session, user } from '@/db/schema';
+import { account, hostAllowlist, questions, questionSets, rooms, session, user } from '@/db/schema';
 import { createQuestionSet } from '@/question-sets/repository';
+import { addRoom } from '@/rooms/repository';
 
 import { loginAs, resetHosts } from '../../test/host-request';
 import { addHost, listHosts, removeHost } from './repository';
@@ -120,7 +121,7 @@ describe('removeHost', () => {
   it('許可リストの行と、その人の user・account・session・問題セット・問題を消す。ほかの人の行は残す', async () => {
     const sets = { admin: await seedHost('admin'), alice: await seedHost('alice'), mallory: await seedHost('mallory') };
 
-    expect(await removeHost(db, '1001')).toBe('removed');
+    expect(await removeHost(db, '1001')).toEqual({ kind: 'removed', rooms: [] });
     expect(await db.select().from(hostAllowlist).where(eq(hostAllowlist.githubUserId, '1001'))).toEqual([]);
     expect(await rowCounts('alice', sets.alice)).toEqual(GONE);
     expect(await rowCounts('mallory', sets.mallory)).toEqual(KEPT);
@@ -132,16 +133,34 @@ describe('removeHost', () => {
     const aliceSet = await seedHost('alice');
     await addHost(db, { githubUserId: '2000', note: 'octocat' });
 
-    expect(await removeHost(db, '2000')).toBe('removed');
+    expect(await removeHost(db, '2000')).toEqual({ kind: 'removed', rooms: [] });
     expect(await db.select().from(hostAllowlist).where(eq(hostAllowlist.githubUserId, '2000'))).toEqual([]);
     expect(await listHosts(db, 'admin')).toHaveLength(3);
     expect(await rowCounts('alice', aliceSet)).toEqual(KEPT);
   });
 
+  it('消した部屋の行（ID と持ち主）を、すべて返す。ほかの人の部屋は返さず、消さない', async () => {
+    await addRoom(db, { ownerId: 'alice', roomId: 'alice-1' });
+    await addRoom(db, { ownerId: 'alice', roomId: 'alice-2' });
+    await addRoom(db, { ownerId: 'mallory', roomId: 'mallory-1' });
+
+    const result = await removeHost(db, '1001');
+
+    expect(result).toEqual({
+      kind: 'removed',
+      rooms: expect.arrayContaining([
+        { id: 'alice-1', ownerId: 'alice' },
+        { id: 'alice-2', ownerId: 'alice' },
+      ]),
+    });
+    expect(result.kind === 'removed' && result.rooms).toHaveLength(2);
+    expect((await db.select().from(rooms)).map((room) => room.id)).toEqual(['mallory-1']);
+  });
+
   it('管理者の行は外さず、admin を返す。その人の行はどの表からも消さない', async () => {
     const adminSet = await seedHost('admin');
 
-    expect(await removeHost(db, '1000')).toBe('admin');
+    expect(await removeHost(db, '1000')).toEqual({ kind: 'admin' });
     expect(await db.select().from(hostAllowlist).where(eq(hostAllowlist.githubUserId, '1000'))).toHaveLength(1);
     expect(await rowCounts('admin', adminSet)).toEqual(KEPT);
   });
@@ -149,7 +168,7 @@ describe('removeHost', () => {
   it('許可リストにない ID なら notFound を返し、何も消さない', async () => {
     const aliceSet = await seedHost('alice');
 
-    expect(await removeHost(db, '9999')).toBe('notFound');
+    expect(await removeHost(db, '9999')).toEqual({ kind: 'notFound' });
     expect(await listHosts(db, 'admin')).toHaveLength(3);
     expect(await rowCounts('alice', aliceSet)).toEqual(KEPT);
   });
@@ -158,6 +177,6 @@ describe('removeHost', () => {
     await loginAs('alice');
     await db.delete(hostAllowlist).where(eq(hostAllowlist.githubUserId, '1001'));
 
-    expect(await removeHost(db, '1001')).toBe('notFound');
+    expect(await removeHost(db, '1001')).toEqual({ kind: 'notFound' });
   });
 });

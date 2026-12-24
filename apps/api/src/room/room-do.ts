@@ -1,4 +1,10 @@
-import { decodeClientMessage, isHostCommand, isTextFrameWithinLimit, type OpenRoom } from '@zubatto-quiz/protocol';
+import {
+  CLOSE_CODES,
+  decodeClientMessage,
+  isHostCommand,
+  isTextFrameWithinLimit,
+  type OpenRoom,
+} from '@zubatto-quiz/protocol';
 import { DurableObject } from 'cloudflare:workers';
 
 import type { StoredQuestion } from '@/question-sets/repository';
@@ -32,6 +38,12 @@ export type RoomSummary = Pick<OpenRoom, 'room' | 'participantCount'>;
 export class RoomDurableObject extends DurableObject<Env> {
   /** 接続ごとの違反の数（ADR 0017）。メモリにだけ持つので、休止から起きると空に戻る */
   readonly violations = new ViolationCounter();
+
+  /**
+   * 持ち主がホストから外されたか。requireHost を通った直後の接続が、外す処理とすれ違って closeHostConnections のあとに届いても断る。
+   * すれ違いは長くても数秒なので、メモリにだけ持つ。休止で消えたあとの接続は、requireHost が D1 を見て断る
+   */
+  #hostRemoved = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -106,6 +118,27 @@ export class RoomDurableObject extends DurableObject<Env> {
   }
 
   /**
+   * 管理者がホストを外したあとに、その人の部屋ごとに呼ぶ RPC（所見 Z5）。ホスト用の接続をすべて閉じ、進行の操作を通さなくする。
+   *
+   * ホストかどうかは接続を開くときにしか確かめない（P1）ので、外しただけでは、開いたままの接続から進行を続けられる。
+   * code はつなぎ直さない 4404 にする。持ち主でないホストに返すものと同じで、外した人はもう持ち主ではない。
+   * 回答者の接続は閉じず、部屋も終わらせない。誤って外したときに、D1 を Time Travel で戻せば続けられるようにするため。
+   * 何度呼んでも結果は同じ
+   */
+  closeHostConnections(ownerId: string): void {
+    const room = this.ctx.storage.sql.exec<{ owner_id: string }>('SELECT owner_id FROM room').toArray()[0];
+    if (room?.owner_id !== ownerId) {
+      return;
+    }
+    this.#hostRemoved = true;
+    for (const ws of this.ctx.getWebSockets()) {
+      if (getAttachment(ws)?.role === 'host') {
+        ws.close(CLOSE_CODES.room_not_found, 'room_not_found');
+      }
+    }
+  }
+
+  /**
    * WebSocket の接続を受け付ける。Worker が Origin・部屋 ID・ホストのセッションを確かめたあと、roomRequest で作った要求だけが来る。
    *
    * async にせず、await を1つも書かない。本数の確認から acceptWebSocket までに、別の接続が割り込まないようにするため（ADR 0004）
@@ -134,7 +167,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     }
     // ホスト用の入口。Worker がセッションから決めた ownerId が、部屋の持ち主と一致したときだけ host として受け付ける（S1・ADR 0003）。
     // 他人の部屋は、ない部屋と同じ 4404 にする（HTTP API の 404 と同じ）。終わったかどうかも知らせないよう、先に確かめる
-    if (entry.ownerId !== room.owner_id) {
+    // 外されたホストも、もう持ち主ではないので同じにする
+    if (entry.ownerId !== room.owner_id || this.#hostRemoved) {
       return refuseConnection('room_not_found');
     }
     // 終えた部屋は進められない。join・resume と同じ理由で閉じ、まだ続いているように見せない
