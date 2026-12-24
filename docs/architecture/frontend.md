@@ -26,9 +26,12 @@
 
 - `src/routeTree.gen.ts` は、ルーターのプラグインが `vite dev`/`build` と vitest のときに作る。コミットする。oxfmt と oxlint は飛ばす。`src/routes/` の中のテストのファイルは `routeFileIgnorePattern` で外す。これは `vite.config.ts` と `vitest.config.ts` の両方に書く
 - `vitest.config.ts` は `vite.config.ts` を読まない。Cloudflare のプラグインが Workers を起こしてしまうため
-- React Compiler は Babel のプラグインとして動かす。`@vitejs/plugin-react` 6 は Babel を内蔵せず、`react({ compiler: true })`（Rust 版）はまだ実験中なので使わない。設定は `react-compiler.ts` の `reactCompiler()` 1つにまとめ、`vite.config.ts` と `vitest.config.ts` の `react()` のすぐ後ろで呼ぶ。片方だけ変えると、本番とテストで違うコードが動くため
-  - 変換がかかるのは画面の環境（`consumer` が `client`）だけで、同じ Vite で作る API と画面の Worker にはかからない。`src/routeTree.gen.ts` は部品がないので外す
-  - `@babel/core` は 7 系のままにする。8 系では、`{ size = 'md' }` のように既定値を付けた props を持つ部品を Compiler が読めず、エラーなしで飛ばす。ビルドもテストも通るので、効果がなくなったことが見えない（2026-11-05 に Babel 8.1.0 と Compiler 1.0.0 で確かめた）。`src/lib/react-compiler.test.tsx` は、既定値付きの部品の描画回数で、この変換が vitest で動いていることを確かめる
+- React Compiler は公式の Rust 版（`oxc-transform-react`）を、`react({ compiler: reactCompilerOptions })` で動かす。設定は `react-compiler.ts` の `reactCompilerOptions` 1つにまとめ、`vite.config.ts`・`vitest.config.ts`・`.storybook/vite.config.ts` が読む。片方だけ変えると、本番とテストで違うコードが動くため
+  - 前は Babel 版を使っていた。Rust 版が実験中だったためだが、[Oxc の文書](https://github.com/oxc-project/website/blob/main/src/docs/guide/usage/transformer/react-compiler.md)が「ready for production use」に変わり、本体も React の organization の [react/compiler](https://github.com/react/compiler) に移ったので替えた。`@vitejs/plugin-react` の README と型の説明には、まだ experimental と書いてある（どちらも 2026-12-24 に、`@vitejs/plugin-react` 6.4.0 と `oxc-transform-react` 0.164.0 で確かめた）
+  - 変換がかかるのは画面の環境（`consumer` が `client`）だけで、同じ Vite で作る API と画面の Worker はメモ化しない
+  - `panicThreshold: 'all_errors'` にする。既定の `none` では、描画中に ref を書くなど Compiler が読めない部品をエラーなしで飛ばす。ビルドもテストも通るので、メモ化が効かなくなったことが見えない。`all_errors` なら、その部品を読むビルドとテストが落ちる。何が読めないのかを調べるときは、`reportDiagnostics: true` にすると、`none` でも理由が警告に出る
+  - `all_errors` が見つけるのは「読めない部品」だけで、Compiler が動いていないことは見つけない。`src/lib/react-compiler.test.tsx` は、既定値付きの props を持つ部品の描画回数で、この変換が vitest で動いていることを確かめる
+  - `@vitejs/plugin-react` と `oxc-transform-react` は組で上げる。理由は [operations.md の「npm の依存の更新」](operations.md#npm-の依存の更新)にある
   - `useMemo`・`useCallback`・`memo` は手で書かない。Compiler は手書きのものも尊重するので残っていても動くが、残すと「書くべきなのか」が読み手に分からなくなる。計算し直さないことが大事な部品は、計算の回数をテストで確かめる（`JoinQrCode.test.tsx`。`encode` の回数を数える）
 - DOM と Workers の型がぶつかるので、tsconfig を3つに分ける。`tsconfig.app.json`（DOM、`src/`）、`tsconfig.worker.json`（`src/server.ts` とそのテスト、Workers の型）、`tsconfig.node.json`（設定ファイルと `test/*.test.ts`）。ファイルを読むテストは `// @vitest-environment node` で node で動かし、`test/` に置く
 - `vite dev` は `auxiliaryWorkers` で2つの Worker を両方動かす。API の Worker の設定は `api-worker.ts` が返し、`vite dev` のときだけ入口を Swagger UI を足した `apps/api/test/dev-entry.ts` に替える（[testing.md の「Swagger UI で HTTP API を試す」](testing.md#swagger-ui-で-http-api-を試す)）。`apps/web/wrangler.jsonc` か `src/server.ts` を変えたら、エディタの型を次で作り直す。`worker-configuration.d.ts` はリポジトリに入れず、`tsc` のスクリプトが毎回作り直す（[testing.md の「Workers のテスト」](testing.md#workers-のテスト)）
@@ -194,7 +197,7 @@ props だけで見た目が決まる表示部品を、Storybook の autodocs（p
   ```
 
 - ストーリーは部品の隣に `<部品>.stories.tsx` として置く（`components/ui/button.stories.tsx`）。書き方は CSF 3 で、`const meta = { component } satisfies Meta<typeof 部品>` と `StoryObj<typeof meta>` を使う。`preview.tsx` が全体に `tags: ['autodocs']` を付けるので、ストーリーごとには書かない
-- `.storybook/main.ts` は `viteConfigPath` で `.storybook/vite.config.ts` を読み、`apps/web/vite.config.ts` は読まない。Cloudflare のプラグインが画面と API の Worker を立ち上げ、ルーターのプラグインが `src/routeTree.gen.ts` を書き換えるため。別の設定には、部品を描くのに要る `react()`・`reactCompiler()`・`tailwindcss()` と `resolve.tsconfigPaths` だけを写す。`react()` と `reactCompiler()` の順は本番と同じにし、本番と同じ変換のコードを見る。利用状況の送信（telemetry）は `core.disableTelemetry` で切っている
+- `.storybook/main.ts` は `viteConfigPath` で `.storybook/vite.config.ts` を読み、`apps/web/vite.config.ts` は読まない。Cloudflare のプラグインが画面と API の Worker を立ち上げ、ルーターのプラグインが `src/routeTree.gen.ts` を書き換えるため。別の設定には、部品を描くのに要る `react()`・`tailwindcss()` と `resolve.tsconfigPaths` だけを写す。`react()` の `compiler` には本番と同じ `reactCompilerOptions` を渡し、本番と同じ変換のコードを見る。利用状況の送信（telemetry）は `core.disableTelemetry` で切っている
 - 面（明るい・暗い）は、ツールバーの「面」（`globals.surface`、`admin` か `stage`）で切り替える。`preview.tsx` のデコレータが、`stage` のときだけストーリーを `.stage` の箱で包み、背景と文字の色を付ける。部品は面を variant に持たないので（[UI の部品](#ui-の部品)）、暗い面で見せたいストーリーはストーリーの中で包まず、`globals: { surface: 'stage' }` を書く
 - 画面の大きさは、`preview.tsx` の `parameters.viewport.options` に名前で並べる。`variant` を持つ部品は、`mobile`（回答者画面、390×844）か `projector`（進行画面の投影、1920×1080）を `globals: { viewport: { value: 'mobile', isRotated: false } }` で選ぶ。docs のページはストーリーをページの中に描くので、大きさは当たらない
 - 描いたときにフォーカスを動かす部品（`ConfirmDialog` など）は、meta に `parameters: { docs: { story: { inline: false, height } } }` を書き、docs のページではストーリーごとに iframe で描く。ページの中に並べると、最後のストーリーがフォーカスを取り、docs のページが下まで流れる（2026-11-08 に Storybook 10.6.6 で確かめた）。`height` は、いちばん高いストーリーが iframe に収まる値にする
