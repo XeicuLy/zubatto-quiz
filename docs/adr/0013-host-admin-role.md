@@ -107,6 +107,7 @@ ADR 0003 で、ホストは GitHub ログインと許可リスト（`host_allowl
 - 悪い影響: 管理者でないホストへの 403（`forbidden` の JSON）と、`csrf()` の 403（テキスト）が、同じ状態で並ぶ。openapi.json の 403 には両方の形を書く（400 の `BadRequest` と同じ書き方。[ADR 0014](0014-keep-api-contract-with-admin-routes.md)）
 - 悪い影響: 管理者の付け外しと、管理者のホストを外すことは、コマンドでしかできない
 - 悪い影響: つながったままのホスト用の WebSocket は、外しても閉じるまで進行操作を続けられる（P1・ADR 0003 のまま）。すぐに止める方法は runbook の「すぐに止めたいとき」のまま
+  - #359（2026-12-25）で、画面から外したときは部屋の DO がその接続を閉じるようにした。コマンドで外したときは、ここに書いたとおり残る
 - 対応事項（#291）: `is_admin` の列と migration を足し、`isAdminUser` と `requireAdmin`（403 `forbidden`）、`GET /api/me` を作る。`httpErrorSchema` に `forbidden` を足す。テストの道具（`resetHosts`・`allowGithubUser`）で管理者を作れるようにし、E2E 用の管理者のログインは `test/e2e-entry.ts` にだけ足す。runbook に、最初の管理者を入れるコマンドと、管理者の付け外しのコマンドを書く。管理者のホストを外すときは、先に印を外してから外す
 - 対応事項（#292）: `requireHost` で、許可リストにあることと、セッションがその行より後に作られたことを確かめ直す（ホスト用の WebSocket の入口も、つなぐときに確かめ直すことになる）。`lookupGithubUser` と `/api/admin/hosts` を作り、`httpErrorSchema` に `already_exists`・`admin_host`・`github_unavailable` を足す。runbook の「外す」を、画面からの操作とコマンドの両方で書き直す。コマンドで外すときの手順2（セッションを消す）は必須のまま残し、`created_at` を書き換えないことも書く
 - 対応事項（#293）: `/admin/hosts` の画面を作る。管理者にだけリンクを出し、管理者の行には外すボタンを出さない。画面の制限は見た目だけで、守りは `requireAdmin` にある
