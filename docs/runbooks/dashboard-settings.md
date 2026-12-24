@@ -154,7 +154,7 @@ pnpm exec wrangler deployments list --name zubakui-api-e2e
 pnpm exec wrangler deployments list --name zubakui-web-e2e
 ```
 
-**こう出れば正しい**: どちらも `This Worker does not exist on your account. [code: 10007]` という**エラー**になる。デプロイの一覧が出たら、誤って `--env e2e` で出している。API の E2E の入口には、誰でもホストになれるログインがあるので、すぐに消す（`pnpm exec wrangler delete <名前>`）。
+**こう出れば正しい**: どちらも `This Worker does not exist on your account. [code: 10007]` という**エラー**になる。デプロイの一覧が出たら、誤って `--env e2e` で出している。API の E2E の入口には、誰でもホストになれるログインがあるので、すぐに消す（[下の「E2E の Worker を消す」](#e2e-の-worker-を消す)）。
 
 ### シークレットの名前
 
@@ -180,7 +180,7 @@ pnpm exec wrangler secret list --env=""
 
 ## 違っていたときに直す
 
-なぜ変わったかを確かめてから行う。ここのコマンドは、設定を変える。
+ここのコマンドは、設定を変える。なぜ変わったかを確かめてから行う。ただし E2E の Worker は、調べる前に消す。
 
 ### fork の PR の承認
 
@@ -189,3 +189,14 @@ gh api -X PUT repos/XeicuLy/zubatto-quiz/actions/permissions/fork-pr-contributor
 ```
 
 **こう出れば正しい**: [上の「Actions」](#actions)の1つ目のコマンドをもう一度流すと、`all_external_contributors` と出る。
+
+### E2E の Worker を消す
+
+[上の「E2E の Worker が残っていないか」](#e2e-の-worker-が残っていないか)で、デプロイの一覧が出たほうだけを消す。`apps/api` で実行する。
+
+```sh
+pnpm exec wrangler delete zubakui-api-e2e
+pnpm exec wrangler delete zubakui-web-e2e
+```
+
+**こう出れば正しい**: 消す Worker の名前を見てから `y` と答える。上の2つのコマンドをもう一度流すと、どちらも `[code: 10007]` のエラーになる。
