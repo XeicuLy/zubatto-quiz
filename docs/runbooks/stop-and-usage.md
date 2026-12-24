@@ -82,12 +82,13 @@ pnpm exec wrangler delete   # zubakui-api
 
 D1 は残っているので、作り直すのは Worker だけでよい。
 
-1. シークレットを入れ直す（[secrets.md](secrets.md#本番-wrangler-secret-put)）
-2. デプロイの workflow を、最新の `v*` タグの上で動かす（[deploy.md](deploy.md#出し直す前の版に戻す)）。API の Worker を先に作り直すので、画面の Worker の Service binding がつながる。最新のタグが v1.3.0 までなら、そのタグの deploy.yaml の `target` に `all` を選ぶ（`gh workflow run deploy.yaml --ref v1.3.0 -f target=all`）。既定の `web` のままだと、画面の Worker だけが作られ、API の Worker が戻らない
+1. Worker を作り直せる権限のトークンに替える（[deploy.md の「Worker を作るとき」](deploy.md#worker-を作るとき)）
+2. シークレットを入れ直す（[secrets.md](secrets.md#本番-wrangler-secret-put)）
+3. デプロイの workflow を、最新の `v*` タグの上で動かす（[deploy.md](deploy.md#出し直す前の版に戻す)）。API の Worker を先に作り直すので、画面の Worker の Service binding がつながる。最新のタグが v1.3.0 までなら、そのタグの deploy.yaml の `target` に `all` を選ぶ（`gh workflow run deploy.yaml --ref v1.3.0 -f target=all`）。既定の `web` のままだと、画面の Worker だけが作られ、API の Worker が戻らない
 
 ### D1 も消すとき
 
-ズバクイをやめるときだけ行う。許可リスト・ホスト・問題セットがすべて消え、戻せない。
+ズバクイをやめるときだけ行う。許可リスト・ホスト・問題セットがすべて消え、戻せない。作り直すつもりなら、先にファイルへ書き出す（[backup-restore.md](backup-restore.md#ファイルに書き出す)）。
 
 ```sh
 cd apps/api

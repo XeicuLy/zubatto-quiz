@@ -66,9 +66,9 @@ GitHub の画面で「redirect_uri is not associated with this application」と
 
 ## Client Secret を作り直す
 
-漏れたかもしれないときは、作り直す。
+年に1回（[secret-rotation.md](secret-rotation.md)）と、漏れたかもしれないときに作り直す。
 
 1. OAuth App の画面で Generate a new client secret を押し、新しい Client Secret を入れる（ローカルは `.dev.vars`、本番は `wrangler secret put GITHUB_CLIENT_SECRET`）
-2. 新しい値でログインできることを確かめてから、古い Client Secret を Delete する
+2. 新しい値でログインできることを確かめてから、古い Client Secret を Delete する。漏れたかもしれないときは、確かめる前に、すぐ Delete する
 
 ログインしているホストのセッションは、Client Secret を変えても切れない。GitHub に問い合わせるのはログインするときだけだから。

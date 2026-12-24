@@ -55,13 +55,24 @@ main の上で動かしてデプロイが成功すると、そのコミットに
 
 ### Cloudflare の API トークンを作る
 
-workflow が Cloudflare に入るためのトークン。2026-10-17 に Cloudflare のドキュメント（External CI/CD の GitHub Actions のページ）で確かめた。
+workflow が Cloudflare に入るためのトークン。同じアカウントにほかのプロジェクトもあるので、漏れたときに届く範囲を、ズバクイの2つの Worker と D1 だけに絞る。画面の名前と権限は、2026-12-20 に Cloudflare のドキュメント（Account API tokens と、Workers の authorization のページ）で確かめた。
 
-1. ダッシュボードの **Account API tokens** を開き、**Create Token** を選ぶ
-2. テンプレートの **Edit Cloudflare Workers** を選ぶ
-3. **Permissions** に、**Account** / **D1** / **Edit** を足す。テンプレートには D1 の権限が入っておらず、ないとマイグレーションが認証のエラーで止まる
-4. **Account Resources** と **Zone Resources** を、ズバクイのアカウントだけに絞る
-5. 名前を `zubakui-github-actions` などにして作る。値は一度しか表示されないので、すぐ次の手順で GitHub に入れる
+1. ダッシュボードの **Manage account** → **Account API tokens** を開き、**Create token** を選ぶ
+2. 名前を `zubakui-github-actions` などにする。**Permission policies** で **Start from scratch** を選ぶ。テンプレートの Edit Cloudflare Workers は、アカウントのすべての Worker などに届くので使わない
+3. 1つ目の policy: scope を **Specified Workers** にして `zubakui-api` と `zubakui-web` を選び、**Individual Workers** を **Editor** にする
+4. **Add policy** で2つ目を足す: scope を **Entire Account** にし、**D1** を **Edit** にする。ほかの権限は付けない。D1 は1つずつには絞れないので、ほかのプロジェクトの D1 にも届く
+5. **Token expiration** を **1 year** にする
+6. **Review token** で、policy がこの2つだけであることを見てから **Create token** を押す。値は一度しか表示されないので、すぐ次の手順で GitHub に入れる
+
+この絞り方でデプロイが通るかは、まだ試していない。初めて替えるときは、古いトークンを消す前に、最新のタグを出し直して確かめる（[下の「トークンを作り直す・やめる」](#トークンを作り直すやめる)）。`Deploy API Worker` か `Deploy web Worker` の step が認証のエラーで落ちたら、次の「Worker を作るとき」の権限に変え、この節も直す。
+
+#### Worker を作るとき
+
+Editor では、まだない Worker を作れず、ない Worker は scope にも選べない。初めて本番を作るときと、Worker を消したあと（[stop-and-usage.md](stop-and-usage.md#また動かす)、[incident.md の「画面を止める」](incident.md#画面を止める)）は、次のようにする。
+
+1. 上の手順3の代わりに、**Entire Account** の **Workers Scripts** を **Edit** にし、期限を **7 days** にしたトークンを作って GitHub に入れる
+2. デプロイして、2つの Worker を作る
+3. 上のとおりに絞ったトークンを作り、[下の「トークンを作り直す・やめる」](#トークンを作り直すやめる)の手順で入れ替える
 
 アカウント ID は、`apps/api` で `pnpm exec wrangler whoami` を実行すると表示される。ダッシュボードの Workers & Pages の右側にも出ている。
 
@@ -106,14 +117,7 @@ jq -n --argjson id "$(gh api user --jq .id)" '{prevent_self_review: false, can_a
 - Required reviewers は、Free・Pro・Team のプランでは public のリポジトリでしか使えない。private のリポジトリで使うには Enterprise が要る（2026-10-27 に GitHub のドキュメントで確かめた）。このリポジトリは public なので、Free のまま使える
 - 画面からも付けられる。Settings → Environments → `production` → Required reviewers に自分を足し、「Prevent self-review」は外し、「Allow administrators to bypass configured protection rules」も外す
 
-入れたら、名前と決まりを確かめる。3つ目のコマンドは、ほかのブランチやタグが混ざっていないことも見る。最後のコマンドは、`rules` が `branch_policy` と `required_reviewers`、`can_admins_bypass` が `false`、`reviewers` が自分のログイン名だけ、`prevent_self_review` が `false` になっていればよい。
-
-```sh
-gh secret list --env production   # CLOUDFLARE_API_TOKEN と CLOUDFLARE_ACCOUNT_ID がある
-gh secret list                    # リポジトリの secret には、どちらもない
-gh api repos/XeicuLy/zubatto-quiz/environments/production/deployment-branch-policies --jq '.branch_policies[] | "\(.type) \(.name)"'   # branch main と tag v* の2行だけ
-gh api repos/XeicuLy/zubatto-quiz/environments/production --jq '{rules: [.protection_rules[].type], can_admins_bypass, reviewers: [.protection_rules[] | select(.type == "required_reviewers") | .reviewers[].reviewer.login], prevent_self_review: (.protection_rules[] | select(.type == "required_reviewers") | .prevent_self_review)}'
-```
+入れたら、[dashboard-settings.md の「Environment」](dashboard-settings.md#environment)のコマンドで、secret の名前、許した ref、承認の決まりを確かめる。
 
 ## 動かす
 
@@ -134,6 +138,7 @@ gh run watch
 2. CI が通ると、`deploy` の前で run が止まり、「Waiting」になる
 3. run の画面の Summary で、`verify-ci` が書いた次の版とリリースノートを読む
    - Summary は画面でしか読めない。`gh run view` にも job のログにも出ない。手元で同じものを見るなら、`git fetch --tags` してから `node tools/release/src/cli.ts --bump <その run で選んだ bump> --to <動かしたコミット>` を動かす（`verify-ci` も同じものを動かしている）。CLI は手元の最新の `v*` タグを基準にするので、出てきた `baseTag` が Summary の「基準のタグ」と同じときだけ、同じ版と文面になる
+   - マイグレーションのある版なら、承認の前に、D1 の今の位置（bookmark）を控える（[backup-restore.md の「前もって位置を控える」](backup-restore.md#前もって位置を控える)）
 4. **Review deployments** を押し、`production` を選んで、動いたコミットを見てから **Approve and deploy** を押す。版や文面が違うと思ったら **Reject** する。何も出ず、何も作られない
 5. `deploy` が終わると `release` が動く。数分たったら、Summary で決めた版 `vX.Y.Z` のタグ・Release・CHANGELOG の PR ができたことを確かめる。どれも版を書いて確かめる。書かないと、今回のものが作られていなくても、前の版のものが出てくる
 
@@ -169,8 +174,13 @@ gh run watch
 
 - v1.0.0 の deploy.yaml は job が3つに分かれていた形なので、`all` では承認が3回になり、`verify-ci` は CI を待たない
 - v1.8.0 までのタグの deploy.yaml には `Build web Worker` の step がなく、画面の Worker は、トークンを渡した step の中で `vite build && wrangler deploy` する。戻す手順は同じで、そのタグのコミットの依存でビルドする
+- 戻るのはコードだけで、D1 の表とデータは戻らない。マイグレーションは古いコードでも動くもの（足すだけ）にしているので、ふつうはそのままでよい。データも戻すときは [backup-restore.md](backup-restore.md#time-travel-で戻す)
 - 前の版に戻したあとは、本番が最新のタグより古くなる。本番に何があるかは、[下の「デプロイのあとに確かめる」](#デプロイのあとに確かめる)の 0 で読む。次に main で動かすと、main の先頭が次の版として出る
-- 何も変えずに出し直すときも、main ではなく最新のタグの上で動かす。main で動かすと、新しい commit がなければ auto で止まり、patch などを選ぶと、中身が同じ版ができる
+- 何も変えずに出し直すときは、先に[下の「デプロイのあとに確かめる」](#デプロイのあとに確かめる)の 0 で、本番に出ているコミットを見る
+  - 2つの Worker が同じ `vX.Y.Z` ちょうど: そのタグの上で動かす
+  - `-<数>-g<SHA>` が付いている: `release` が終わっていない。そのまま最新のタグを出し直すと、本番が古いコードに戻るので、先に[下の「release が途中で失敗したとき」](#release-が途中で失敗したとき)を片づける
+  - 2つの Worker が違う: 前の run が途中で落ちている。先に[下の「失敗したとき」](#失敗したとき)を片づける
+  - どのときも、main では動かさない。main で動かすと、新しい commit がなければ auto で止まり、patch などを選ぶと、中身が同じ版ができる
 
 ### 承認するとき・しないとき
 
@@ -239,7 +249,7 @@ gh run watch
 | `deploy` の Install tools via mise | 取得の失敗や通信のエラー                                                                    | GitHub やツールの配布元の不調。この試行では、後ろの step は動いていない。Re-run の試行なら、前の試行で終えた step の変更は本番に残っているので、どこまで終えたかを前の試行のログで確かめる。`deploy` はキャッシュを読まないので毎回取り直す（[理由](../architecture/operations.md#mise-の版とキャッシュ)）。下の注を読んでから、**Re-run failed jobs** で動かし直す |
 | `deploy` の Build web Worker       | ビルドのエラー                                                                              | マイグレーションより前の step なので、この試行では本番に何も出ていない。Re-run の試行なら、前の試行で終えた step の変更は本番に残っているので、どこまで終えたかを前の試行のログで確かめる。直して main にマージし、もう一度動かす                                                                                                                                   |
 | `deploy` の Apply D1 migrations    | D1 が見つからず、`wrangler d1 create` を実行するように言われる                              | 本番の D1 をまだ作っていない。[README](../../README.md#本番の環境を一から作る)の手順 2 で作ってから、もう一度動かす                                                                                                                                                                                                                                                 |
-| `deploy` の Apply D1 migrations    | 認証のエラー（Authentication error など）                                                   | トークンに D1 の Edit がないか、別のアカウントに絞っている。トークンを作り直す（下）                                                                                                                                                                                                                                                                                |
+| `deploy` の Apply D1 migrations    | 認証のエラー（Authentication error など）                                                   | トークンの期限が切れたか、D1 の Edit がないか、別のアカウントのもの。トークンを作り直す（下）                                                                                                                                                                                                                                                                       |
 | `deploy` の Deploy API Worker      | 「Missing required secrets」や「This Worker does not exist yet」                            | アプリのシークレットが入っていない。[secrets.md](secrets.md#本番-wrangler-secret-put)で入れてから、もう一度動かす                                                                                                                                                                                                                                                   |
 | `deploy` の Deploy web Worker      | デプロイのエラー                                                                            | 直して main にマージし、もう一度動かす。同じコードのままなら、失敗した run の **Re-run failed jobs** でもよい（マイグレーションと API も、もう一度行われる）                                                                                                                                                                                                        |
 | `release`                          | どこかの step で落ちた                                                                      | 本番には出ている。下の「release が途中で失敗したとき」                                                                                                                                                                                                                                                                                                              |
@@ -266,5 +276,27 @@ gh run watch
 
 ## トークンを作り直す・やめる
 
-- 作り直すとき（漏れたかもしれないときを含む）: 新しいトークンを作り、`gh secret set CLOUDFLARE_API_TOKEN --env production` で上書きしてから、ダッシュボードの Account API tokens で古いトークンを消す
+作り直すのは、年に1回の取り替え（[secret-rotation.md](secret-rotation.md)）のときと、期限が切れたとき。
+
+1. [上の「Cloudflare の API トークンを作る」](#cloudflare-の-api-トークンを作る)のとおりに、新しいトークンを作る
+2. GitHub に入れる。値は聞かれてから貼る
+
+   ```sh
+   gh secret set CLOUDFLARE_API_TOKEN --env production
+   gh secret list --env production
+   ```
+
+   **こう出れば正しい**: `CLOUDFLARE_API_TOKEN` の日付が今日になる
+
+3. 今本番に出ているタグを出し直す（[上の「出し直す・前の版に戻す」](#出し直す前の版に戻す)）。本番のない日に行う。先に[「デプロイのあとに確かめる」](#デプロイのあとに確かめる)の 0 のコマンドで、出し直すタグを確かめる
+
+   **こう出れば正しい**: 2つの Worker が、どちらも同じ `vX.Y.Z` ちょうどになる。ほかの形なら、まだ出し直さない。上の「出し直す・前の版に戻す」の終わりに、形ごとに先にすることがある
+
+   確かめたタグで出し直す。
+
+   **こう出れば正しい**: `deploy` の job が成功する。マイグレーションと2つの Worker のデプロイが、新しいトークンで通っている
+
+4. ダッシュボードの Account API tokens で、古いトークンを消す
+
+- **漏れたかもしれないときは、順番を逆にする。** 先に古いトークンを消し（[incident.md の「secret が漏れた」](incident.md#secret-が漏れた)）、調べてから作り直す。トークンはデプロイにしか使わないので、消しても動いている本番は止まらない
 - デプロイをやめるとき: ダッシュボードでトークンを消し、`gh secret delete CLOUDFLARE_API_TOKEN --env production` と `gh secret delete CLOUDFLARE_ACCOUNT_ID --env production` で GitHub からも消す（ADR 0005）。Worker を止める手順は [stop-and-usage.md](stop-and-usage.md#止める)
