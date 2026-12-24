@@ -99,6 +99,11 @@ describe('Dependabot の npm の更新', () => {
     ['oxlint', 'minor', 'oxc'],
     ['oxfmt', 'patch', 'oxc'],
     ['oxfmt', 'major', undefined],
+    // React Compiler の2つは peerDependencies の範囲で組になっているので、major も一緒に上げる
+    ['@vitejs/plugin-react', 'patch', 'react-compiler'],
+    ['@vitejs/plugin-react', 'major', 'react-compiler'],
+    ['oxc-transform-react', 'minor', 'react-compiler'],
+    ['oxc-transform-react', 'major', 'react-compiler'],
   ])('%s の %s は %s に入る', (name, updateType, group) => {
     expect(groupOf(name, updateType)).toBe(group);
   });
@@ -114,10 +119,8 @@ describe('Dependabot の npm の更新', () => {
     expect(npm?.cooldown?.['semver-major-days']).toBeGreaterThanOrEqual(7);
   });
 
-  it('手で上げる3つは、major の PR を作らない', () => {
+  it('手で上げる2つは、major の PR を作らない', () => {
     expect(npm?.ignore).toEqual([
-      // 8 系では、React Compiler が既定値付き props の部品を黙って飛ばす
-      { 'dependency-name': '@babel/core', 'update-types': ['version-update:semver-major'] },
       // .mise.toml の Node の版に合わせる
       { 'dependency-name': '@types/node', 'update-types': ['version-update:semver-major'] },
       // 7.0 には API がない。7.1 が出たら、この ignore を外す

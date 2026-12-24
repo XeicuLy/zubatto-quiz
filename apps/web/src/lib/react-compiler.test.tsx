@@ -9,7 +9,7 @@ function Child() {
   return <p>子</p>;
 }
 
-// label の既定値が要点。Babel 8 の構文木では、Compiler はこの形の部品をエラーなしで飛ばす（2026-11-05 に確かめた）
+// label の既定値は残す。Babel 版の Compiler は、Babel 8 と組むとこの形の部品をエラーなしで飛ばした（2026-11-05 に確かめた）
 function Parent({ label = '増やす' }: { label?: string }) {
   const [count, setCount] = useState(0);
   return (
@@ -23,6 +23,7 @@ function Parent({ label = '増やす' }: { label?: string }) {
 }
 
 // vitest.config.ts は vite.config.ts を読まないので、テストでも本番と同じ変換が動いていることをここで確かめる。
+// panicThreshold: 'all_errors' が見つけるのは「読めない部品」だけで、Compiler が動いていないことは描画の回数でしか分からない。
 // Compiler がなければ、親の state が変わるたびに <Child /> の要素が作り直され、子も描き直される
 it('React Compiler が効いていて、親の state が変わっても props の変わらない子は描き直されない', () => {
   childRendered.mockClear();

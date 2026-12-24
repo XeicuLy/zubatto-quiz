@@ -31,9 +31,6 @@ updates:
       default-days: 3
       semver-major-days: 7
     ignore:
-      # 8 系では、React Compiler が既定値付き props の部品を黙って飛ばす
-      - dependency-name: '@babel/core'
-        update-types: [version-update:semver-major]
       # .mise.toml の Node の版に合わせて、手で上げる
       - dependency-name: '@types/node'
         update-types: [version-update:semver-major]
@@ -64,6 +61,10 @@ updates:
       oxc:
         patterns: ['oxlint', 'oxfmt']
         update-types: [minor, patch]
+      # plugin-react は、使える oxc-transform-react の範囲を peerDependencies で決めている。外れても pnpm は警告だけなので、組で上げる
+      react-compiler:
+        patterns: ['@vitejs/plugin-react', 'oxc-transform-react']
+        update-types: [major, minor, patch]
       # ほかの major はどのグループにも入らず、パッケージごとの PR になる
       minor-and-patch:
         patterns: ['*']

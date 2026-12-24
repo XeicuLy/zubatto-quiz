@@ -213,8 +213,9 @@ action と npm の依存の更新は、Dependabot が週に1回 PR にする（`
 - 手で直すことがあるものは、minor と patch でも `minor-and-patch` から外し、直し方ごとのグループにする。1つにまとめると、その1件のために毎週の PR が `tsc` で止まり、ほかの更新のテストの結果が見えない。直すために手で push すると Dependabot が自動で rebase しなくなるので、手を入れる PR は小さいほうがよい
   - `cloudflare`（`wrangler`・`@cloudflare/*`、major も含む）: `wrangler` はほぼ毎週新しい版が出て、workerd の型の変わり方で `tsc` が落ちることがある（[下の3番](#更新の-pr-で読むこと)）。`@cloudflare/vite-plugin` と `@cloudflare/vitest-plugin` も workerd を持つので、型を作る版とテストを動かす版がずれないよう一緒に上げる
   - `oxc`（`oxlint`・`oxfmt`）: 整形の変わり方や新しいルールで、リポジトリ全体に直しが出ることがある（下の4番）
+  - `react-compiler`（`@vitejs/plugin-react`・`oxc-transform-react`、major も含む）: `@vitejs/plugin-react` は、使える `oxc-transform-react` の範囲を peerDependencies で決めている（6.4.0 では `>=0.152.0 <0.165.0`）。範囲を外れても pnpm は警告を出すだけで、インストールは成功する（2026-12-24 に 12.11.0 で確かめた）。`oxc-transform-react` だけが先に上がらないよう一緒に上げ、PR では範囲に収まっていることを見る（下の5番）
 - `cooldown` は `default-days` を3日、`semver-major-days` を7日にする。公開直後の版を避け、[pnpm の公開待ち期間](#pnpm-の公開待ち期間)に引っかからないようにする
-- `@babel/core`・`@types/node`・`typescript` の major は `ignore` で止め、手で上げる。`@babel/core` は 8 系にすると React Compiler が既定値付き props の部品を黙って飛ばす（[frontend.md の「全体の形」](frontend.md#全体の形)）。`@types/node` は `.mise.toml` の Node の版に合わせる。`typescript` は 7.0 に API がなく、新しい API は 7.1 で出る予定なので（[TypeScript の告知](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)で、2026-11-07 に確かめた）、7.1 が出たら `ignore` を外す。このリポジトリの `tsc` と commitlint は 7.0.2 でも動いたので、今の失敗を避けるためではなく、API が整うのを待つための `ignore` だ
+- `@types/node`・`typescript` の major は `ignore` で止め、手で上げる。`@types/node` は `.mise.toml` の Node の版に合わせる。`typescript` は 7.0 に API がなく、新しい API は 7.1 で出る予定なので（[TypeScript の告知](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)で、2026-11-07 に確かめた）、7.1 が出たら `ignore` を外す。このリポジトリの `tsc` と commitlint は 7.0.2 でも動いたので、今の失敗を避けるためではなく、API が整うのを待つための `ignore` だ
 - Dependabot alerts はオンにしている（2026-11-07 に `gh api -X PUT repos/XeicuLy/zubatto-quiz/vulnerability-alerts` で有効にした）。security updates はオフのままにする。`cooldown` が効かないので、公開待ち期間に引っかかりやすい。pnpm 12 の lockfile を依存グラフが読めていることは、`gh api repos/XeicuLy/zubatto-quiz/dependency-graph/sbom --jq '.sbom.packages | length'` の件数で確かめる（2026-11-07 は850件）
 
 #### pnpm の公開待ち期間
@@ -242,13 +243,19 @@ pnpm には、公開から1440分（1日）たっていない版を避ける `mi
    pnpm run fmt
    ```
 
-5. major の PR なら、上流のリリースノートを読む。`react` や `tailwindcss` は、テストが通っても見た目が変わることがある
-6. PR の題名を、日本語の subject に直してからマージする（例: `chore: minor と patch の依存を更新する`）。理由は [action の更新](#action-の更新)の4番と同じ
-7. npm の最初の PR では、`pnpm-lock.yaml` の `importers` の差分で、root だけでなく `apps/*`・`packages/*`・`tools/*` の依存も更新されていることを確かめる。`dependabot.yml` は `main` に入るまで動かないので、マージの前には確かめられない
+5. `react-compiler` の PR では、新しい `@vitejs/plugin-react` の peerDependencies に、新しい `oxc-transform-react` が収まっているかを次で見る。外れていたら、範囲に収まるバージョンに手で直すか、`@vitejs/plugin-react` の次のバージョンを待つ
+
+   ```sh
+   npm view @vitejs/plugin-react peerDependencies
+   ```
+
+6. major の PR なら、上流のリリースノートを読む。`react` や `tailwindcss` は、テストが通っても見た目が変わることがある
+7. PR の題名を、日本語の subject に直してからマージする（例: `chore: minor と patch の依存を更新する`）。理由は [action の更新](#action-の更新)の4番と同じ
+8. npm の最初の PR では、`pnpm-lock.yaml` の `importers` の差分で、root だけでなく `apps/*`・`packages/*`・`tools/*` の依存も更新されていることを確かめる。`dependabot.yml` は `main` に入るまで動かないので、マージの前には確かめられない
 
 #### 手で上げるとき
 
-依存は完全固定なので、`pnpm update` だけでは直接の依存の版は動かない。`pnpm update -L` は動くが、`ignore` と `cooldown` は Dependabot の設定なので効かない。すべてを最新にするので、`@babel/core` は 8 系に、`typescript` は 7 系になる（手元の 12.11.0 で、2026-11-07 に確かめた）。Dependabot を待てないものだけを、名前と版を指定して上げる（例: `pnpm -r update zod@4.6.7`）。どれが古いかを見るだけなら `pnpm outdated -r` を使う。
+依存は完全固定なので、`pnpm update` だけでは直接の依存の版は動かない。`pnpm update -L` は動くが、`ignore` と `cooldown` は Dependabot の設定なので効かない。すべてを最新にするので、`typescript` は 7 系になる（手元の 12.11.0 で、2026-11-07 に確かめた）。Dependabot を待てないものだけを、名前と版を指定して上げる（例: `pnpm -r update zod@4.6.7`）。どれが古いかを見るだけなら `pnpm outdated -r` を使う。
 
 ### 依存の定期チェック
 
