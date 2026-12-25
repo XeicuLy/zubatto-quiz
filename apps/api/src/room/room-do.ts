@@ -30,6 +30,12 @@ export type RoomInit = { ownerId: string; title: string; questions: readonly Sto
 export type RoomSummary = Pick<OpenRoom, 'room' | 'participantCount'>;
 
 /**
+ * 持ち主がホストから外されたあと、ホスト用の接続を断り続ける時間。requireHost を通った直後の接続が届くまでの時間より、十分に長くする。
+ * 過ぎたら断らない。D1 を Time Travel で戻したホストが、回答者の出入りで休止しない部屋にも戻れるようにするため
+ */
+export const REFUSE_REMOVED_HOST_MS = 60_000;
+
+/**
  * 1部屋につき1つ作る Durable Object。部屋の状態・得点・回答の唯一の正本になる（ADR 0001）。
  * 表は schema.ts、接続ごとの情報は attachment.ts にある。
  *
@@ -40,10 +46,11 @@ export class RoomDurableObject extends DurableObject<Env> {
   readonly violations = new ViolationCounter();
 
   /**
-   * 持ち主がホストから外されたか。requireHost を通った直後の接続が、外す処理とすれ違って closeHostConnections のあとに届いても断る。
-   * すれ違いは長くても数秒なので、メモリにだけ持つ。休止で消えたあとの接続は、requireHost が D1 を見て断る
+   * ホスト用の接続を断る期限（ミリ秒の時刻）。requireHost を通った直後の接続が、外す処理とすれ違って closeHostConnections のあとに届いても断る。
+   * すれ違いはふつう一瞬で、DO が休止するのは10秒なにも届かないときなので、メモリにだけ持つ。
+   * 期限のあとの接続は、requireHost が D1 を見て断る
    */
-  #hostRemoved = false;
+  #refuseHostUntil = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -130,7 +137,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     if (room?.owner_id !== ownerId) {
       return;
     }
-    this.#hostRemoved = true;
+    this.#refuseHostUntil = Date.now() + REFUSE_REMOVED_HOST_MS;
     for (const ws of this.ctx.getWebSockets()) {
       if (getAttachment(ws)?.role === 'host') {
         ws.close(CLOSE_CODES.room_not_found, 'room_not_found');
@@ -167,8 +174,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     }
     // ホスト用の入口。Worker がセッションから決めた ownerId が、部屋の持ち主と一致したときだけ host として受け付ける（S1・ADR 0003）。
     // 他人の部屋は、ない部屋と同じ 4404 にする（HTTP API の 404 と同じ）。終わったかどうかも知らせないよう、先に確かめる
-    // 外されたホストも、もう持ち主ではないので同じにする
-    if (entry.ownerId !== room.owner_id || this.#hostRemoved) {
+    // 外されたばかりのホストも、もう持ち主ではないので同じにする
+    if (entry.ownerId !== room.owner_id || Date.now() < this.#refuseHostUntil) {
       return refuseConnection('room_not_found');
     }
     // 終えた部屋は進められない。join・resume と同じ理由で閉じ、まだ続いているように見せない
