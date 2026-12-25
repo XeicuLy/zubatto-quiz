@@ -8,6 +8,7 @@ import {
 } from '@zubatto-quiz/protocol';
 
 import { scheduleAlarm } from '@/room/alarm';
+import { isRoomExpired } from '@/room/lifetime';
 import { answeringStartedOf, questionShownOf, readQuestionRow } from '@/room/resend';
 import { broadcast, send } from '@/room/send';
 
@@ -31,7 +32,7 @@ const toState = (row: RoomRow): RoomFlowState => ({
 
 /**
  * 進行操作を当てて、SQLite に書き、全員に配る。受け付けない操作なら何もせずに { ok: false } を返す。
- * ホストの操作と、alarm の自動の締切の両方がここを通る。
+ * ホストの操作、自動の締切、寿命で部屋を終えるときの、どれもここを通る。
  *
  * await を挟まず、SQLite の読み書きだけで済ませる。D1 にも外部にも問い合わせないので、P1 の1秒の大半を配信に使える（ADR 0003）
  */
@@ -73,6 +74,8 @@ function applyHostCommand(ctx: DurableObjectState, command: HostCommand, now: nu
     for (const ws of ctx.getWebSockets()) {
       ws.close(CLOSE_CODES.room_ended, 'room_ended');
     }
+    // 終わった部屋を片づける時刻を予定する（S5）
+    scheduleAlarm(ctx);
     return result;
   }
   if (!question) {
@@ -116,4 +119,15 @@ export function closeAnsweringIfDue(ctx: DurableObjectState, now: number): void 
     return;
   }
   applyHostCommand(ctx, { type: 'closeAnswering', questionIndex: room.current_position ?? 0 }, now);
+}
+
+/**
+ * 終わらせていない部屋が寿命を過ぎていれば、ホストの「部屋を終える」と同じ操作で終える（S5）。
+ * alarm と、接続を受け付ける前と、メッセージを処理する前に呼ぶ。
+ * 終えたあとは寿命を過ぎた部屋と見なさないので、2回目は何もしない
+ */
+export function endRoomIfExpired(ctx: DurableObjectState, now: number): void {
+  if (isRoomExpired(ctx.storage.sql, now)) {
+    applyHostCommand(ctx, { type: 'endRoom' }, now);
+  }
 }

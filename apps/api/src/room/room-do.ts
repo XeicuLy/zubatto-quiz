@@ -13,9 +13,10 @@ import { scheduleAlarm } from './alarm';
 import { getAttachment } from './attachment';
 import { acceptConnection, readRoomEntry, refuseConnection } from './connections';
 import { handleAnswer } from './handlers/answer';
-import { closeAnsweringIfDue, handleHostCommand } from './handlers/host-commands';
+import { closeAnsweringIfDue, endRoomIfExpired, handleHostCommand } from './handlers/host-commands';
 import { handleJoin } from './handlers/join';
 import { handleResume } from './handlers/resume';
+import { isPurgeDue, isRoomExpired, nextLifetimeDeadline, purgeRoom } from './lifetime';
 import { migrate } from './migrate';
 import { closeExpiredPending } from './pending-timeout';
 import { resendCurrentPhase } from './resend';
@@ -56,7 +57,14 @@ export class RoomDurableObject extends DurableObject<Env> {
     super(ctx, env);
     // 休止から起きたときも、ここを通ってから WebSocket のハンドラが呼ばれる。
     // マイグレーションが終わるまで、ほかの要求を受けない。失敗すれば DO が作り直され、次の要求でやり直す
-    void ctx.blockConcurrencyWhile(async () => migrate(ctx.storage));
+    void ctx.blockConcurrencyWhile(async () => {
+      migrate(ctx.storage);
+      // 部屋があるのに予定がないのは、寿命の仕組み（S5）より前に作った部屋か、alarm が失敗し続けて再試行が尽きた部屋。
+      // ここで予定し直す。alarm で起きたときも予定は空に見えるが、続く alarm() が最後に予定し直すので、重なっても結果は変わらない
+      if (nextLifetimeDeadline(ctx.storage.sql) !== null && (await ctx.storage.getAlarm()) === null) {
+        scheduleAlarm(ctx);
+      }
+    });
   }
 
   /**
@@ -99,6 +107,8 @@ export class RoomDurableObject extends DurableObject<Env> {
         );
       }
     });
+    // 終わらせないまま寿命を過ぎたら終わるよう、予定する（S5）
+    scheduleAlarm(this.ctx);
   }
 
   /**
@@ -116,7 +126,8 @@ export class RoomDurableObject extends DurableObject<Env> {
       .toArray()[0];
 
     // 他人の部屋は、ない部屋と同じに見せる。終えた部屋も、もう戻れないので一覧に出さない
-    if (!room || room.owner_id !== ownerId || room.ended_at !== null) {
+    // 寿命を過ぎた部屋は、alarm が遅れてまだ終わっていなくても、開けば終わるので出さない（S5）
+    if (!room || room.owner_id !== ownerId || room.ended_at !== null || isRoomExpired(sql, Date.now())) {
       return null;
     }
 
@@ -159,6 +170,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     // initialize の済んでいない ID でも DO はでき、room の表が空になる。ない部屋として断る。
     // HTTP の 404 で断ると、ブラウザには 1006 にしか見えず、端末がつなぎ直し続けるので、受け付けてから code で閉じる
     const { sql } = this.ctx.storage;
+    // alarm は遅れることがあるので、寿命を過ぎた部屋は、ここでも先に終える（S5）
+    endRoomIfExpired(this.ctx, Date.now());
     const room = sql
       .exec<{ owner_id: string; ended_at: number | null }>('SELECT owner_id, ended_at FROM room')
       .toArray()[0];
@@ -202,8 +215,14 @@ export class RoomDurableObject extends DurableObject<Env> {
     if (ws.readyState !== WebSocket.OPEN) {
       return;
     }
-    // 違反は、読む前に数える。形の正しいメッセージも、多すぎれば閉じる（ADR 0017）
     const now = Date.now();
+    // alarm は遅れることがあるので、開いたままの接続からの操作も、寿命を過ぎていれば先に部屋を終えて受け付けない（S5）。
+    // 終えると、この接続も閉じる
+    endRoomIfExpired(this.ctx, now);
+    if (ws.readyState !== WebSocket.OPEN) {
+      return;
+    }
+    // 違反は、読む前に数える。形の正しいメッセージも、多すぎれば閉じる（ADR 0017）
     if (this.violations.countMessage(ws, now)) {
       return this.violations.close(ws);
     }
@@ -255,13 +274,23 @@ export class RoomDurableObject extends DurableObject<Env> {
   }
 
   /**
-   * 時間を過ぎた未確認の接続を閉じ、締切を過ぎた受付を締め切ってから、次の alarm を予定し直す（ADR 0004）。
-   * alarm は少なくとも1回動き、2回動くこともある。閉じた接続も、締め切った問題も、2回目には何もしないので、結果は変わらない
+   * 時間を過ぎた未確認の接続を閉じ、締切を過ぎた受付を締め切り、寿命を過ぎた部屋を終えてから、次の alarm を予定し直す（ADR 0004）。
+   * 終わってから保存の期間を過ぎた部屋は、データをすべて消して、もう予定しない（S5）。
+   * alarm は少なくとも1回動き、2回動くこともある。閉じた接続も、締め切った問題も、終えた部屋も、2回目には何もしないので、結果は変わらない
    */
-  override alarm(): void {
+  override async alarm(): Promise<void> {
     const now = Date.now();
+    const { sql } = this.ctx.storage;
+    // 片づけたあとにもう一度動いたときは、部屋の行がないので何もしない
+    if (nextLifetimeDeadline(sql) === null) {
+      return;
+    }
+    if (isPurgeDue(sql, now)) {
+      return purgeRoom(this.ctx);
+    }
     closeExpiredPending(this.ctx, now);
     closeAnsweringIfDue(this.ctx, now);
+    endRoomIfExpired(this.ctx, now);
     scheduleAlarm(this.ctx);
   }
 

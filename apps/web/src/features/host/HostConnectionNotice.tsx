@@ -63,10 +63,11 @@ const roomEndedMessage: Message = {
 
 const closedMessages: Partial<Record<CloseReason, Message>> = {
   room_ended: roomEndedMessage,
-  // 他人の部屋も同じ code で閉じられる（S1）。どちらかは分からないので、ログインしているアカウントも確かめてもらう
+  // 他人の部屋（S1）と、終わってから7日で片づいた部屋（S5）も同じ code で閉じられる。どれかは分からないので、
+  // ログインしているアカウントも確かめてもらう
   room_not_found: {
     title: '部屋が見つかりません',
-    body: 'URL が正しいか、部屋を作ったアカウントでログインしているかを確かめてください。',
+    body: 'URL が正しいか、部屋を作ったアカウントでログインしているかを確かめてください。終わってから時間がたった部屋も開けません。',
   },
 };
 

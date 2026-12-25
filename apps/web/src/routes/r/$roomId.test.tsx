@@ -193,6 +193,8 @@ describe('断られたとき・閉じられたとき（ADR 0004）', () => {
 
     expect(loadToken(ROOM_ID)).toBeNull();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('部屋が見つかりません');
+    // 終わってから7日で片づいた部屋（S5）も、ない部屋と同じ code で閉じられる
+    expect(screen.getByText(/終わってから時間がたった部屋も開けません/)).toBeInTheDocument();
     expect(screen.queryByLabelText('名前')).toBeNull();
     expect(server.sockets).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'ズバクイのトップへ' })).toHaveAttribute('href', '/');
@@ -462,7 +464,7 @@ describe('部屋が終わったとき（#97・F17）', () => {
     expect(server.sockets).toHaveLength(1);
   });
 
-  it('問題の途中で終わったら、途中で終えたことを出す', async () => {
+  it('問題の途中で終わったら、最終ランキングの前に終わったことを出す', async () => {
     const { server } = await openPlayerPage();
     await joinAs('たろう');
     act(() => {
@@ -481,7 +483,9 @@ describe('部屋が終わったとき（#97・F17）', () => {
     act(() => server.latest.closeFromServer(CLOSE_CODES.room_ended));
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('この部屋は終わりました');
-    expect(screen.getByText(/ホストが部屋を途中で終えました/)).toBeInTheDocument();
+    // 寿命（S5）でも同じ code で終わるので、誰が終えたかは言わない
+    expect(screen.getByText(/最終ランキングの発表の前に、部屋が終わりました/)).toBeInTheDocument();
+    expect(screen.queryByText(/ホストが/)).toBeNull();
     expect(screen.queryByText('今年の社内ランチで一番人気の店は？')).toBeNull();
   });
 
