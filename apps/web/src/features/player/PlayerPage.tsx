@@ -41,7 +41,13 @@ export function PlayerPage({ player, sound }: { player: PlayerRoom; sound: Sound
         />
       );
     case 'not_found':
-      return <RefusedScreen title="部屋が見つかりません" body="URL が正しいか、ホストに確かめてください。" />;
+      // 終わってから7日で片づいた部屋（S5）も、ない部屋と同じ code で閉じられる。どちらかは分からない
+      return (
+        <RefusedScreen
+          title="部屋が見つかりません"
+          body="URL が正しいか、ホストに確かめてください。終わってから時間がたった部屋も開けません。"
+        />
+      );
     case 'ended':
       // 参加していない人なので、遊んだ人むけのお礼は言わない
       return <RefusedScreen title="この部屋は終わりました" body="この部屋には、もう参加できません。" />;

@@ -193,6 +193,8 @@ describe('断られたとき・閉じられたとき（ADR 0004）', () => {
 
     expect(loadToken(ROOM_ID)).toBeNull();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('部屋が見つかりません');
+    // 終わってから7日で片づいた部屋（S5）も、ない部屋と同じ code で閉じられる
+    expect(screen.getByText(/終わってから時間がたった部屋も開けません/)).toBeInTheDocument();
     expect(screen.queryByLabelText('名前')).toBeNull();
     expect(server.sockets).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'ズバクイのトップへ' })).toHaveAttribute('href', '/');

@@ -165,6 +165,8 @@ describe('ホストの待機画面の入口（F1・F3・ADR 0003）', () => {
 
     // 閉じた画面は、connectRoom がつなぎ直さずに止まった（closed）ときだけ出る。1006 なら「つなぎ直しています」になる
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('部屋が見つかりません');
+    // 終わってから7日で片づいた部屋（S5）も、ない部屋と同じ code で閉じられる
+    expect(screen.getByText(/終わってから時間がたった部屋も開けません/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '問題セットの一覧に戻る' })).toHaveAttribute('href', '/admin');
     expect(server.sockets).toHaveLength(1);
     await waitFor(() => expect(liveRegion('assertive')).toHaveTextContent(/^部屋が見つかりません。URL が正しいか/));
