@@ -5,6 +5,7 @@ import { rooms } from '@/db/schema';
 
 /**
  * ホストの部屋の行を D1 で読み書きする層（ADR 0018）。D1 の rooms には、ここ以外から触らない。
+ * 例外は、ホストを外す batch（hosts/repository.ts の removeHost）が、cascade で消える直前の行を読むことだけ。
  * 問題セットの層（question-sets/repository.ts）と同じく、S1 はクエリごとに owner_id で絞って守るので、どの関数も ownerId を必須にする。
  * 行が持つのは「この部屋の DO は、このホストのもの」だけで、部屋の状態は部屋の DO の summary で尋ねる
  */

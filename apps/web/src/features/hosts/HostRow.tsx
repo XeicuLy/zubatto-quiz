@@ -81,11 +81,11 @@ export function HostRow({ host, onRemoved }: HostRowProps) {
         </p>
       </div>
       {host.isAdmin ? null : confirm.confirming === 'remove' ? (
-        // 外すと何が起きるか（ログインが切れ、問題セットも消える）と、元に戻せないことを添える。
+        // 外すと何が起きるか（ログインと進行の接続が切れ、問題セットも消える）と、元に戻せないことを添える。
         // API は user の行ごと消し、足し直しても問題セットは戻らない（ADR 0016）
         <ConfirmDialog
           title="本当に外しますか？"
-          detail="その人のログインが切れ、作った問題セットもすべて消えます。元に戻せません。"
+          detail="その人のログインが切れ、進行中の部屋も進められなくなります。作った問題セットもすべて消えます。元に戻せません。"
           confirmLabel="本当に外す"
           onConfirm={() => remove.mutate()}
           onCancel={confirm.close}

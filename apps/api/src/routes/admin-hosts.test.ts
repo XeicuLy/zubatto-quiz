@@ -1,14 +1,16 @@
-import { hostSchema, listHostsResponseSchema } from '@zubatto-quiz/protocol';
+import { CLOSE_CODES, hostSchema, listHostsResponseSchema } from '@zubatto-quiz/protocol';
 import { env } from 'cloudflare:workers';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createDb } from '@/db';
-import { hostAllowlist } from '@/db/schema';
+import { hostAllowlist, rooms } from '@/db/schema';
+import { addRoom } from '@/rooms/repository';
 
 import { allowGithubUser } from '../../test/auth/create-test-auth';
 import { stubGithub, stubGithubUsers } from '../../test/github-stub';
 import { apiRequest, apiRequestAs, loginAs, resetHosts } from '../../test/host-request';
+import { connectHost, exchange, joinPlayer, newRoom } from '../../test/room-socket';
 
 // admin（1000・管理者）・alice（1001）・mallory（1002）の3人
 beforeEach(resetHosts);
@@ -211,5 +213,57 @@ describe('DELETE /api/admin/hosts/:githubUserId（ADR 0013）', () => {
 
     expect(response.status).toBe(403);
     expect(await listAsAdmin()).toHaveLength(3);
+  });
+});
+
+describe('ホストを外したとき、開いている進行の接続（所見 Z5、ADR 0018）', () => {
+  /** ownerId の部屋を作り、D1 にも持ち主の行を入れる。POST /api/rooms が残すものと同じ形 */
+  async function openRoom(ownerId: string) {
+    const stub = await newRoom(ownerId);
+    await addRoom(createDb(env.DB), { ownerId, roomId: stub.id.toString() });
+    return stub;
+  }
+
+  const showQuestion = { type: 'showQuestion', questionIndex: 0 } as const;
+  const questionShown = [expect.objectContaining({ type: 'questionShown' })];
+
+  it('その人のすべての部屋で、ホストの接続を 4404 で閉じる。回答者と、ほかのホストの接続は閉じない', async () => {
+    const aliceRooms = [await openRoom('alice'), await openRoom('alice')] as const;
+    const malloryRoom = await openRoom('mallory');
+    const hosts = [await connectHost(aliceRooms[0]), await connectHost(aliceRooms[1])];
+    const mallory = await connectHost(malloryRoom, 'mallory');
+    const taro = await joinPlayer(aliceRooms[0], 'たろう');
+
+    const response = await requestAs('admin', 'DELETE', '/1001');
+
+    expect(response.status).toBe(204);
+    for (const host of hosts) {
+      expect(await host.closed).toEqual({ code: CLOSE_CODES.room_not_found, reason: 'room_not_found' });
+    }
+    expect(taro.ws.readyState).toBe(WebSocket.OPEN);
+    expect(await exchange(mallory, showQuestion)).toEqual(questionShown);
+  });
+
+  it('管理者なので外せなかった（409）ときは、接続を閉じない', async () => {
+    const host = await connectHost(await openRoom('admin'), 'admin');
+
+    expect((await requestAs('admin', 'DELETE', '/1000')).status).toBe(409);
+
+    expect(await exchange(host, showQuestion)).toEqual(questionShown);
+  });
+
+  it('呼べない部屋があっても 204 を返し、ほかの部屋の接続は閉じる。ログには数だけを出す', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const host = await connectHost(await openRoom('alice'));
+    // idFromString が投げる ID で、DO への呼び出しの失敗の代わりにする
+    await createDb(env.DB)
+      .insert(rooms)
+      .values({ id: 'z'.repeat(64), ownerId: 'alice' });
+
+    const response = await requestAs('admin', 'DELETE', '/1001');
+
+    expect(response.status).toBe(204);
+    expect((await host.closed).code).toBe(CLOSE_CODES.room_not_found);
+    expect(error.mock.calls).toEqual([[{ event: 'host_connections_not_closed', rooms: 1 }]]);
   });
 });

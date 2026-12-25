@@ -148,7 +148,7 @@ describe('ホストの一覧（ADR 0013）', () => {
     fireEvent.click(within(row).getByRole('button', { name: '外す' }));
     const dialog = within(row).getByRole('alertdialog', { name: '本当に外しますか？' });
     expect(dialog).toHaveAccessibleDescription(
-      'その人のログインが切れ、作った問題セットもすべて消えます。元に戻せません。',
+      'その人のログインが切れ、進行中の部屋も進められなくなります。作った問題セットもすべて消えます。元に戻せません。',
     );
     expect(within(dialog).getByRole('button', { name: 'やめる' })).toHaveFocus();
     fireEvent.click(within(dialog).getByRole('button', { name: 'やめる' }));
