@@ -89,6 +89,7 @@ API の全体の守りは [backend.md の「HTTP の守り」](../architecture/b
 | 回答時間は、受付を始めてから届くまでの時間から通信の余裕（1秒）を引いた値より小さくしない。`0` と申告しても、縮められるのは1秒まで                                                                                       | [score.ts](../../packages/scoring/src/score.ts)、[answer.ts](../../apps/api/src/room/handlers/answer.ts)                                                              | [score.test.ts](../../packages/scoring/src/score.test.ts)、[answer.test.ts](../../apps/api/src/room/handlers/answer.test.ts)                                                                                                                                                                                   |
 | 接続は回答者100本・ホスト5本まで。join も resume も送らない接続は10秒で閉じる                                                                                                                                            | [connections.ts](../../apps/api/src/room/connections.ts)、[pending-timeout.ts](../../apps/api/src/room/pending-timeout.ts)                                            | [connections.test.ts](../../apps/api/src/room/connections.test.ts)、[pending-timeout.test.ts](../../apps/api/src/room/pending-timeout.test.ts)                                                                                                                                                                 |
 | 1部屋の参加は50名まで。同時に来ても超えない（SC1）                                                                                                                                                                       | [join.ts](../../apps/api/src/room/handlers/join.ts)                                                                                                                   | [join.test.ts](../../apps/api/src/room/handlers/join.test.ts)                                                                                                                                                                                                                                                  |
+| 終わらせていない部屋は作ってから3日で終わらせ、終わった部屋の名前・回答・問題は7日で消す。DO が休止しても効く。片づいた部屋は、ない部屋と同じ 4404 に見える（S5）                                                        | [lifetime.ts](../../apps/api/src/room/lifetime.ts)、[room-do.ts](../../apps/api/src/room/room-do.ts)                                                                  | [lifetime.test.ts](../../apps/api/src/room/lifetime.test.ts)                                                                                                                                                                                                                                                   |
 | 回答者の名前は、見えない文字（点字の空白を含む）だけのものと、結合文字を重ねすぎたものを断る。名前の検査とかぶりの確認は、同じ見えない文字の集合を除く                                                                   | [client-messages.ts](../../packages/protocol/src/ws/client-messages.ts)、[normalize-name.ts](../../apps/api/src/room/normalize-name.ts)                               | [messages.test.ts](../../packages/protocol/src/ws/messages.test.ts)、[normalize-name.test.ts](../../apps/api/src/room/normalize-name.test.ts)                                                                                                                                                                  |
 | 同じ回答者が別の接続でつなぐと、古い接続を閉じる（ADR 0004 の X1）                                                                                                                                                       | [replace-connection.ts](../../apps/api/src/room/replace-connection.ts)                                                                                                | [replace-connection.test.ts](../../apps/api/src/room/replace-connection.test.ts)                                                                                                                                                                                                                               |
 | 壊れたメッセージを5回、バイナリか長すぎるフレームを1回、10秒の固定の窓の中で31通目を送った接続を 4429 で閉じる（ADR 0017）                                                                                               | [violations.ts](../../apps/api/src/room/violations.ts)、[room-do.ts](../../apps/api/src/room/room-do.ts)                                                              | [violations.test.ts](../../apps/api/src/room/violations.test.ts)、[security.contract.test.ts](../../tools/contract/test/security.contract.test.ts)                                                                                                                                                             |
@@ -131,7 +132,6 @@ API の全体の守りは [backend.md の「HTTP の守り」](../architecture/b
 | ------------------------------------------------------------ | ----- | ---- |
 | ホストごとの部屋の数に上限を設ける                           | #361  | A6   |
 | dev の依存の既知の脆弱性を調べ、上げるか受け入れるかを決める | #453  | S-09 |
-| 部屋に寿命を設け、終わった部屋のデータを片づける             | #360  | Z6   |
 
 ## 受け入れたリスク
 
@@ -232,7 +232,7 @@ API の Worker は、トークンを渡した step の `wrangler deploy` の中�
 部屋の URL（`/r/<部屋 ID>`）と WebSocket の経路（`/api/rooms/<部屋 ID>/ws/play`）は、Workers Logs と `wrangler tail` に残る。ログは7日で消える（O1、[logs.md](../runbooks/logs.md#ログに残るもの残らないもの)）。部屋 ID は参加の鍵（S3）なので、ログを見た人は、その部屋が終わるまで参加できる。
 
 - ログを見られるのは開発者だけ。手元に残したファイルは、人に渡したり、どこかに貼ったりしない（logs.md）
-- 部屋は今は終わるまで開いている。#360 で部屋に寿命を設けると、古い部屋 ID は使えなくなる
+- 部屋は、終わらせなくても作ってから3日で終わる（「部屋と WebSocket」の表）。それより古いログの部屋 ID では参加できない
 - 部屋 ID は、アプリが足すログの決まったキー（logs.md の `roomId`）にも出してよいものとして扱う。秘密・名前・メッセージの本文とは違い、ログを見られる人が部屋に入れるだけで、回答者になりすますことはできない。手元のファイルや画面に残る負荷試験のボットのログは、部屋を `部屋1` のような名前で書く（S3）
 
 見直す合図: ログを開発者以外も見るようになったとき。
@@ -251,9 +251,9 @@ API の Worker は、トークンを渡した step の `wrangler deploy` の中�
 ホストを外すと、D1 からはその人の `user`・`account`・セッション・問題セットが消える（「ホストの認証と HTTP API」の表）。ただし、次の2か所には残る（[ADR 0016](../adr/0016-do-not-keep-host-personal-data.md)）。
 
 - D1 の Time Travel に、消した行が7日残る。Time Travel は D1 全体を戻すためのもので、行を選んで消せない
-- その人が作った部屋の DO に、部屋を作ったときに写した問題セット（題名・問題文・選択肢・正解）が残る。外部キーの cascade は D1 の中にしか届かない。外すときに部屋の DO を呼んで進行の接続は閉じる（「部屋と WebSocket」の表）が、誤って外したときに戻せるよう、部屋は残す。部屋に寿命を設けたら（#360）、そこで片づく
+- その人が作った部屋の DO に、部屋を作ったときに写した問題セット（題名・問題文・選択肢・正解）が残る。外部キーの cascade は D1 の中にしか届かない。外すときに部屋の DO を呼んで進行の接続は閉じる（「部屋と WebSocket」の表）が、誤って外したときに戻せるよう、部屋は残す。部屋は寿命に任せ、作ってから遅くとも3日で終わり、終わってから7日で消える（同じ表）。消したあとも、部屋の DO の PITR で30日は戻せる形で残る
 
-見直す合図: #360 で部屋の寿命が入ったとき。
+見直す合図: 外したホストの部屋を、寿命を待たずに片づける必要が出たとき。
 
 ### 外したホスト・締め出したホストの、開いたままの接続が残ること
 
@@ -266,15 +266,25 @@ API の Worker は、トークンを渡した step の `wrangler deploy` の中�
 
 見直す合図: 問題セットを残したまま、画面から締め出す操作を足すとき（そこから DO も呼ぶ）。#361 で部屋数の上限が入ったとき（部屋が多すぎて残ることは無くなる）。
 
+### 寿命の仕組みより前に作った部屋のデータが残ること
+
+部屋の寿命（#360）より前に作った部屋には、alarm の予定が無い。誰かがその部屋を開くか、ホストが一覧を開いて部屋の DO が起きたときに予定が入り、そこから片づく。誰も起こさない部屋には、参加者の名前・回答・問題が残り続ける。
+
+- 作ってから3日を過ぎた部屋は、ID を知る人が開いた時点で終わるので、参加できない。古い ID が参加の鍵として使えることは無い
+- 部屋の DO の中身を見られるのは、Cloudflare のアカウントに入れる開発者だけ
+- すべて片づけるには、Cloudflare の API で部屋の DO の ID を並べ、1つずつ起こすことになる。寿命が入ったあとに作った部屋には要らない1回だけの作業なので、今は行わない
+
+見直す合図: 古い部屋に入った人から、名前や回答を消してほしいと頼まれたとき。
+
 ### 終わる前に離れた回答者の秘密が端末に残る
 
 部屋が終わったら回答者の秘密を消す（「画面」の表）が、消せるのは `room_ended` を受け取った端末だけ。終わる前にタブを閉じ、そのあと開き直さなかった人の端末には、鍵 `zubakui:room:<部屋 ID>:token` が残る。共用の端末なら、次に使う人が、どの部屋に入ったかを読める。
 
 - 秘密そのものは、部屋が終わると使えない。部屋の DO は、終わった部屋への `resume` を `room_ended` で閉じ、結果も返さない（[frontend.md の「部屋の終わり」](../architecture/frontend.md#部屋の終わり)）
 - 端末の側には、つながらずに部屋の終わりを知る方法が無い。保存した時刻から古い鍵を消すには、保存の形を変え、別の部屋を開いたときに片づける仕組みが要る
-- その部屋を開き直せば、`resume` が `room_ended` で閉じられ、そのときに消える
+- その部屋を開き直せば、`resume` が `room_ended`（終わってから7日で片づいたあとは `room_not_found`）で閉じられ、そのときに消える
 
-見直す合図: 共用の端末で遊ぶ場面が増えたとき、または部屋に寿命が入り（#360）、古い鍵を時刻で見分けられるようになったとき。
+見直す合図: 共用の端末で遊ぶ場面が増えたとき。部屋は作ってから3日で終わるので、保存した時刻を一緒に持てば、それより古い鍵は開き直さなくても消せる。
 
 ## この文書の直し方
 

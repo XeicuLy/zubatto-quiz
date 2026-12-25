@@ -85,7 +85,7 @@ D1 に持つホストのデータは、GitHub の ID と login と、ホスト�
 3. 了承をもらったら、ホストから外す（[host-allowlist.md の「外す」](host-allowlist.md#外すホストの取り消し)）。`user`・`account`・セッション・問題セット・問題が一緒に消える
 4. 外したあとも残るものを伝える。どれも、こちらから選んで早く消すことはできない
    - D1 の Time Travel に、消した行が7日残る。Time Travel は D1 全体を戻すためのもので、行を選んで消せない。その人が規則の入る前にログインしていて、上の「そろえる」より後に外したなら、書き換える前の古い値も、書き換えた日から7日は残る
-   - その人が開いた部屋の Durable Object に、部屋を作ったときに写した問題セットが残る。部屋の寿命（#360）まで残り、片づけたあとも、Durable Object の PITR で30日は戻せる形で残る
+   - その人が開いた部屋の Durable Object に、部屋を作ったときに写した問題セットが残る。部屋は作ってから遅くとも3日で終わり、終わってから7日で写しも消える。消したあとも、Durable Object の PITR で30日は戻せる形で残る。ただし、部屋の寿命（#360）が本番に入る前に作った部屋は、誰かが開くまで片づかない（[脅威モデル](../security/threat-model.md#寿命の仕組みより前に作った部屋のデータが残ること)）
    - D1 をファイルに書き出していれば、そのファイルに残る。書き出してから7日で消す決まり（[backup-restore.md](backup-restore.md#7日たったら消す)）
    - Cloudflare のログ（Workers Logs と `wrangler tail`）に、要求の IP が残る（[logs.md](logs.md#ログに残るもの残らないもの)）
 5. GitHub の側の許可は、本人が GitHub の Settings → Applications → Authorized OAuth Apps で取り消せることを伝える

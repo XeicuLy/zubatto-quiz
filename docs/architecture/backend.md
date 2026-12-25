@@ -102,7 +102,7 @@ DO を呼ぶ前と D1 に書く前に、短い時間に多すぎる要求を API
     - DO は、持ち主を確かめてから（S1）、アタッチメントの役割が `host` の接続だけを 4404 `room_not_found` で閉じる。持ち主でないホストに返すものと同じ code で、画面はつなぎ直さない。code を付けずに切ると、画面がつなぎ直し、`requireHost` の 401 が 1006 に見えて止まらない
     - 外されたホストがその接続でまだ1通も送っていない（待機画面のまま）と、画面が閉じたことに気付くのが遅れる。DO の側ではすぐに閉じ、届いた操作も捨てるので、遅れるのは表示だけ。workerd の不具合（[workerd#7566](https://github.com/cloudflare/workerd/issues/7566)、2026-12-25 の時点で未修正）で、データを1通も受け取っていない休止できる接続は、DO が休止するまで TCP が切れない。`e2e:serve`（`vite preview`）で 2026-12-25 に測ると、操作したあとのホストには33ミリ秒、待機画面のままのホストには約10秒、回答者もいる部屋では約20秒で届いた（回答者の接続の alarm で DO が起き、休止が延びる）。Issue の報告では、Chromium に直接つなぐと約2秒で閉じる。本番では測っていない。Workers のテストは TCP を通らないので、この遅れは出ない
     - `requireHost` を通った直後の接続が、外す処理とすれ違って後から届くことがある。DO は断る期限をメモリに覚え（`#refuseHostUntil`）、閉じてから1分（`REFUSE_REMOVED_HOST_MS`）の間は、ホスト用の接続も 4404 で断る。そのあとは、`requireHost` が D1 を見て断る。期限が無いと、回答者の出入りで DO が休止しない間は、D1 を Time Travel で戻したホストまで断り続ける。すれ違いはふつう一瞬で、DO が休止するのは10秒なにも届かないとき（2026-12-25 に Cloudflare の文書で確かめた）なので、SQLite には書かない。その一瞬に DO が再起動したときだけは、断れない
-    - 回答者の接続は切らず、部屋も終わらせない。誤って外したときに、D1 を Time Travel で戻せば、同じ部屋に戻って続けられるようにするため。戻さなければ進められる人はいないので、回答者は待ったままになり、部屋は寿命（#360）で片づく
+    - 回答者の接続は切らず、部屋も終わらせない。誤って外したときに、D1 を Time Travel で戻せば、同じ部屋に戻って続けられるようにするため。戻さなければ進められる人はいないので、回答者は待ったままになり、部屋は[寿命](#部屋の寿命と片づけ)で終わり、片づく
     - 届かなかった RPC は、Workers のランタイムが既定で4回まで送り直す（2026-12-25 に Cloudflare の文書で確かめた）ので、自分では送り直さない。それでも失敗したら、外すことは済んでいるので 204 のまま返し、`host_connections_not_closed` と部屋の数だけをログに残す（[logs.md](../runbooks/logs.md#ログに残るもの残らないもの)）
     - コマンドで許可リストの行だけを消したとき（締め出し）は、DO を呼ばないので切れない（[incident.md](../runbooks/incident.md#1人のホストを締め出す)）
   - 名前も ID もログに出さない
@@ -133,7 +133,7 @@ DO を呼ぶ前と D1 に書く前に、短い時間に多すぎる要求を API
 - 進行の順番は、protocol の `room-flow.ts` にある純粋な関数 `transition` が決め、表でテストしている。ホストの画面の `canSend(room, command)` はそれを包んでいるので、ボタンが押せるのは、DO がその操作を受け付けるときとちょうど同じになる。段階や `questionIndex` が合わない操作には `invalid_state` を返す
 - 進行の表は `fixtures/room-flow.json` にあり、TS のテストはそれを読んで回す。進行の順番は `ws.schema.json` に入らないので、Go で書き直すときも同じ JSON を読み、表を二重に持たない。どの行も `questionCount` をはっきり書き、`expected` には関数の戻り値をまるごと書く。JSON の段階や操作は文字列に広がるので、テストは protocol のスキーマで parse してから使い、打ち間違えた段階や操作はここで落ちる。protocol のスキーマは前方互換のために知らないキーを捨てるので、余計なキーは parse の前後を比べるテストで見つける。fixture のためにスキーマを strict にはしない
 - 締切のあとの進み方は、① `revealed` → ② `fastest` →（③ `standings`）→ 次の `showQuestion`、最後の問題のあとは `showFinalRanking` だけ。`canShowStandings` は最後の2問で ③ を断るので、2問以下の部屋では ③ は出ない
-- `retryQuestion` は締切の前（`question`/`accepting`）だけ使える。その問題の `answers` を消し、`question` へ戻して `questionShown` を送り直す。`endRoom` はどの段階からでも使え、未確認の接続も含めたすべての接続を 4410 `room_ended` で閉じる
+- `retryQuestion` は締切の前（`question`/`accepting`）だけ使える。その問題の `answers` を消し、`question` へ戻して `questionShown` を送り直す。`endRoom` はどの段階からでも使え、未確認の接続も含めたすべての接続を 4410 `room_ended` で閉じる。[寿命](#部屋の寿命と片づけ)で終わるときも同じ処理を通る
 - `applyHostCommand` は、状態を読み、`transition` を呼び、`room`（とやり直しの `DELETE`）を1つの `transactionSync` で書いてから配る。`questions.correct_index` は自分では読まず（S2）、D1 にも `fetch` にも触れない（P1）。`questionShown` には選択肢を入れず、`answeringStarted` で足す。①②③と最終結果は、コミットのあとに `sendResults` を呼んで送る
 
 ## 締切と採点
@@ -171,7 +171,20 @@ DO を呼ぶ前と D1 に書く前に、短い時間に多すぎる要求を API
 - `participantId` は、いつもアタッチメントから取る。メッセージの本文からは取らない
 - テストの `test/room-socket.ts` には `joinPlayer`・`resumePlayer`・`connectHost` がある。`connectHost` は `hostReady` と `participants` を先に読むので、待機中のテストはそのあとに配られたものだけを見る。`resume` も、その接続に `resumed` のあとで `participants` を送る。`evictDurableObject(stub, { webSockets: 'close' })` は古いクライアントを 1006 で切る。ただの evict は接続を残すので、次の `resume` がそれを 4301 で置き換える
 - 未確認の接続は `acceptedAt:<ms>` のタグ（`pending-timeout.ts`）を付けて受け入れ、10秒後に 4408 `join_timeout` で閉じる。閉じるのは DO の `alarm()` と、数える前の `acceptConnection` の両方
-- `scheduleAlarm`（`room/alarm.ts`）は、次の alarm を状態から計算し直す。いちばん古い未確認の接続の期限と `room.deadline_at` の早いほうにし、`getAlarm()` からは決めない。回答者がつながるたび、`startAnswering` のとき、`alarm()` の最後に動く
+- `scheduleAlarm`（`room/alarm.ts`）は、次の alarm を状態から計算し直す。いちばん古い未確認の接続の期限、`room.deadline_at`、[部屋の寿命](#部屋の寿命と片づけ)のうち一番早いものにし、`getAlarm()` からは決めない。部屋を作ったとき、回答者がつながるたび、`startAnswering` のとき、部屋を終えたとき、`alarm()` の最後に動く。予定のない部屋の DO が起きたときにも動く
+
+## 部屋の寿命と片づけ
+
+期間は要件 S5 にあり、値は `room/lifetime.ts` だけに書く。時刻は `room.created_at` と `room.ended_at` から毎回計算するので、列は足していない。
+
+- 終わらせていない部屋は、作ってから3日（`ROOM_LIFETIME_MS`）で終わる。`endRoomIfExpired`（`room/handlers/host-commands.ts`）が、ホストの `endRoom` と同じ `applyHostCommand` を通すので、全員が 4410 `room_ended` で閉じる。終わらない部屋の ID は、いつまでも使える参加の鍵（S3）になるので、寿命を設ける。長さは、前日や週末の前に部屋を作って URL を配っても、本番の最中に切れないように決めた
+- 終わった部屋は、終わってから7日（`ENDED_ROOM_RETENTION_MS`）で片づける。`purgeRoom` が、残っている未確認の接続を 4404 で閉じ、`ctx.storage.deleteAll()` で SQLite の中身と alarm の予定をすべて消す（`compatibility_date` が 2026-02-24 以降なら alarm も消える。2026-12-25 に確かめた）
+- `deleteAll()` は表ごと消すので、続けて `migrate` を流して空の表を作り直す。流さないと、メモリに残った DO への次の要求が「表がない」で落ちる。間に別の要求が入らないよう、2つを `blockConcurrencyWhile` で包む
+- 片づいた部屋は、`initialize` の済んでいない部屋と同じに見える。つなぐと 4404 `room_not_found` で閉じ、`summary` は `null` を返すので、次に一覧を開いたときに D1 の行も消える（ADR 0018）。片づくまでの7日は、遊んだ人の `resume` に `room_ended` を返せる
+- alarm は遅れることがあるので、`fetch` も接続を受け付ける前に `endRoomIfExpired` を呼ぶ
+- `alarm()` は、部屋の行がなければ何もしない。片づけたあとにもう一度動いても落ちない
+- コンストラクタは、部屋の行があるのに `getAlarm()` が `null` なら、予定し直す。寿命の仕組みより前に作った部屋と、alarm の再試行が尽きた部屋を、次に起きたときに拾うため。誰も起こさない古い部屋は残る（[脅威モデル](../security/threat-model.md#寿命の仕組みより前に作った部屋のデータが残ること)）
+- `runDurableObjectAlarm` と `evictDurableObject` を使うテストは `room/lifetime.test.ts` にある
 
 ## 同時に起きる処理の約束
 
