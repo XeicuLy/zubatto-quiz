@@ -122,7 +122,8 @@ export function closeAnsweringIfDue(ctx: DurableObjectState, now: number): void 
 }
 
 /**
- * 終わらせていない部屋が寿命を過ぎていれば、ホストの「部屋を終える」と同じ操作で終える（S5）。alarm と、接続を受け付ける前の両方で呼ぶ。
+ * 終わらせていない部屋が寿命を過ぎていれば、ホストの「部屋を終える」と同じ操作で終える（S5）。
+ * alarm と、接続を受け付ける前と、メッセージを処理する前に呼ぶ。
  * 終えたあとは寿命を過ぎた部屋と見なさないので、2回目は何もしない
  */
 export function endRoomIfExpired(ctx: DurableObjectState, now: number): void {

@@ -32,6 +32,12 @@ const endedAtOf = (stub: RoomStub) =>
       state.storage.sql.exec<{ ended_at: number | null }>('SELECT ended_at FROM room').one().ended_at,
   );
 
+const phaseOf = (stub: RoomStub) =>
+  runInDurableObject(
+    stub,
+    (_instance, state) => state.storage.sql.exec<{ phase: string }>('SELECT phase FROM room').one().phase,
+  );
+
 /** 部屋の表に残っている行の数。当てた版の記録（schema_migrations）は、部屋のデータではないので数えない */
 const rowCountsOf = (stub: RoomStub) =>
   runInDurableObject(stub, (_instance, state) =>
@@ -123,6 +129,40 @@ describe('部屋の寿命と片づけ（S5）', () => {
 
       expect(await closeOf(await connect(stub, host))).toEqual(roomEnded);
       expect(await endedAtOf(stub)).toBe(now);
+    });
+
+    it('alarm が遅れていても、寿命を過ぎたら、開いたままの接続の操作を受け付けずに終わる', async () => {
+      const stub = await newRoom();
+      const hostSocket = await connectHost(stub);
+      const taro = await joinPlayer(stub, 'たろう');
+      advance(ROOM_LIFETIME_MS);
+
+      hostSocket.ws.send(JSON.stringify({ type: 'showQuestion', questionIndex: 0 }));
+
+      expect(await hostSocket.closed).toEqual(roomEnded);
+      expect(await taro.closed).toEqual(roomEnded);
+      expect(await phaseOf(stub)).toBe('lobby');
+    });
+
+    it('alarm が遅れていても、寿命を過ぎたら、開いていた未確認の接続からは参加できない', async () => {
+      const stub = await newRoom();
+      const pending = await connect(stub, player);
+      const closed = closeOf(pending);
+      advance(ROOM_LIFETIME_MS);
+
+      pending.send(JSON.stringify({ type: 'join', name: 'たろう', token: newToken() }));
+
+      expect(await closed).toEqual(roomEnded);
+      expect(await rowCountsOf(stub)).toMatchObject({ participants: 0 });
+    });
+
+    it('alarm が遅れていても、寿命を過ぎた部屋は、進行中の部屋の一覧に出さない', async () => {
+      const stub = await newRoom();
+      advance(ROOM_LIFETIME_MS - 1);
+      expect(await stub.summary('alice')).not.toBeNull();
+
+      advance(1);
+      expect(await stub.summary('alice')).toBeNull();
     });
   });
 

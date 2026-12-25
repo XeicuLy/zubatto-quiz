@@ -16,7 +16,7 @@ import { handleAnswer } from './handlers/answer';
 import { closeAnsweringIfDue, endRoomIfExpired, handleHostCommand } from './handlers/host-commands';
 import { handleJoin } from './handlers/join';
 import { handleResume } from './handlers/resume';
-import { isPurgeDue, nextLifetimeDeadline, purgeRoom } from './lifetime';
+import { isPurgeDue, isRoomExpired, nextLifetimeDeadline, purgeRoom } from './lifetime';
 import { migrate } from './migrate';
 import { closeExpiredPending } from './pending-timeout';
 import { resendCurrentPhase } from './resend';
@@ -126,7 +126,8 @@ export class RoomDurableObject extends DurableObject<Env> {
       .toArray()[0];
 
     // 他人の部屋は、ない部屋と同じに見せる。終えた部屋も、もう戻れないので一覧に出さない
-    if (!room || room.owner_id !== ownerId || room.ended_at !== null) {
+    // 寿命を過ぎた部屋は、alarm が遅れてまだ終わっていなくても、開けば終わるので出さない（S5）
+    if (!room || room.owner_id !== ownerId || room.ended_at !== null || isRoomExpired(sql, Date.now())) {
       return null;
     }
 
@@ -214,8 +215,14 @@ export class RoomDurableObject extends DurableObject<Env> {
     if (ws.readyState !== WebSocket.OPEN) {
       return;
     }
-    // 違反は、読む前に数える。形の正しいメッセージも、多すぎれば閉じる（ADR 0017）
     const now = Date.now();
+    // alarm は遅れることがあるので、開いたままの接続からの操作も、寿命を過ぎていれば先に部屋を終えて受け付けない（S5）。
+    // 終えると、この接続も閉じる
+    endRoomIfExpired(this.ctx, now);
+    if (ws.readyState !== WebSocket.OPEN) {
+      return;
+    }
+    // 違反は、読む前に数える。形の正しいメッセージも、多すぎれば閉じる（ADR 0017）
     if (this.violations.countMessage(ws, now)) {
       return this.violations.close(ws);
     }
