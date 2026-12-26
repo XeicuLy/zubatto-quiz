@@ -1,8 +1,8 @@
 import {
   createRoomRequestSchema,
   type CreateRoomResponse,
+  type HttpError,
   type ListRoomsResponse,
-  type OpenRoom,
 } from '@zubatto-quiz/protocol';
 import { Hono } from 'hono';
 import { csrf } from 'hono/csrf';
@@ -11,9 +11,13 @@ import { requireHost, type HostEnv } from '@/auth/require-host';
 import { createDb } from '@/db';
 import { throttleHostWrites } from '@/http/throttle';
 import { getQuestionSet } from '@/question-sets/repository';
-import { addRoom, deleteRooms, listRoomRows } from '@/rooms/repository';
+import { listOpenRooms } from '@/rooms/open-rooms';
+import { addRoom, isRoomLimitReached } from '@/rooms/repository';
 
 import { jsonBody, notFound } from './common';
+
+/** ホストが持てる部屋の数の上限に達している。部屋を終えればまた作れる（所見 A6） */
+const limitReached = { error: 'limit_reached' } satisfies HttpError;
 
 /**
  * 部屋を作る・自分の開いている部屋を並べる HTTP API（F1・ADR 0002・0018）。要求と応答の形は protocol の http/rooms.ts にある。
@@ -24,40 +28,10 @@ import { jsonBody, notFound } from './common';
  */
 export const roomRoutes = new Hono<HostEnv>()
   .use(csrf(), requireHost, throttleHostWrites)
-  /**
-   * 自分の開いている部屋を、作った新しい順に返す（ADR 0018）。部屋の状態は D1 に写していないので、行ごとに部屋の DO の summary で尋ねる。
-   * DO が null を返した行（無い・他人の・終えた部屋）は、ここで D1 から消す。何度流しても同じ結果になる。
-   * DO に尋ねられなかった行は、その回だけ省いて消さない。次に開いたときに、また尋ねる
-   */
+  /** 自分の開いている部屋を、作った新しい順に返す（ADR 0018） */
   .get('/', async (c) => {
-    const ownerId = c.get('ownerId');
-    const db = createDb(c.env.DB);
-    const rows = await listRoomRows(db, { ownerId });
-
-    // async の中で呼ぶので、idFromString が投げても、その行だけの失敗（rejected）になる
-    const answers = await Promise.allSettled(
-      rows.map(async (row) => ({
-        row,
-        summary: await c.env.ROOM.get(c.env.ROOM.idFromString(row.id)).summary(ownerId),
-      })),
-    );
-
-    const open: OpenRoom[] = [];
-    const gone: string[] = [];
-    for (const answer of answers) {
-      if (answer.status === 'rejected') {
-        continue;
-      }
-      const { row, summary } = answer.value;
-      if (summary === null) {
-        gone.push(row.id);
-      } else {
-        open.push({ roomId: row.id, ...summary, createdAt: row.createdAt.toISOString() });
-      }
-    }
-    await deleteRooms(db, { ownerId, roomIds: gone });
-
-    return c.json({ rooms: open } satisfies ListRoomsResponse);
+    const rooms = await listOpenRooms({ db: createDb(c.env.DB), rooms: c.env.ROOM }, c.get('ownerId'));
+    return c.json({ rooms } satisfies ListRoomsResponse);
   })
   .post('/', jsonBody(createRoomRequestSchema), async (c) => {
     const ownerId = c.get('ownerId');
@@ -67,15 +41,28 @@ export const roomRoutes = new Hono<HostEnv>()
     if (!set) {
       return c.json(notFound, 404);
     }
+    if (await isRoomLimitReached(db, { ownerId })) {
+      // 終えた部屋の行は、一覧を開くまで残っている。一覧と同じ片づけをして、開いている部屋だけで数え直す。
+      // DO の要求を部屋の数だけ使うので、上限のときだけにする
+      await listOpenRooms({ db, rooms: c.env.ROOM }, ownerId);
+      if (await isRoomLimitReached(db, { ownerId })) {
+        return c.json(limitReached, 409);
+      }
+    }
 
     // newUniqueId は乱数から作るので、ID から部屋を推測できない（S3）。名前から決まる idFromName は使わない
     const id = c.env.ROOM.newUniqueId();
-    await c.env.ROOM.get(id).initialize({ ownerId, title: set.title, questions: set.questions });
+    const room = c.env.ROOM.get(id);
+    await room.initialize({ ownerId, title: set.title, questions: set.questions });
 
     // 64桁の16進。WebSocket の入口では idFromString でこの部屋の DO に戻す
     const roomId = id.toString();
     // 一覧から戻れるよう、持ち主の行を入れる（ADR 0018）。initialize のあとにするので、失敗しても誰も ID を知らない部屋が残るだけ
-    await addRoom(db, { ownerId, roomId });
+    // 上の確かめのあとに同じホストの別の要求が入り、上限を超えるなら、ここで断る。できた部屋は誰も ID を知らないので、その場で片づける
+    if (!(await addRoom(db, { ownerId, roomId }))) {
+      await room.discard(ownerId);
+      return c.json(limitReached, 409);
+    }
 
     // 画面の Worker のオリジンは BETTER_AUTH_URL に入っている（ADR 0006）。/r/:roomId は回答者の画面の経路
     const joinUrl = new URL(`/r/${roomId}`, c.env.BETTER_AUTH_URL).href;

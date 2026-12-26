@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { MAX_ROOMS_PER_HOST } from '@zubatto-quiz/protocol';
 
 import { questionSetsQueryOptions } from '@/api/question-sets';
 import { createRoom, openRoomsQueryOptions } from '@/api/rooms';
@@ -24,9 +25,14 @@ export function CreateRoomButton({ questionSetId }: { questionSetId: string }) {
       void queryClient.invalidateQueries({ queryKey: openRoomsQueryOptions.queryKey });
     },
     onError: async (error) => {
+      const failure = describeApiError(error);
       // 別のタブで消した（404）なら、一覧を読み直して行を消す。消すときの 404 と同じ扱い
-      if (describeApiError(error) === 'notFound') {
+      if (failure === 'notFound') {
         await queryClient.invalidateQueries({ queryKey: questionSetsQueryOptions.queryKey });
+      }
+      // 上限なら、終える部屋を下の文が指す一覧で選べるよう、別のタブや端末で作った部屋も出す
+      if (failure === 'limitReached') {
+        await queryClient.invalidateQueries({ queryKey: openRoomsQueryOptions.queryKey });
       }
     },
   });
@@ -51,6 +57,7 @@ export function CreateRoomButton({ questionSetId }: { questionSetId: string }) {
         <ActionError
           error={create.error}
           failed="部屋を作れませんでした。もう一度押してください。"
+          limitReached={`同時に開ける部屋は${MAX_ROOMS_PER_HOST}部屋までです。「進行中の部屋」から使わない部屋に戻って終えてから、もう一度押してください。`}
           className="order-last w-full"
         />
       )}

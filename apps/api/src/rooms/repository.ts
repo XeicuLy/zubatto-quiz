@@ -1,4 +1,5 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { MAX_ROOMS_PER_HOST } from '@zubatto-quiz/protocol';
+import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 
 import type { Db } from '@/db';
 import { rooms } from '@/db/schema';
@@ -11,27 +12,53 @@ import { rooms } from '@/db/schema';
  */
 type Owner = { ownerId: string };
 
-/**
- * 一覧で部屋の DO に尋ねる行の数の上限。行ごとに DO の要求を1回使うので、一覧を開くたびの重さをここで抑える（ADR 0017・0018）。
- * ホストごとの部屋数の上限（#361）は、この数以下にする
- */
-export const MAX_LISTED_ROOMS = 20;
-
 export type RoomRow = { id: string; createdAt: Date };
 
-/** 作った部屋の行を入れる。部屋の DO の initialize が済んだあとに呼ぶ（済む前の ID を一覧が尋ねると、空の DO ができる） */
-export async function addRoom(db: Db, { ownerId, roomId }: Owner & { roomId: string }): Promise<void> {
-  await db.insert(rooms).values({ id: roomId, ownerId });
+/**
+ * 作った部屋の行を入れる。部屋の DO の initialize が済んだあとに呼ぶ（済む前の ID を一覧が尋ねると、空の DO ができる）。
+ * ホストの部屋の行が MAX_ROOMS_PER_HOST を超えるなら、入れずに false を返す（所見 A6）。
+ *
+ * 形は問題セットの createQuestionSet と同じ。同じ batch の最後の文で数え、超えていればいま入れた行を消す。
+ * D1 は batch を順に1つずつ1つのトランザクションで流すので、同時に作っても、数えるのと入れるのの間に別の要求は入らない。
+ * 断ったかどうかは、消した行が返ったかだけで決める
+ */
+export async function addRoom(db: Db, { ownerId, roomId }: Owner & { roomId: string }): Promise<boolean> {
+  const [, removed] = await db.batch([
+    db.insert(rooms).values({ id: roomId, ownerId }),
+    db
+      .delete(rooms)
+      .where(
+        and(
+          eq(rooms.id, roomId),
+          eq(rooms.ownerId, ownerId),
+          // いま入れた行を数に含むので、比べるのは「より多い」
+          gt(db.$count(rooms, eq(rooms.ownerId, ownerId)), MAX_ROOMS_PER_HOST),
+        ),
+      )
+      .returning({ id: rooms.id }),
+  ]);
+  return removed.length === 0;
 }
 
-/** 自分の部屋の行を、作った新しい順に MAX_LISTED_ROOMS 行まで返す。同じ時刻なら、あとから入れた行を先にする */
+/**
+ * 部屋の行が、もう上限まであるか。部屋の DO を作る前に確かめ、断る要求で DO を増やさないために使う。
+ * 終えた部屋の行も、片づけるまでは数に入る。数えたあとに別の要求が入りうるので、上限を超えないことは addRoom が守る
+ */
+export async function isRoomLimitReached(db: Db, { ownerId }: Owner): Promise<boolean> {
+  return (await db.$count(rooms, eq(rooms.ownerId, ownerId))) >= MAX_ROOMS_PER_HOST;
+}
+
+/**
+ * 自分の部屋の行を、作った新しい順に MAX_ROOMS_PER_HOST 行まで返す。同じ時刻なら、あとから入れた行を先にする。
+ * 行ごとに部屋の DO の要求を1回使うので、上限を設ける前に作った行が多く残っていても、ここで止める（ADR 0017・0018）
+ */
 export async function listRoomRows(db: Db, { ownerId }: Owner): Promise<RoomRow[]> {
   return db
     .select({ id: rooms.id, createdAt: rooms.createdAt })
     .from(rooms)
     .where(eq(rooms.ownerId, ownerId))
     .orderBy(desc(rooms.createdAt), desc(sql`rowid`))
-    .limit(MAX_LISTED_ROOMS);
+    .limit(MAX_ROOMS_PER_HOST);
 }
 
 /** 部屋の DO が「無い・他人の・終えた」と答えた行を消す。他人の行は、ID が合っても消さない */

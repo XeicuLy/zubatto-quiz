@@ -351,7 +351,7 @@
     "/api/rooms": {
       "get": {
         "operationId": "listRooms",
-        "summary": "自分の部屋のうち、終わっていないものを作った新しい順に20部屋まで返す（ADR 0018）。部屋の状態は、部屋ごとに今の値を尋ねて入れる",
+        "summary": "自分の部屋のうち、終わっていないものを作った新しい順に 20 部屋まで返す（ADR 0018）。部屋の状態は、部屋ごとに今の値を尋ねて入れる",
         "responses": {
           "200": {
             "description": "開いている部屋",
@@ -370,7 +370,7 @@
       },
       "post": {
         "operationId": "createRoom",
-        "summary": "自分の問題セットから部屋を作る（F1・ADR 0002）。セットは作ったときの中身が部屋に写る",
+        "summary": "自分の問題セットから部屋を作る（F1・ADR 0002）。セットは作ったときの中身が部屋に写る。1人のホストが同時に持てるのは 20 部屋まで",
         "requestBody": {
           "required": true,
           "content": {
@@ -404,6 +404,16 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "終わっていない部屋を、すでに 20 部屋持っている（limit_reached）。同時に作っても上限を超えない。どれかを終えればまた作れる",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"

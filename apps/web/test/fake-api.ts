@@ -2,6 +2,7 @@ import {
   addHostRequestSchema,
   createRoomRequestSchema,
   MAX_QUESTION_SETS_PER_HOST,
+  MAX_ROOMS_PER_HOST,
   questionSetSchema,
   type Host,
   type OpenRoom,
@@ -40,7 +41,7 @@ interface FakeApiOptions {
 
 /**
  * 画面のテスト用の、偽の API。グローバルの fetch を差し替えて、Better Auth（/api/auth/*）と
- * 問題セットの HTTP API（/api/question-sets、作成は MAX_QUESTION_SETS_PER_HOST まで）と部屋の作成と一覧（/api/rooms）、
+ * 問題セットの HTTP API（/api/question-sets、作成は MAX_QUESTION_SETS_PER_HOST まで）と部屋の作成と一覧（/api/rooms、作成は MAX_ROOMS_PER_HOST まで）、
  * ホスト自身のこと（GET /api/me）と管理者のホストの管理（/api/admin/hosts）に答える。作成と更新の本文は、本物と同じく protocol のスキーマで確かめ、
  * 通らなければ 400 を返す。Better Auth のクライアントも fetch を通るので、
  * 本物のクライアントの要求の形のまま確かめられる。
@@ -122,6 +123,10 @@ export function stubFakeApi({
       // 本物と同じく、一覧にない（他人の）セットは 404
       if (!state.questionSets.some((set) => set.id === input.data.questionSetId)) {
         return Response.json({ error: 'not_found' }, { status: 404 });
+      }
+      // 本物と同じく、ホストが同時に持てる数の上限で断る（所見 A6）
+      if (state.openRooms.length >= MAX_ROOMS_PER_HOST) {
+        return Response.json({ error: 'limit_reached' }, { status: 409 });
       }
       const roomId = String(nextRoom++).padStart(64, '0');
       // 本物と同じく、作った部屋は待機中で、一覧の先頭に出る

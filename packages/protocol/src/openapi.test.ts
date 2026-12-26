@@ -84,7 +84,7 @@ describe('buildOpenApiDocument', () => {
     expect(statusesOf('/api/question-sets/{id}', 'put')).toEqual(['204', '400', '401', '403', '404', '413', '429']);
     expect(statusesOf('/api/question-sets/{id}', 'delete')).toEqual(['204', '401', '403', '404', '413', '429']);
     expect(statusesOf('/api/rooms', 'get')).toEqual(['200', '401']);
-    expect(statusesOf('/api/rooms', 'post')).toEqual(['201', '400', '401', '403', '404', '413', '429']);
+    expect(statusesOf('/api/rooms', 'post')).toEqual(['201', '400', '401', '403', '404', '409', '413', '429']);
   });
 
   it('Origin の確認の 403 と壊れた JSON の 400 は、テキストで返ることも書く', () => {

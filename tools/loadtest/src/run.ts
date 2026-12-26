@@ -1,6 +1,12 @@
 import { parseArgs } from 'node:util';
 
-import { MAX_LIMIT_MS, MAX_PARTICIPANTS, MAX_QUESTIONS, MIN_LIMIT_MS } from '@zubatto-quiz/protocol';
+import {
+  MAX_LIMIT_MS,
+  MAX_PARTICIPANTS,
+  MAX_QUESTIONS,
+  MAX_ROOMS_PER_HOST,
+  MIN_LIMIT_MS,
+} from '@zubatto-quiz/protocol';
 import * as z from 'zod';
 
 import { Bot, type AnswerMode } from './bot.ts';
@@ -26,7 +32,8 @@ const COOKIE_ENV = 'ZUBAKUI_HOST_COOKIE';
 const optionsSchema = z.object({
   /** 画面の Worker のオリジン。パスが付いていても、オリジンだけを使う */
   origin: z.url({ protocol: /^https?$/ }).transform((url) => new URL(url).origin),
-  rooms: z.coerce.number().int().min(1).default(5),
+  /** 1人のホストが同時に持てる数まで。超えると途中で 409 になり、それまでに作った部屋が開いたまま残る */
+  rooms: z.coerce.number().int().min(1).max(MAX_ROOMS_PER_HOST).default(5),
   bots: z.coerce.number().int().min(1).max(MAX_PARTICIPANTS).default(50),
   questions: z.coerce.number().int().min(1).max(MAX_QUESTIONS).default(3),
   /** 制限時間（秒）。F9 の範囲 */
