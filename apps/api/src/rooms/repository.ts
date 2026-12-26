@@ -21,6 +21,7 @@ export type RoomRow = { id: string; createdAt: Date };
  * 形は問題セットの createQuestionSet と同じ。同じ batch の最後の文で数え、超えていればいま入れた行を消す。
  * D1 は batch を順に1つずつ1つのトランザクションで流すので、同時に作っても、数えるのと入れるのの間に別の要求は入らない。
  * 断ったかどうかは、消した行が返ったかだけで決める
+ * 終えた部屋の行も、片づけるまでは数に入る。false なら、呼ぶ側が sweepEndedRooms で片づけてから、もう一度だけ呼ぶ
  */
 export async function addRoom(db: Db, { ownerId, roomId }: Owner & { roomId: string }): Promise<boolean> {
   const [, removed] = await db.batch([
@@ -48,17 +49,13 @@ export async function isRoomLimitReached(db: Db, { ownerId }: Owner): Promise<bo
   return (await db.$count(rooms, eq(rooms.ownerId, ownerId))) >= MAX_ROOMS_PER_HOST;
 }
 
-/**
- * 自分の部屋の行を、作った新しい順に MAX_ROOMS_PER_HOST 行まで返す。同じ時刻なら、あとから入れた行を先にする。
- * 行ごとに部屋の DO の要求を1回使うので、上限を設ける前に作った行が多く残っていても、ここで止める（ADR 0017・0018）
- */
+/** 自分の部屋の行を、作った新しい順にすべて返す。同じ時刻なら、あとから入れた行を先にする */
 export async function listRoomRows(db: Db, { ownerId }: Owner): Promise<RoomRow[]> {
   return db
     .select({ id: rooms.id, createdAt: rooms.createdAt })
     .from(rooms)
     .where(eq(rooms.ownerId, ownerId))
-    .orderBy(desc(rooms.createdAt), desc(sql`rowid`))
-    .limit(MAX_ROOMS_PER_HOST);
+    .orderBy(desc(rooms.createdAt), desc(sql`rowid`));
 }
 
 /** 部屋の DO が「無い・他人の・終えた」と答えた行を消す。他人の行は、ID が合っても消さない */

@@ -286,6 +286,44 @@ describe('ホストごとの部屋の数の上限（所見 A6）', () => {
     expect(ids).not.toContain(ended);
   });
 
+  it('終えた部屋の行が残ったまま同時に作っても、開いている部屋が上限に届かなければ、どれも断らない', async () => {
+    // 開いている18部屋と、終えた1部屋の行。どちらの要求も19行と数えて片づけずに進み、行を入れるときに初めて上限に当たる
+    const setId = await createSetAs('alice');
+    const [ended] = await fillAliceRooms(setId, MAX_ROOMS_PER_HOST - 1);
+    await endRoom(ended!);
+
+    const responses = await Promise.all(
+      Array.from({ length: 2 }, () => createRoomAs('alice', { questionSetId: setId })),
+    );
+
+    expect(responses.map((response) => response.status)).toEqual([201, 201]);
+    expect(await listRoomsAs('alice')).toHaveLength(MAX_ROOMS_PER_HOST);
+  });
+
+  it('上限を設ける前の、終えた部屋の古い行がいくつ残っていても、1つ終えればすぐに作れる', async () => {
+    const setId = await createSetAs('alice');
+    const [ended] = await fillAliceRooms(setId, MAX_ROOMS_PER_HOST);
+    await endRoom(ended!);
+    // 一覧が尋ねる新しい20行の外にある行。D1 が1つの文に渡せる値（100個）より多くする。
+    // initialize していない部屋は、終えた部屋と同じく summary が null を返す
+    const old = Array.from({ length: 110 }, () => ({
+      id: env.ROOM.newUniqueId().toString(),
+      ownerId: 'alice',
+      createdAt: new Date(0),
+    }));
+    for (let i = 0; i < old.length; i += 20) {
+      await createDb(env.DB)
+        .insert(rooms)
+        .values(old.slice(i, i + 20));
+    }
+
+    const created = await createRoomIdAs('alice', setId);
+
+    const ids = (await roomRows()).map((row) => row.id);
+    expect(ids).toHaveLength(MAX_ROOMS_PER_HOST);
+    expect(ids).toContain(created);
+  });
+
   it('上限の1つ手前で同時に5回作っても、1つだけ作れて上限を超えない。断った要求の部屋の DO には何も残さない', async () => {
     // どの要求も、部屋の DO を作る前の確かめでは「まだ1つ空いている」と数える
     const setId = await createSetAs('alice');

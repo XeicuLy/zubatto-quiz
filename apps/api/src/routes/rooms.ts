@@ -11,7 +11,7 @@ import { requireHost, type HostEnv } from '@/auth/require-host';
 import { createDb } from '@/db';
 import { throttleHostWrites } from '@/http/throttle';
 import { getQuestionSet } from '@/question-sets/repository';
-import { listOpenRooms } from '@/rooms/open-rooms';
+import { listOpenRooms, sweepEndedRooms } from '@/rooms/open-rooms';
 import { addRoom, isRoomLimitReached } from '@/rooms/repository';
 
 import { jsonBody, notFound } from './common';
@@ -42,9 +42,9 @@ export const roomRoutes = new Hono<HostEnv>()
       return c.json(notFound, 404);
     }
     if (await isRoomLimitReached(db, { ownerId })) {
-      // 終えた部屋の行は、一覧を開くまで残っている。一覧と同じ片づけをして、開いている部屋だけで数え直す。
+      // 終えた部屋の行は、一覧を開くまで残っている。片づけて、開いている部屋だけで数え直す。
       // DO の要求を部屋の数だけ使うので、上限のときだけにする
-      await listOpenRooms({ db, rooms: c.env.ROOM }, ownerId);
+      await sweepEndedRooms({ db, rooms: c.env.ROOM }, ownerId);
       if (await isRoomLimitReached(db, { ownerId })) {
         return c.json(limitReached, 409);
       }
@@ -58,10 +58,14 @@ export const roomRoutes = new Hono<HostEnv>()
     // 64桁の16進。WebSocket の入口では idFromString でこの部屋の DO に戻す
     const roomId = id.toString();
     // 一覧から戻れるよう、持ち主の行を入れる（ADR 0018）。initialize のあとにするので、失敗しても誰も ID を知らない部屋が残るだけ
-    // 上の確かめのあとに同じホストの別の要求が入り、上限を超えるなら、ここで断る。できた部屋は誰も ID を知らないので、その場で片づける
     if (!(await addRoom(db, { ownerId, roomId }))) {
-      await room.discard(ownerId);
-      return c.json(limitReached, 409);
+      // 上の確かめのあとに、同じホストの別の要求が入った。ここでも終えた部屋の行を片づけてから、もう一度だけ入れる
+      await sweepEndedRooms({ db, rooms: c.env.ROOM }, ownerId);
+      if (!(await addRoom(db, { ownerId, roomId }))) {
+        // できた部屋は誰も ID を知らないので、その場で中身を消す
+        await room.discard(ownerId);
+        return c.json(limitReached, 409);
+      }
     }
 
     // 画面の Worker のオリジンは BETTER_AUTH_URL に入っている（ADR 0006）。/r/:roomId は回答者の画面の経路
