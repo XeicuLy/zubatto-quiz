@@ -6,7 +6,12 @@ import {
   listQuestionSetsResponseSchema,
   questionSetDetailSchema,
 } from './http/question-sets.ts';
-import { createRoomRequestSchema, createRoomResponseSchema, listRoomsResponseSchema } from './http/rooms.ts';
+import {
+  createRoomRequestSchema,
+  createRoomResponseSchema,
+  listRoomsResponseSchema,
+  MAX_ROOMS_PER_HOST,
+} from './http/rooms.ts';
 import { toDef } from './json-schema.ts';
 import { MAX_QUESTION_SETS_PER_HOST, questionSetSchema } from './question-set.ts';
 
@@ -229,8 +234,7 @@ export function buildOpenApiDocument() {
     '/api/rooms': {
       get: {
         operationId: 'listRooms',
-        summary:
-          '自分の部屋のうち、終わっていないものを作った新しい順に20部屋まで返す（ADR 0018）。部屋の状態は、部屋ごとに今の値を尋ねて入れる',
+        summary: `自分の部屋のうち、終わっていないものを作った新しい順に ${MAX_ROOMS_PER_HOST} 部屋まで返す（ADR 0018）。部屋の状態は、部屋ごとに今の値を尋ねて入れる`,
         responses: {
           '200': { description: '開いている部屋', content: jsonBody('ListRoomsResponse') },
           '401': response('Unauthorized'),
@@ -238,7 +242,7 @@ export function buildOpenApiDocument() {
       },
       post: {
         operationId: 'createRoom',
-        summary: '自分の問題セットから部屋を作る（F1・ADR 0002）。セットは作ったときの中身が部屋に写る',
+        summary: `自分の問題セットから部屋を作る（F1・ADR 0002）。セットは作ったときの中身が部屋に写る。1人のホストが同時に持てるのは ${MAX_ROOMS_PER_HOST} 部屋まで`,
         requestBody: requestBody('CreateRoomRequest'),
         'x-body-limit-bytes': BODY_LIMIT_BYTES.other,
         responses: {
@@ -247,6 +251,10 @@ export function buildOpenApiDocument() {
           '401': response('Unauthorized'),
           '403': response('Forbidden'),
           '404': response('NotFound'),
+          '409': {
+            description: `終わっていない部屋を、すでに ${MAX_ROOMS_PER_HOST} 部屋持っている（limit_reached）。同時に作っても上限を超えない。どれかを終えればまた作れる`,
+            content: jsonBody('HttpError'),
+          },
           '413': response('PayloadTooLarge'),
           '429': response('TooManyRequests'),
         },

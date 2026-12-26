@@ -16,7 +16,7 @@ interface ActionErrorProps {
   offline?: ReactNode;
   /** 404 の文。省くと failed を出す。404 で何も出さない（一覧から行が消える）なら、呼ぶ側がこの部品を描かない */
   notFound?: ReactNode;
-  /** 持てる数の上限に達した（409 limit_reached）ときの文。何を消せば作れるかまで書く。省くと failed を出す */
+  /** 持てる数の上限に達した（409 limit_reached）ときの文。何を消せば（終えれば）作れるかまで書く。省くと failed を出す */
   limitReached?: ReactNode;
   /** 置く場所の class（ボタンの下へ回す order-last w-full など） */
   className?: string;

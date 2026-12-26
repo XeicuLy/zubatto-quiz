@@ -1,6 +1,6 @@
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { QuestionSetSummary } from '@zubatto-quiz/protocol';
+import { MAX_ROOMS_PER_HOST, type QuestionSetSummary } from '@zubatto-quiz/protocol';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createAppRouter } from '@/router';
@@ -157,6 +157,29 @@ describe('部屋を作る（F1）', () => {
     expect(api.requestsTo('POST', '/api/rooms')).toHaveLength(1);
     expect(button).toHaveFocus();
     expect(button).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('上限まで部屋を開いていたら、移らずに、何を終えれば作れるかを知らせ、終える部屋を一覧に出す（所見 A6）', async () => {
+    // 一覧を開いたあとに、別のタブで上限まで作ったことにする。はじめの一覧には、進行中の部屋が1つも出ていない
+    const api = stubFakeApi({ questionSets: [QUIZ] });
+    const { router, row } = await openAdmin();
+    expect(screen.queryByRole('region', { name: '進行中の部屋' })).toBeNull();
+    for (let i = 0; i < MAX_ROOMS_PER_HOST; i++) {
+      await fetch('/api/rooms', { method: 'POST', body: JSON.stringify({ questionSetId: QUIZ.id }) });
+    }
+    const button = within(row).getByRole('button', { name: '部屋を作る' });
+    button.focus();
+
+    fireEvent.click(button);
+
+    expect(await within(row).findByRole('alert')).toHaveTextContent(
+      `同時に開ける部屋は${MAX_ROOMS_PER_HOST}部屋までです。「進行中の部屋」から使わない部屋に戻って終えてから、もう一度押してください。`,
+    );
+    const listed = await screen.findByRole('region', { name: '進行中の部屋' });
+    expect(within(listed).getAllByRole('link', { name: '進行に戻る' })).toHaveLength(MAX_ROOMS_PER_HOST);
+    expect(router.state.location.pathname).toBe('/admin');
+    expect(api.requestsTo('POST', '/api/rooms')).toHaveLength(MAX_ROOMS_PER_HOST + 1);
+    expect(button).toHaveFocus();
   });
 
   it('別のタブで消した問題セットなら、一覧を読み直して行を消す', async () => {

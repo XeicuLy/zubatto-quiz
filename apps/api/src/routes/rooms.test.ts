@@ -1,11 +1,13 @@
 import {
   createRoomResponseSchema,
   listRoomsResponseSchema,
+  MAX_ROOMS_PER_HOST,
   type CreateQuestionSetResponse,
   type CreateRoomResponse,
+  type HttpError,
   type QuestionSetInput,
 } from '@zubatto-quiz/protocol';
-import { runInDurableObject } from 'cloudflare:test';
+import { listDurableObjectIds, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { asc } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -13,7 +15,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createDb } from '@/db';
 import { rooms } from '@/db/schema';
 import { getQuestionSet } from '@/question-sets/repository';
-import { MAX_LISTED_ROOMS } from '@/rooms/repository';
 
 import { apiRequest, apiRequestAs, loginAs, ORIGIN, resetHosts } from '../../test/host-request';
 import { connectHost, joinPlayer } from '../../test/room-socket';
@@ -221,13 +222,23 @@ describe('部屋の一覧（ADR 0018）', () => {
     expect((await roomRows()).map((row) => row.id)).toEqual([open, broken].sort());
   });
 
-  it(`新しい${MAX_LISTED_ROOMS}部屋までを尋ねる`, async () => {
+  it(`上限を設ける前に作った部屋が残っていても、新しい${MAX_ROOMS_PER_HOST}部屋までを尋ねる`, async () => {
     const setId = await createSetAs('alice');
-    for (let i = 0; i < MAX_LISTED_ROOMS + 1; i++) {
+    for (let i = 0; i < MAX_ROOMS_PER_HOST; i++) {
       await createRoomIdAs('alice', setId);
     }
+    // 上限を超える行は API では作れないので、いちばん古い行として直に入れる
+    const oldest = '0'.repeat(64);
+    await createDb(env.DB)
+      .insert(rooms)
+      .values({ id: oldest, ownerId: 'alice', createdAt: new Date(0) });
 
-    expect(await listRoomsAs('alice')).toHaveLength(MAX_LISTED_ROOMS);
+    const listed = await listRoomsAs('alice');
+
+    expect(listed).toHaveLength(MAX_ROOMS_PER_HOST);
+    expect(listed.map((room) => room.roomId)).not.toContain(oldest);
+    // 尋ねていない行は、消しもしない
+    expect((await roomRows()).map((row) => row.id)).toContain(oldest);
   });
 
   it('ログインしていなければ 401 を返す（S1）', async () => {
@@ -235,6 +246,110 @@ describe('部屋の一覧（ADR 0018）', () => {
 
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({ error: 'unauthorized' });
+  });
+});
+
+describe('ホストごとの部屋の数の上限（所見 A6）', () => {
+  /** alice の部屋を count 個作り、作った順の部屋の ID を返す */
+  async function fillAliceRooms(setId: string, count: number): Promise<string[]> {
+    const roomIds: string[] = [];
+    for (let i = 0; i < count; i++) {
+      roomIds.push(await createRoomIdAs('alice', setId));
+    }
+    return roomIds;
+  }
+
+  it('上限まで部屋を持つホストの POST は 409 limit_reached を返し、部屋の DO も D1 の行も増やさない', async () => {
+    const setId = await createSetAs('alice');
+    await fillAliceRooms(setId, MAX_ROOMS_PER_HOST);
+    const rowsBefore = await roomRows();
+    const objectsBefore = await listDurableObjectIds(env.ROOM);
+
+    const response = await createRoomAs('alice', { questionSetId: setId });
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'limit_reached' } satisfies HttpError);
+    expect(await roomRows()).toEqual(rowsBefore);
+    expect(await listDurableObjectIds(env.ROOM)).toHaveLength(objectsBefore.length);
+  });
+
+  it('終えた部屋は数えない。一覧を開いていなくても、1つ終えればまた作れる', async () => {
+    const setId = await createSetAs('alice');
+    const [ended] = await fillAliceRooms(setId, MAX_ROOMS_PER_HOST);
+    await endRoom(ended!);
+
+    const created = await createRoomIdAs('alice', setId);
+
+    const ids = (await roomRows()).map((row) => row.id);
+    expect(ids).toHaveLength(MAX_ROOMS_PER_HOST);
+    expect(ids).toContain(created);
+    expect(ids).not.toContain(ended);
+  });
+
+  it('終えた部屋の行が残ったまま同時に作っても、開いている部屋が上限に届かなければ、どれも断らない', async () => {
+    // 開いている18部屋と、終えた1部屋の行。どちらの要求も19行と数えて片づけずに進み、行を入れるときに初めて上限に当たる
+    const setId = await createSetAs('alice');
+    const [ended] = await fillAliceRooms(setId, MAX_ROOMS_PER_HOST - 1);
+    await endRoom(ended!);
+
+    const responses = await Promise.all(
+      Array.from({ length: 2 }, () => createRoomAs('alice', { questionSetId: setId })),
+    );
+
+    expect(responses.map((response) => response.status)).toEqual([201, 201]);
+    expect(await listRoomsAs('alice')).toHaveLength(MAX_ROOMS_PER_HOST);
+  });
+
+  it('上限を設ける前の、終えた部屋の古い行がいくつ残っていても、1つ終えればすぐに作れる', async () => {
+    const setId = await createSetAs('alice');
+    const [ended] = await fillAliceRooms(setId, MAX_ROOMS_PER_HOST);
+    await endRoom(ended!);
+    // 一覧が尋ねる新しい20行の外にある行。D1 が1つの文に渡せる値（100個）より多くする。
+    // initialize していない部屋は、終えた部屋と同じく summary が null を返す
+    const old = Array.from({ length: 110 }, () => ({
+      id: env.ROOM.newUniqueId().toString(),
+      ownerId: 'alice',
+      createdAt: new Date(0),
+    }));
+    for (let i = 0; i < old.length; i += 20) {
+      await createDb(env.DB)
+        .insert(rooms)
+        .values(old.slice(i, i + 20));
+    }
+
+    const created = await createRoomIdAs('alice', setId);
+
+    const ids = (await roomRows()).map((row) => row.id);
+    expect(ids).toHaveLength(MAX_ROOMS_PER_HOST);
+    expect(ids).toContain(created);
+  });
+
+  it('上限の1つ手前で同時に5回作っても、1つだけ作れて上限を超えない。断った要求の部屋の DO には何も残さない', async () => {
+    // どの要求も、部屋の DO を作る前の確かめでは「まだ1つ空いている」と数える
+    const setId = await createSetAs('alice');
+    await fillAliceRooms(setId, MAX_ROOMS_PER_HOST - 1);
+    const before = new Set((await listDurableObjectIds(env.ROOM)).map(String));
+
+    const responses = await Promise.all(
+      Array.from({ length: 5 }, () => createRoomAs('alice', { questionSetId: setId })),
+    );
+
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 409, 409, 409, 409]);
+    expect(await roomRows()).toHaveLength(MAX_ROOMS_PER_HOST);
+    // 断った要求でも、確かめをすり抜けた分は DO ができている。中身（写した問題と正解）が残るのは、作れた1部屋だけ
+    const made = (await listDurableObjectIds(env.ROOM)).map(String).filter((id) => !before.has(id));
+    expect(made.length).toBeGreaterThan(1);
+    const contents = await Promise.all(made.map(readRoom));
+    expect(contents.filter(({ room, questions }) => room.length + questions.length > 0)).toHaveLength(1);
+  });
+
+  it('数えるのはホストごと。ほかのホストが上限でも、自分は作れる（S1）', async () => {
+    await fillAliceRooms(await createSetAs('alice'), MAX_ROOMS_PER_HOST);
+    const setId = await createSetAs('mallory');
+
+    const response = await createRoomAs('mallory', { questionSetId: setId });
+
+    expect(response.status).toBe(201);
   });
 });
 

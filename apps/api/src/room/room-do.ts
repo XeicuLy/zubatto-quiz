@@ -112,6 +112,17 @@ export class RoomDurableObject extends DurableObject<Env> {
   }
 
   /**
+   * initialize のあとで、部屋数の上限により断ると分かったときに呼ぶ RPC（所見 A6）。寿命（S5）を待たずに、写した問題と正解を消す。
+   * D1 に行が無く、誰も ID を知らない部屋にだけ使う。呼び間違えても他人の部屋を消さないよう、ここでも持ち主を確かめる（S1）
+   */
+  async discard(ownerId: string): Promise<void> {
+    const room = this.ctx.storage.sql.exec<{ owner_id: string }>('SELECT owner_id FROM room').toArray()[0];
+    if (room?.owner_id === ownerId) {
+      await purgeRoom(this.ctx);
+    }
+  }
+
+  /**
    * ホストの部屋の一覧（GET /api/rooms）が、行ごとに呼ぶ RPC（ADR 0018）。部屋の状態は D1 に写さず、ここで尋ねる。
    *
    * Worker は D1 を owner_id で絞ってから呼ぶが、ここでも持ち主を確かめる（S1 の二重の守り）。
