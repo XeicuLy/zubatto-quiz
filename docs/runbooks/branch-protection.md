@@ -3,9 +3,10 @@
 main ブランチと `v*` のタグは、リポジトリのルールセット（Settings → Rules → Rulesets）で守る。classic のブランチ保護（Settings → Branches）は使わない。
 
 - main のルールセット: CI が通らないと main にマージできないようにする（M1）。設定の正本は [main-ruleset.json](main-ruleset.json)
+- main の承認のルールセット: 自分のほかが作った PR は、自分が承認しないと main にマージできないようにする（ADR 0020）。設定の正本は [main-review-ruleset.json](main-review-ruleset.json)。[下の「main の承認のルールセット」](#main-の承認のルールセット)
 - `v*` のタグのルールセット: `v*` のタグを作れる（動かせる・消せる）のを、リリースの App（deploy.yaml の `release` が使う）だけにする（ADR 0010・0012）。設定の正本は [release-tag-ruleset.json](release-tag-ruleset.json)。[下の「v\* のタグのルールセット」](#v-のタグのルールセット)
 
-どちらも、正本の JSON を `gh api` に渡せば一から作り直せる。
+どれも、正本の JSON を `gh api` に渡せば一から作り直せる。main に当てた2つは重なって効き、どちらも満たさないとマージできない。
 
 ## 何を決めているか
 
@@ -14,14 +15,14 @@ main ブランチと `v*` のタグは、リポジトリのルールセット（
 | 対象                                                 | 既定のブランチ（`~DEFAULT_BRANCH`）                   | main の名前を変えても、そのまま効く                                                                                                                                                                                                                                                                                                                                  |
 | 削除の禁止（`deletion`）                             | あり                                                  | main を消せないようにする                                                                                                                                                                                                                                                                                                                                            |
 | force push の禁止（`non_fast_forward`）              | あり                                                  | main の履歴を書き換えられないようにする                                                                                                                                                                                                                                                                                                                              |
-| PR 必須（`pull_request`）                            | 承認は0件                                             | 1人で開発しているので、承認は求めない。直接 push はできない                                                                                                                                                                                                                                                                                                          |
+| PR 必須（`pull_request`）                            | 承認は0件                                             | 承認は、例外を持つ[もう1つのルールセット](#main-の承認のルールセット)で求める。直接 push はできない                                                                                                                                                                                                                                                                  |
 | マージの方法                                         | squash だけ                                           | PR 1つが main の1コミットになり、その題名が CHANGELOG の1行になる（ADR 0009・[release.md](release.md)）                                                                                                                                                                                                                                                              |
 | CodeQL（`code_scanning`）                            | セキュリティの警告は high 以上、ほかは error で止める |                                                                                                                                                                                                                                                                                                                                                                      |
 | Code Quality（`code_quality`）                       | error で止める                                        |                                                                                                                                                                                                                                                                                                                                                                      |
 | 必須のステータスチェック（`required_status_checks`） | `ci`・`e2e`・`pr-title`                               | `ci` と `e2e`（通しの E2E）は `.github/workflows/ci.yaml`、`pr-title`（PR の題名の確認）は `pr-title.yaml` の job 名。どれも main への push でも動かす。デプロイの `verify-ci` が main のコミットで探すため。`storybook.yaml` の `storybook` と `audit.yaml` の `audit` は入れない（[operations.md の「ルールセット」](../architecture/operations.md#ルールセット)） |
 | チェックを送ってよいアプリ（`integration_id`）       | `15368`                                               | GitHub Actions のアプリの ID。ほかの仕組みが同じ名前で成功を送ってきても、必須のチェックの結果として使わない                                                                                                                                                                                                                                                         |
 | strict（main に追いついていることを求める）          | なし                                                  | 1人で開発しているので、PR を出すたびに main を取り込み直す手間を省く                                                                                                                                                                                                                                                                                                 |
-| bypass                                               | なし                                                  | admin も例外にしない。CI が通らない PR は、誰もマージできない                                                                                                                                                                                                                                                                                                        |
+| bypass                                               | なし                                                  | admin も例外にしない。CI が通らない PR は、誰もマージできない。ここに例外を足すと、必須のチェックまで飛ばせてしまう                                                                                                                                                                                                                                                  |
 
 ## 今の設定を見る
 
@@ -30,9 +31,11 @@ gh api repos/XeicuLy/zubatto-quiz/rulesets
 gh api repos/XeicuLy/zubatto-quiz/rulesets/<id>
 ```
 
-一覧の `id` を2つ目のコマンドに入れる。`main-ruleset.json` と見比べて、違っていたらどちらかを直す。
+一覧の `id` を2つ目のコマンドに入れる。同じ名前のルールセットの正本の JSON と見比べて、違っていたらどちらかを直す。
 
 ## 一から作り直す
+
+ここは main のルールセットの手順。承認のルールセットは[下の「承認のルールセットを作る」](#承認のルールセットを作る)、タグのルールセットは[下の「タグのルールセットを作る」](#タグのルールセットを作る)で作る。
 
 リポジトリを作り直したときや、ルールセットを消してしまったときは、リポジトリのいちばん上で次を実行する。
 
@@ -44,6 +47,8 @@ gh api -X POST repos/XeicuLy/zubatto-quiz/rulesets --input docs/runbooks/main-ru
 - 作ったら、適当な PR で `ci`・`e2e`・`pr-title` が必須のチェックとして表示され、通るまでマージのボタンが押せないことを確かめる
 
 ## 設定を変える
+
+下のコマンドは main のルールセットの例。ほかの2つを変えるときは、`<id>` と JSON のファイル名の両方を、そのルールセットのものに替える。片方だけ替えると、別のルールセットの中身で上書きしてしまう。
 
 画面かコマンドで変えたら、`main-ruleset.json` も同じにそろえる。今の設定から、GitHub が付ける項目を除いて書き出せる。
 
@@ -72,7 +77,7 @@ gh api -X PUT repos/XeicuLy/zubatto-quiz/rulesets/<id> --input docs/runbooks/mai
 
 ## CI が壊れて直せないとき
 
-bypass がないので、CI が通らないと、CI を直す PR もマージできない。GitHub Actions の障害などで、どうしても通せないときだけ、ルールセットを一時的に止める。
+bypass がないので、CI が通らないと、CI を直す PR もマージできない。GitHub Actions の障害などで、どうしても通せないときだけ、main のルールセットを一時的に止める。`<id>` には、名前が `main` のものを入れる。
 
 ```sh
 # 止める
@@ -82,6 +87,67 @@ gh api -X PUT repos/XeicuLy/zubatto-quiz/rulesets/<id> -f enforcement=active
 ```
 
 - 止めている間は、force push や main の削除も防げない。マージが終わったらすぐに戻す
+- 戻したら、`gh api repos/XeicuLy/zubatto-quiz/rulesets/<id> --jq .enforcement` が `active` になっていることを確かめる
+
+## main の承認のルールセット
+
+コードと pull request に書き込める App（リリースの App や Renovate）は、必須のチェックさえ通れば、自分で PR を作って自分でマージできてしまう。App が乗っ取られても main に入らないように、コードオーナー（自分）の承認を求める（ADR 0020）。
+
+### 承認のルールセットで決めていること
+
+| 項目                                                  | 値                                  | なぜ                                                                                      |
+| ----------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| 対象                                                  | 既定のブランチ（`~DEFAULT_BRANCH`） | main のルールセットと同じ                                                                 |
+| 承認                                                  | コードオーナーの承認を1件           | [CODEOWNERS](../../.github/CODEOWNERS) で、すべてのファイルの持ち主を自分にしている       |
+| 前の承認の取り消し（`dismiss_stale_reviews_on_push`） | あり                                | 承認したあとに App がコミットを足しても、承認し直すまでマージできない                     |
+| マージの方法                                          | squash だけ                         | main のルールセットと同じ                                                                 |
+| bypass                                                | 自分だけ（`User`・`exempt`）        | PR を作った本人は自分の PR を承認できない。例外にしないと、自分の PR がマージできなくなる |
+
+- `actor_id` は自分の数値の ID で、`gh api user --jq .id` で読める
+- 自分の `gh` で動くものは、手元のエージェントも含めて例外になる。App や bot の PR も、承認を押さずにマージできてしまうので、差分を読んでからマージする
+- 自分の PR でも、マージの前に、覚えのないコミットがないかを見る。App は、ほかの人の PR のブランチにもコミットを足せる。スタックした PR は、上をマージすると下の PR も一緒に入るので、下の PR も見る
+- App を自分の GitHub アカウントで認可すると、App が自分として操作でき、この例外に入ってしまう。Mend の Developer Portal にはログインしない（ADR 0020）
+
+### 承認のルールセットを作る
+
+`.github/CODEOWNERS` が main に入ってから作る。はじめは例外を空にして、止まることを先に見る。例外があると、自分の PR では効いているかが分からない。
+
+```sh
+jq '.bypass_actors = []' docs/runbooks/main-review-ruleset.json | gh api -X POST repos/XeicuLy/zubatto-quiz/rulesets --input - --jq .id
+gh api repos/XeicuLy/zubatto-quiz/codeowners/errors --jq '.errors | length'
+```
+
+1つ目の出力が、このルールセットの `id`。2つ目は `0` ならよい（CODEOWNERS に書き間違いがない）。
+
+1. CI が通った自分の PR がマージできないことを見る。`BLOCKED` と `REVIEW_REQUIRED` が出ればよい
+
+   ```sh
+   gh pr view <番号> --json mergeStateStatus,reviewDecision
+   ```
+
+2. 自分を例外に入れ、同じ PR がマージできることを見る（PR の画面でマージのボタンが押せる）
+
+   ```sh
+   gh api -X PUT repos/XeicuLy/zubatto-quiz/rulesets/<id> --input docs/runbooks/main-review-ruleset.json --jq .bypass_actors
+   ```
+
+3. CI が落ちている PR は、自分でもマージできないことを見る
+4. [dashboard-settings.md の「ルールセットが JSON と同じか」](dashboard-settings.md#ルールセットが-json-と同じか)で、3つとも `同じ` になることを確かめる。リポジトリを作り直している途中なら、`release-tags` はまだなくてよい
+5. [脅威モデル](../security/threat-model.md#これから入れる守り)の「これから入れる守り」にあるこの守りの行を、確かめた日付を付けて「確かめた守り」へ移す
+
+### 承認のルールセットを止める
+
+例外がうまく効かず、自分の PR までマージできなくなったときは、このルールセットだけを止める。main のルールセットは止めないので、CI の必須のチェックは効いたままになる。
+
+```sh
+gh api repos/XeicuLy/zubatto-quiz/rulesets --jq '.[] | select(.name == "main-review") | .id'
+# 止める
+gh api -X PUT repos/XeicuLy/zubatto-quiz/rulesets/<id> -f enforcement=disabled
+# 直したら戻す
+gh api -X PUT repos/XeicuLy/zubatto-quiz/rulesets/<id> -f enforcement=active
+```
+
+- 止めている間は、App が承認なしに main へマージできる。Renovate を入れたあとで長く止めるなら、先に App を止める（[Applications](https://github.com/settings/installations) の Suspend）
 - 戻したら、`gh api repos/XeicuLy/zubatto-quiz/rulesets/<id> --jq .enforcement` が `active` になっていることを確かめる
 
 ## v\* のタグのルールセット

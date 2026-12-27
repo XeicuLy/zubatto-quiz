@@ -1,0 +1,2 @@
+# どのファイルの変更も、自分の承認なしには main へマージできない（docs/runbooks/branch-protection.md の「main の承認のルールセット」）
+* @XeicuLy

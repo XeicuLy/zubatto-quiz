@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -134,35 +134,5 @@ describe('Dependabot の npm の更新', () => {
     expect(workspace.minimumReleaseAgeExclude).toBeUndefined();
     expect(workspace.minimumReleaseAge).toBeUndefined();
     expect(workspace.trustLockfile).toBeUndefined();
-  });
-});
-
-describe('Dependabot の更新の PR', () => {
-  const workflows = readdirSync(new URL('../../../.github/workflows/', import.meta.url)).filter((name) =>
-    /\.ya?ml$/.test(name),
-  );
-
-  // parse でコメントを落としてから調べる。ci.yaml のコメントのような説明の文で落ちないようにする
-  const mergesAutomatically = (workflowYaml: string) =>
-    /gh pr merge|merge --auto|auto-?merge|fetch-metadata|pulls\/[^"]*\/merge|pulls\.merge/i.test(
-      JSON.stringify(parse(workflowYaml)),
-    );
-
-  it.each([
-    ['コメントに書いただけ', '# fetch-metadata は使わない\non: push', false],
-    ['試しのマージの ref', 'env:\n  REF: refs/pull/1/merge', false],
-    ['gh pr merge', 'run: gh pr merge --auto 1', true],
-    ['merge API', 'run: gh api -X PUT repos/o/r/pulls/1/merge', true],
-    ['式を含む merge API', 'run: gh api -X PUT repos/o/r/pulls/${{ env.PR }}/merge', true],
-    ['github-script', 'script: github.rest.pulls.merge({})', true],
-    ['自動マージの action', 'uses: foo/dependabot-auto-merge@v1', true],
-    ['GraphQL の自動マージ', 'run: gh api graphql -f query="enablePullRequestAutoMerge"', true],
-    ['fetch-metadata', 'uses: dependabot/fetch-metadata@v2', true],
-  ])('%s を見分ける', (_, workflowYaml, expected) => {
-    expect(mergesAutomatically(workflowYaml)).toBe(expected);
-  });
-
-  it.each(workflows)('%s は自動でマージしない', (name) => {
-    expect(mergesAutomatically(repoFile(`.github/workflows/${name}`))).toBe(false);
   });
 });
