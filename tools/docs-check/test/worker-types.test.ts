@@ -1,11 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { read, repoRoot } from './documents';
-
+const repoRoot = new URL('../../../', import.meta.url);
 const cwd = fileURLToPath(repoRoot);
 
 const git = (...args: string[]) => spawnSync('git', args, { cwd, encoding: 'utf8' });
@@ -16,7 +15,8 @@ const workerApps = readdirSync(new URL('apps/', repoRoot))
   .filter((dir) => existsSync(new URL(`${dir}/wrangler.jsonc`, repoRoot)));
 
 const scriptsOf = (dir: string) =>
-  (JSON.parse(read(new URL(`${dir}/package.json`, repoRoot))) as { scripts: Record<string, string> }).scripts;
+  (JSON.parse(readFileSync(new URL(`${dir}/package.json`, repoRoot), 'utf8')) as { scripts: Record<string, string> })
+    .scripts;
 
 // 型のファイルをリポジトリに入れると、wrangler を上げる Dependabot の PR が `wrangler types --check` で毎回落ちる。
 // 入れずに tsc のたびに作るので、古い型のまま確かめることも、手で作り直して push することもない

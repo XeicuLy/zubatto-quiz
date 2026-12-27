@@ -1,6 +1,6 @@
 import { defineProject } from 'vitest/config';
 
-// README と手順書が、リポジトリの今の設定とずれていないかを確かめる
+// 設定と workflow が、リポジトリの今の形とずれていないかを確かめる
 export default defineProject({
   test: {
     name: 'docs',
