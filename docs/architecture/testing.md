@@ -55,7 +55,6 @@ TDD は進め方の1つで、目的ではない。文書と設定には、原則
 - `openapi-routes.test.ts` は、ルートと `openapi.json` の経路（メソッドと path）のずれだけを見る。サーバーを起こさず `app.routes` を読むので、CI で動く。状態コードのずれは見ない。`CONTRACT_ORIGIN` を設定した CI はないので、それは手元の[契約テスト](#契約テスト)で見る
   - `app.routes` には、`.use()` のミドルウェアが `ALL` として、ハンドラーの前のバリデーターが同じ操作のもう1行として入る。そのため `ALL` を除き、重なりをまとめてから比べる。`:id` は `{id}` にそろえる。サブアプリの `'/'` は末尾のスラッシュなしの `/api/question-sets` になる（hono 4.13.16 で 2026-11-13 に確かめた）
   - `openapi.json` は `packages/protocol/schema/` から相対で JSON として import する。Workers の実行環境ではファイルを `readFileSync` で読めないため
-  - 比べる関数そのものも、架空の Hono アプリと `paths` で、両方向のずれを見つけることを確かめている
 
 ## テスト専用のログイン
 
