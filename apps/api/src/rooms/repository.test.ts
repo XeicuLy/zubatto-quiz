@@ -24,7 +24,7 @@ const countOf = (ownerId: string) => db.$count(rooms, eq(rooms.ownerId, ownerId)
 
 const NEW_ROOM = roomIdOf(1_000);
 
-describe('部屋の行を入れるときの、ホストごとの数の上限（所見 A6）', () => {
+describe('部屋の行を入れるときの、ホストごとの数の上限', () => {
   it('上限の1つ手前なら入れて true を返す', async () => {
     await fillRooms('alice', MAX_ROOMS_PER_HOST - 1);
 

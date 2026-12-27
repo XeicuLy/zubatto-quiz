@@ -89,7 +89,7 @@ const readRoom = (roomId: string) =>
     };
   });
 
-describe('部屋の作成（F1・ADR 0002）', () => {
+describe('部屋の作成', () => {
   it('自分の問題セットから部屋を作ると、201 と部屋の ID と参加用の URL を返す', async () => {
     const setId = await createSetAs('alice');
 
@@ -112,7 +112,7 @@ describe('部屋の作成（F1・ADR 0002）', () => {
     });
   });
 
-  it('部屋の ID は推測できない。同じセットから作っても、毎回ちがう64桁の16進になる（S3）', async () => {
+  it('部屋の ID は推測できない。同じセットから作っても、毎回ちがう64桁の16進になる', async () => {
     const setId = await createSetAs('alice');
 
     const roomIds = await Promise.all(
@@ -128,7 +128,7 @@ describe('部屋の作成（F1・ADR 0002）', () => {
     }
   });
 
-  it('作った部屋を、持ち主の行として D1 に残す（ADR 0018）', async () => {
+  it('作った部屋を、持ち主の行として D1 に残す', async () => {
     const setId = await createSetAs('alice');
 
     const roomId = await createRoomIdAs('alice', setId);
@@ -146,7 +146,7 @@ describe('部屋の作成（F1・ADR 0002）', () => {
   });
 });
 
-describe('部屋の一覧（ADR 0018）', () => {
+describe('部屋の一覧', () => {
   it('自分の開いている部屋を、作った新しい順に、部屋の今の状態の要約と参加者の数つきで返す', async () => {
     const setId = await createSetAs('alice');
     const first = await createRoomIdAs('alice', setId);
@@ -167,14 +167,14 @@ describe('部屋の一覧（ADR 0018）', () => {
     expect(await listRoomsAs('alice')).toEqual([]);
   });
 
-  it('ほかのホストの部屋は出さない（S1）', async () => {
+  it('ほかのホストの部屋は出さない', async () => {
     const setId = await createSetAs('alice');
     await createRoomIdAs('alice', setId);
 
     expect(await listRoomsAs('mallory')).toEqual([]);
   });
 
-  it('D1 の行が他人の部屋を指していても、部屋の DO が持ち主を確かめて出さず、その行を消す（S1）', async () => {
+  it('D1 の行が他人の部屋を指していても、部屋の DO が持ち主を確かめて出さず、その行を消す', async () => {
     const setId = await createSetAs('alice');
     const roomId = await createRoomIdAs('alice', setId);
     // owner_id の外部キーを満たすよう、mallory の user の行を作っておく
@@ -199,7 +199,7 @@ describe('部屋の一覧（ADR 0018）', () => {
     expect(await roomRows()).toEqual([{ id: open, ownerId: 'alice' }]);
   });
 
-  it('ほかのホストの終えた部屋の行は、消さない（S1）', async () => {
+  it('ほかのホストの終えた部屋の行は、消さない', async () => {
     const setId = await createSetAs('alice');
     const roomId = await createRoomIdAs('alice', setId);
     await endRoom(roomId);
@@ -241,7 +241,7 @@ describe('部屋の一覧（ADR 0018）', () => {
     expect((await roomRows()).map((row) => row.id)).toContain(oldest);
   });
 
-  it('ログインしていなければ 401 を返す（S1）', async () => {
+  it('ログインしていなければ 401 を返す', async () => {
     const response = await apiRequest('/rooms');
 
     expect(response.status).toBe(401);
@@ -249,7 +249,7 @@ describe('部屋の一覧（ADR 0018）', () => {
   });
 });
 
-describe('ホストごとの部屋の数の上限（所見 A6）', () => {
+describe('ホストごとの部屋の数の上限', () => {
   /** alice の部屋を count 個作り、作った順の部屋の ID を返す */
   async function fillAliceRooms(setId: string, count: number): Promise<string[]> {
     const roomIds: string[] = [];
@@ -343,7 +343,7 @@ describe('ホストごとの部屋の数の上限（所見 A6）', () => {
     expect(contents.filter(({ room, questions }) => room.length + questions.length > 0)).toHaveLength(1);
   });
 
-  it('数えるのはホストごと。ほかのホストが上限でも、自分は作れる（S1）', async () => {
+  it('数えるのはホストごと。ほかのホストが上限でも、自分は作れる', async () => {
     await fillAliceRooms(await createSetAs('alice'), MAX_ROOMS_PER_HOST);
     const setId = await createSetAs('mallory');
 
@@ -353,7 +353,7 @@ describe('ホストごとの部屋の数の上限（所見 A6）', () => {
   });
 });
 
-describe('作ったあとの問題セットの編集（F7・ADR 0002）', () => {
+describe('作ったあとの問題セットの編集', () => {
   it('元の問題セットを編集しても消しても、部屋の問題は変わらない。部屋は D1 を読みに行かない', async () => {
     const setId = await createSetAs('alice');
     const { roomId } = await (await createRoomAs('alice', { questionSetId: setId })).json<CreateRoomResponse>();
@@ -373,7 +373,7 @@ describe('作ったあとの問題セットの編集（F7・ADR 0002）', () => 
 });
 
 describe('作れない要求', () => {
-  it('ログインしていなければ 401 を返す（S1）', async () => {
+  it('ログインしていなければ 401 を返す', async () => {
     // 同じオリジンの画面からの要求にして、全体の守り（Origin の確認）ではなく requireHost で止まることを見る
     const response = await apiRequest('/rooms', {
       method: 'POST',
@@ -385,7 +385,7 @@ describe('作れない要求', () => {
     expect(await response.json()).toEqual({ error: 'unauthorized' });
   });
 
-  it('他人のセットからは作れず、ないセットと同じ 404 を返す（S1・ADR 0002）', async () => {
+  it('他人のセットからは作れず、ないセットと同じ 404 を返す', async () => {
     const aliceSetId = await createSetAs('alice');
 
     const others = await createRoomAs('mallory', { questionSetId: aliceSetId });
@@ -407,7 +407,7 @@ describe('作れない要求', () => {
     expect(await response.json()).toEqual({ error: 'invalid_request' });
   });
 
-  it('別のオリジンからのフォームの形の要求は、ログイン Cookie が付いていても 403 を返す（ADR 0003）', async () => {
+  it('別のオリジンからのフォームの形の要求は、ログイン Cookie が付いていても 403 を返す', async () => {
     const setId = await createSetAs('alice');
     const headers = await loginAs('alice');
     headers.set('content-type', 'text/plain');

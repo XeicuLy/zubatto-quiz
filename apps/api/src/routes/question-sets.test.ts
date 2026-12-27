@@ -39,7 +39,7 @@ const input = {
 
 const SOME_ID = '00000000-0000-4000-8000-000000000000';
 
-describe('ログインしていない人（S1）', () => {
+describe('ログインしていない人', () => {
   it.each([
     ['GET', ''],
     ['POST', ''],
@@ -65,7 +65,7 @@ describe('ログインしていない人（S1）', () => {
   });
 });
 
-describe('保存したセットを取り出して再び使う（F7）', () => {
+describe('保存したセットを取り出して再び使う', () => {
   it('作ったセットを、一覧と取得で取り出せる', async () => {
     const id = await createAs('alice', input);
 
@@ -100,7 +100,7 @@ describe('保存したセットを取り出して再び使う（F7）', () => {
   });
 });
 
-describe('他人のセット（S1・ADR 0002）', () => {
+describe('他人のセット', () => {
   it('一覧には自分のセットだけが出る', async () => {
     await createAs('alice', input);
 
@@ -126,7 +126,7 @@ describe('他人のセット（S1・ADR 0002）', () => {
   });
 });
 
-describe('ホストごとの問題セットの数の上限（所見 A6）', () => {
+describe('ホストごとの問題セットの数の上限', () => {
   /** alice のセットを上限まで直に入れる。D1 の値の上限（1文に100個）に収まるよう、20行ずつに分ける */
   async function fillAliceToLimit() {
     const rows = Array.from({ length: MAX_QUESTION_SETS_PER_HOST }, (_, i) => ({
@@ -161,7 +161,7 @@ describe('ホストごとの問題セットの数の上限（所見 A6）', () =
   });
 });
 
-describe('入力の検査（F4・F9）', () => {
+describe('入力の検査', () => {
   const question = input.questions[0];
   const invalidInputs = [
     ['選択肢が1つ', { ...question, choices: ['寿司'], correctIndex: 0 }],
@@ -197,7 +197,7 @@ describe('入力の検査（F4・F9）', () => {
     expect(DEFAULT_LIMIT_MS).toBe(10_000);
   });
 
-  it('選択肢のコメントは、取得の応答でもそのまま返る（F20）', async () => {
+  it('選択肢のコメントは、取得の応答でもそのまま返る', async () => {
     const withComments = { ...input, questions: [{ ...question, choiceComments: ['', '先週も食べていた', ''] }] };
 
     const id = await createAs('alice', withComments);
@@ -216,7 +216,7 @@ describe('入力の検査（F4・F9）', () => {
   });
 });
 
-describe('別のオリジンからのフォームの形の要求（S1・ADR 0003）', () => {
+describe('別のオリジンからのフォームの形の要求', () => {
   // HTML のフォームが送れる Content-Type。JSON の要求は別のオリジンから送るとプリフライトが要り、CORS を許さないので届かない
   const formContentTypes = [
     ['application/x-www-form-urlencoded', 'title=x'],

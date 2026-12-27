@@ -17,7 +17,7 @@ import {
 // vitest-plugin はテストごとには D1 を戻さないので、テストの前に空にする（user を消すと問題セットと問題も消える）
 const db = createDb(env.DB);
 
-// 2人のホスト。alice が自分のセットを扱い、mallory が alice のセットに手を出そうとする（S1・ADR 0002）
+// 2人のホスト。alice が自分のセットを扱い、mallory が alice のセットに手を出そうとする
 beforeEach(async () => {
   await db.delete(user);
   await db.insert(user).values([
@@ -72,7 +72,7 @@ describe('createQuestionSet と getQuestionSet', () => {
     expect(await getQuestionSet(db, { ownerId: 'alice', setId: id })).toMatchObject({ id, ...reversed });
   });
 
-  it('問題ごとに D1 の id が付く。部屋の DO はこの id を questionId にする（ADR 0002）', async () => {
+  it('問題ごとに D1 の id が付く。部屋の DO はこの id を questionId にする', async () => {
     const id = await createOwned('alice');
 
     const set = await getQuestionSet(db, { ownerId: 'alice', setId: id });
@@ -87,7 +87,7 @@ describe('createQuestionSet と getQuestionSet', () => {
   });
 });
 
-describe('選択肢のコメント（F20）', () => {
+describe('選択肢のコメント', () => {
   const question = { text: '社長の好物は？', choices: ['寿司', '焼肉', 'カレー'], correctIndex: 2, limitMs: 10_000 };
   const withComments = (choiceComments?: string[]): QuestionSet => ({
     title: 'コメントつきクイズ',
@@ -199,7 +199,7 @@ describe('updateQuestionSet', () => {
   });
 });
 
-describe('ホストごとの問題セットの数の上限（所見 A6）', () => {
+describe('ホストごとの問題セットの数の上限', () => {
   /** ownerId のセットを count 個、問題なしで直に入れる。D1 の値の上限（1文に100個）に収まるよう、20行ずつに分ける */
   async function fillSets(ownerId: string, count: number) {
     const rows = Array.from({ length: count }, (_, i) => ({ ownerId, title: `埋めるセット${i + 1}` }));
@@ -295,7 +295,7 @@ describe('deleteQuestionSet', () => {
   });
 });
 
-describe('他人の問題セット（S1・ADR 0002）', () => {
+describe('他人の問題セット', () => {
   let aliceSetId: string;
 
   beforeEach(async () => {
@@ -324,7 +324,7 @@ describe('他人の問題セット（S1・ADR 0002）', () => {
   });
 });
 
-describe('ownerId の型（ADR 0002）', () => {
+describe('ownerId の型', () => {
   it('どの関数も、ownerId を渡さないと型エラーになる', () => {
     // 呼び出さず、型だけを確かめる。pnpm run tsc はテストのファイルも検査するので、型エラーが出なくなると
     // 「使われていない @ts-expect-error」で CI が落ちる
