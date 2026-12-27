@@ -15,14 +15,15 @@
 ### ルールセットが JSON と同じか
 
 ```sh
-for name in main release-tags; do
-  case "$name" in main) file=main-ruleset.json ;; *) file=release-tag-ruleset.json ;; esac
+gh api repos/XeicuLy/zubatto-quiz/rulesets --jq '.[].name'
+for pair in main:main-ruleset.json main-review:main-review-ruleset.json release-tags:release-tag-ruleset.json; do
+  name=${pair%%:*} file=${pair#*:}
   id=$(gh api repos/XeicuLy/zubatto-quiz/rulesets --jq ".[] | select(.name == \"$name\") | .id")
   diff <(gh api "repos/XeicuLy/zubatto-quiz/rulesets/$id" | jq -S '{name, target, enforcement, conditions, rules, bypass_actors}') <(jq -S . "docs/runbooks/$file") && echo "$name: 同じ"
 done
 ```
 
-**こう出れば正しい**: `main: 同じ` と `release-tags: 同じ` の2行だけ。差が出たら、`<` の行が GitHub、`>` の行が JSON。直し方は [branch-protection.md の「設定を変える」](branch-protection.md#設定を変える)。
+**こう出れば正しい**: はじめに `main`・`main-review`・`release-tags` の3つの名前だけが並び、続けて `main: 同じ`・`main-review: 同じ`・`release-tags: 同じ` の3行が出る。差が出たら、`<` の行が GitHub、`>` の行が JSON。直し方は [branch-protection.md の「設定を変える」](branch-protection.md#設定を変える)。
 
 ### Environment
 

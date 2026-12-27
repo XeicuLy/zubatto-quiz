@@ -92,7 +92,7 @@ make loadtest       # O2 のボット（先に make e2e-serve と、環境変数
 6. GitHub Actions のデプロイの workflow を、最新の `v*` タグの上で動かす（[deploy.md](docs/runbooks/deploy.md#出し直す前の版に戻す)）。マイグレーション → API の Worker → 画面の Worker の順に行われ、新しい版は作らない。最新のタグが v1.3.0 までなら、そのタグの deploy.yaml の `target` に `all` を選ぶ（既定の `web` では API の Worker が作られない）。手元からはデプロイしない（ADR 0005）
 7. 本番の D1 の許可リストに自分を入れる（[host-allowlist.md](docs/runbooks/host-allowlist.md)）
 8. 本番の URL の `/login` から GitHub でログインし、最終ランキングまで通せることを確かめる（[deploy.md](docs/runbooks/deploy.md#デプロイのあとに確かめる)）
-9. リポジトリを作り直したときは、main のルールセットも作り直す（[branch-protection.md](docs/runbooks/branch-protection.md)）。`v*` のタグのルールセットは、App ID が要るので 10 で作る
+9. リポジトリを作り直したときは、main の2つのルールセットも作り直す（[branch-protection.md](docs/runbooks/branch-protection.md)）。`v*` のタグのルールセットは、App ID が要るので 10 で作る
 10. リポジトリを作り直したときは、リリースの GitHub App と Environment `release`、squash だけのマージの設定、`v*` のタグのルールセットも用意し直す（[release.md](docs/runbooks/release.md#はじめに一度だけ用意するもの)）。production に `v*` のタグを許すのは、タグのルールセットを作ったあと
 
 本番の最中は、何もデプロイしない。API の Worker をデプロイすると、部屋の WebSocket がすべて切れることがある（ADR 0006）。デプロイはいつも全体を出すので、画面だけを出す道もない（ADR 0012）。
