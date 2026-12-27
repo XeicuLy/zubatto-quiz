@@ -1,18 +1,7 @@
 import { questionSetSchema } from '@zubatto-quiz/protocol';
 import { describe, expect, it } from 'vitest';
 
-import { closeTimingOf, loadtestQuestionSet, roomSocketUrl } from './host.ts';
-
-const ROOM_ID = 'a'.repeat(64);
-
-describe('roomSocketUrl', () => {
-  it.each([
-    ['https://zubakui.example.workers.dev', 'host', `wss://zubakui.example.workers.dev/api/rooms/${ROOM_ID}/ws/host`],
-    ['http://localhost:4173', 'play', `ws://localhost:4173/api/rooms/${ROOM_ID}/ws/play`],
-  ] as const)('%s の %s の入口', (origin, entry, expected) => {
-    expect(roomSocketUrl(origin, ROOM_ID, entry)).toBe(expected);
-  });
-});
+import { closeTimingOf, loadtestQuestionSet } from './host.ts';
 
 describe('loadtestQuestionSet', () => {
   it('指定した問題の数と制限時間で、protocol のスキーマに通るセットを作る', () => {

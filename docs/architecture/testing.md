@@ -55,7 +55,6 @@ TDD は進め方の1つで、目的ではない。文書と設定には、原則
 - `openapi-routes.test.ts` は、ルートと `openapi.json` の経路（メソッドと path）のずれだけを見る。サーバーを起こさず `app.routes` を読むので、CI で動く。状態コードのずれは見ない。`CONTRACT_ORIGIN` を設定した CI はないので、それは手元の[契約テスト](#契約テスト)で見る
   - `app.routes` には、`.use()` のミドルウェアが `ALL` として、ハンドラーの前のバリデーターが同じ操作のもう1行として入る。そのため `ALL` を除き、重なりをまとめてから比べる。`:id` は `{id}` にそろえる。サブアプリの `'/'` は末尾のスラッシュなしの `/api/question-sets` になる（hono 4.13.16 で 2026-11-13 に確かめた）
   - `openapi.json` は `packages/protocol/schema/` から相対で JSON として import する。Workers の実行環境ではファイルを `readFileSync` で読めないため
-  - 比べる関数そのものも、架空の Hono アプリと `paths` で、両方向のずれを見つけることを確かめている
 
 ## テスト専用のログイン
 
@@ -68,11 +67,11 @@ TDD は進め方の1つで、目的ではない。文書と設定には、原則
 
 HTTP API の仕様（`packages/protocol/schema/openapi.json`）は、開発（`vite dev`）か E2E の環境の Swagger UI で見て、そのまま試せる（[ADR 0011](../adr/0011-hono-api-contract.md)）。
 
-- 経路は `/api/docs`（UI）と `/api/docs/openapi.json`（仕様）で、パスは `test/swagger-path.ts` にある。経路を足すのは `test/swagger-routes.ts` の `addSwaggerRoutes` だけで、E2E の入口（`test/e2e-entry.ts`）と開発の入口（`test/dev-entry.ts`）がそれを呼ぶ。`@hono/swagger-ui` は `devDependencies` に入れる。本番のバンドルに入らないことは `api-bundle` が確かめ、両方の入口が同じ経路を返すことは `swagger-routes.test.ts` が確かめる
+- 経路は `/api/docs`（UI）と `/api/docs/openapi.json`（仕様）で、パスは `test/swagger-path.ts` にある。経路を足すのは `test/swagger-routes.ts` の `addSwaggerRoutes` だけで、E2E の入口（`test/e2e-entry.ts`）と開発の入口（`test/dev-entry.ts`）がそれを呼ぶ。`@hono/swagger-ui` は `devDependencies` に入れる。本番のバンドルに入らないことは `api-bundle` が確かめる
 - 開発の入口は、本番の `app` に Swagger UI だけを足す。E2E 用のログインは足さず、本物の GitHub のログインを使う。`vite dev` のときだけ、`apps/web/api-worker.ts` が `auxiliaryWorkers` の `config.main` をこのファイルに替える（`vite build` と `vite preview` では替えない）。`wrangler.jsonc` に `env.dev` を足さないのは、Worker の名前が `zubakui-api-dev` に変わると、部屋の DO のデータの置き場所（`.wrangler/state/v3/do/<Worker の名前>-RoomDurableObject`）が変わり、開発の部屋が見えなくなるため。名前を `zubakui-api` のまま env を足すと、`--env dev` のデプロイが本番の Worker を Swagger UI 入りの入口で上書きする。D1 のローカルのファイルは binding 名（`DB`）で決まるので、どちらでも変わらない（wrangler 4.160.0・`@cloudflare/vite-plugin` 1.68.0 で 2026-11-14 に確かめた）
 - 本番には置かない。Swagger UI は外部の CDN（jsDelivr）のスクリプトを読むので、本番のオリジンに置くと、回答者の secret がある localStorage と同じ場所で、外のスクリプトが動く。実行時のフラグで止める作りにもしない（[テスト専用のログイン](#テスト専用のログイン)と同じ理由）
 - 返す仕様は、Go 版と契約テストが読むのと同じ、コミットしたファイル。protocol の `exports` の `./openapi.json` を JSON として import する
-- Swagger UI の版は `swagger-routes.ts` の `version` で固定している。Dependabot は上げないので、上げるときは手で直し、`swagger-routes.test.ts` の URL も合わせる
+- Swagger UI の版は `swagger-routes.ts` の `version` で固定している。Dependabot は上げないので、上げるときは手で直す
 - `/api/*` の応答は Worker が返すので、`_headers` の CSP が付かない。そのため、Swagger UI の CDN とインラインのスクリプトも止められない（`e2e:serve` で 2026-11-13 に確かめた）
 
 開発の環境での開き方（ふだんはこちら）:

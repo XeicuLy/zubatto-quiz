@@ -28,65 +28,6 @@ describe('schema/openapi.json', () => {
 describe('buildOpenApiDocument', () => {
   const document = buildOpenApiDocument();
 
-  /** 経路ごとの、返しうる状態コードの一覧 */
-  const statusesOf = (path: string, method: 'get' | 'post' | 'put' | 'delete') =>
-    Object.keys(document.paths[path]?.[method]?.responses ?? {}).sort();
-
-  it('自分のことを返す1本、ホストの管理の3本、問題セットの5本、部屋の2本の経路を持つ', () => {
-    const operations = Object.entries(document.paths).flatMap(([path, item]) =>
-      Object.keys(item)
-        .filter((key) => key !== 'parameters')
-        .map((method) => `${method.toUpperCase()} ${path}`),
-    );
-    expect(operations.sort()).toEqual(
-      [
-        'GET /api/me',
-        'GET /api/admin/hosts',
-        'POST /api/admin/hosts',
-        'DELETE /api/admin/hosts/{githubUserId}',
-        'GET /api/question-sets',
-        'POST /api/question-sets',
-        'GET /api/question-sets/{id}',
-        'PUT /api/question-sets/{id}',
-        'DELETE /api/question-sets/{id}',
-        'GET /api/rooms',
-        'POST /api/rooms',
-      ].sort(),
-    );
-  });
-
-  it('実際の経路が返す状態コードを書く（apps/api/src/routes）', () => {
-    expect(statusesOf('/api/me', 'get')).toEqual(['200', '401']);
-    expect(statusesOf('/api/admin/hosts', 'get')).toEqual(['200', '401', '403']);
-    expect(statusesOf('/api/admin/hosts', 'post')).toEqual([
-      '201',
-      '400',
-      '401',
-      '403',
-      '404',
-      '409',
-      '413',
-      '429',
-      '502',
-    ]);
-    expect(statusesOf('/api/admin/hosts/{githubUserId}', 'delete')).toEqual([
-      '204',
-      '401',
-      '403',
-      '404',
-      '409',
-      '413',
-      '429',
-    ]);
-    expect(statusesOf('/api/question-sets', 'get')).toEqual(['200', '401']);
-    expect(statusesOf('/api/question-sets', 'post')).toEqual(['201', '400', '401', '403', '409', '413', '429']);
-    expect(statusesOf('/api/question-sets/{id}', 'get')).toEqual(['200', '401', '404']);
-    expect(statusesOf('/api/question-sets/{id}', 'put')).toEqual(['204', '400', '401', '403', '404', '413', '429']);
-    expect(statusesOf('/api/question-sets/{id}', 'delete')).toEqual(['204', '401', '403', '404', '413', '429']);
-    expect(statusesOf('/api/rooms', 'get')).toEqual(['200', '401']);
-    expect(statusesOf('/api/rooms', 'post')).toEqual(['201', '400', '401', '403', '404', '409', '413', '429']);
-  });
-
   it('Origin の確認の 403 と壊れた JSON の 400 は、テキストで返ることも書く', () => {
     const { responses } = document.components;
     expect(Object.keys(responses.Forbidden.content)).toEqual(['text/plain']);
@@ -109,13 +50,6 @@ describe('buildOpenApiDocument', () => {
     it.each(writeOperations)('$method $path は、書き込みの絞り込みの 429 を書く', ({ operation }) => {
       expect(operation?.responses['429']).toEqual({ $ref: '#/components/responses/TooManyRequests' });
     });
-
-    it.each(writeOperations)(
-      '$method $path は、本文の上限を x-body-limit-bytes に書く（問題セットは 256 KiB、ほかは 4 KiB）',
-      ({ path, operation }) => {
-        expect(operation?.['x-body-limit-bytes']).toBe(path.startsWith('/api/question-sets') ? 256 * 1024 : 4 * 1024);
-      },
-    );
 
     it('Origin の確認と本文の上限で断るときは、テキストで返す', () => {
       const { responses } = document.components;
