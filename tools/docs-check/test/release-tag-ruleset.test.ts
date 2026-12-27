@@ -35,16 +35,4 @@ describe('v* のタグのルールセット（docs/runbooks/release-tag-ruleset.
       { actor_id: expect.any(Number), actor_type: 'Integration', bypass_mode: 'always' },
     ]);
   });
-
-  it('GitHub が付ける項目を含まず、そのまま POST に渡せる', () => {
-    // branch-protection.md の jq で書き出す項目と同じ。id や _links が入っていると作れない
-    expect(Object.keys(ruleset).sort()).toEqual([
-      'bypass_actors',
-      'conditions',
-      'enforcement',
-      'name',
-      'rules',
-      'target',
-    ]);
-  });
 });

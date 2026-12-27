@@ -28,7 +28,6 @@ TDD は進め方の1つで、目的ではない。文書と設定には、原則
   ```
 
   - 前は生成したファイルをコミットし、`wrangler types --check` で古くないかを確かめていた。`--check` は workerd の版まで比べるので、wrangler を上げる Dependabot の PR が毎回落ち、手で作り直して push すると Dependabot の自動の rebase が止まっていた（2026-11-28 にやめた）。Cloudflare の文書も、コミットするかは任意としている（[TypeScript の文書](https://developers.cloudflare.com/workers/languages/typescript/#generate-types)で、2026-11-28 に確かめた）
-  - `tools/docs-check/test/worker-types.test.ts` が、`tsc` のスクリプトの先頭、`.gitignore`、git が追跡していないことを確かめる
 
 - D1 のマイグレーションの当て方と、テストの間で D1 を空にする方法は、[backend.md の「D1 のスキーマ」](backend.md#d1-のスキーマ)にある
 - 見えない文字は、ソースにエスケープで書く（`'\u200D'`、`'\u3000'`）。Claude Code の Write ツールは、中身の `\u` のエスケープを文字そのものに変えてしまう。そういうファイルはスクリプトで書くか、書いたあとで確かめる

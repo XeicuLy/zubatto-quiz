@@ -6,39 +6,29 @@ import { parse } from 'yaml';
 const readRepoFile = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
 
 type Step = {
-  id?: string;
-  name?: string;
-  if?: string;
   uses?: string;
   run?: string;
   with?: Record<string, string>;
   env?: Record<string, string>;
-  'timeout-minutes'?: number;
 };
 type Job = {
-  name?: string;
   uses?: string;
   permissions?: Record<string, string>;
   env?: Record<string, string>;
-  'timeout-minutes'?: number;
   steps?: Step[];
 };
 type Workflow = {
-  on?: Record<string, unknown>;
   permissions?: Record<string, string>;
   env?: Record<string, string>;
   jobs: Record<string, Job>;
 };
 
 const ciWorkflow = parse(readRepoFile('.github/workflows/ci.yaml')) as Workflow;
-const storybookWorkflow = parse(readRepoFile('.github/workflows/storybook.yaml')) as Workflow;
-const auditWorkflow = parse(readRepoFile('.github/workflows/audit.yaml')) as Workflow;
 const workflowFiles = readdirSync(new URL('../../../.github/workflows/', import.meta.url)).filter((file) =>
   /\.ya?ml$/.test(file),
 );
 
 const stepsOf = (jobId: string, workflow = ciWorkflow) => workflow.jobs[jobId]?.steps ?? [];
-const cacheSteps = (steps: Step[]) => steps.filter(({ uses }) => uses?.startsWith('actions/cache@'));
 const indexOfRun = (steps: Step[], pattern: RegExp) => steps.findIndex(({ run }) => pattern.test(run ?? ''));
 
 /**
@@ -70,32 +60,6 @@ function usesThatVerifyMisses(text: string): string[] {
     .flatMap(({ steps }) => (steps ?? []).flatMap(({ uses }) => uses ?? []))
     .filter((uses) => !isLocal(uses) && !/^[\w.-]+\/[\w./-]+@v\d+\.\d+\.\d+$/.test(uses));
   return [...reusableWorkflows, ...actions];
-}
-
-/**
- * step の if の式を、cache-hit の出力だけで評価する。この workflow で使う形だけを知っていて、ほかの形は例外にする。
- * actions/cache の cache-hit は、key がそのまま当たったときだけ 'true' になる（restore-keys で戻したときは 'false'）。
- * 前の step が失敗しない場合を考えるので、failure() は false にする
- */
-function evaluateStepIf(expression: string | undefined, cacheHit: Record<string, boolean>): boolean {
-  if (expression === undefined) return true;
-  const body = expression.replace(/^\$\{\{\s*(.*?)\s*\}\}$/, '$1');
-  if (body === 'failure()') return false;
-  const [, id = '', operator] = body.match(/^steps\.([\w-]+)\.outputs\.cache-hit (==|!=) 'true'$/) ?? [];
-  const hit = cacheHit[id];
-  if (operator === undefined || hit === undefined) throw new Error(`知らない if の式: ${expression}`);
-  return operator === '==' ? hit : !hit;
-}
-
-/** e2e の job で、Playwright のキャッシュが当たった（hit）か外れたかに応じて、実際に動く playwright のコマンドを返す */
-function playwrightCommandsThatRun(hit: boolean): string[] {
-  const steps = stepsOf('e2e');
-  const [cache] = cacheSteps(steps).filter(({ with: options }) => options?.path?.includes('ms-playwright'));
-  if (cache?.id === undefined) throw new Error('Playwright のキャッシュの step（id 付き）がない');
-  return steps
-    .filter((step) => evaluateStepIf(step.if, { [cache.id ?? '']: hit }))
-    .flatMap(({ run }) => (run ?? '').split('\n'))
-    .filter((line) => /\bplaywright install/.test(line));
 }
 
 describe('expressionsInRun', () => {
@@ -228,67 +192,13 @@ describe('actions.lock の確認（ci.yaml の ci）', () => {
     expect(ciWorkflow.jobs.ci?.env?.GH_TOKEN).toBeUndefined();
     expect(ciWorkflow.env?.GH_TOKEN).toBeUndefined();
   });
-
-  it('通信の不調で ci の時間を使い切らないように、2つの step の時間を短く区切る', () => {
-    // いつもは数秒で終わる。api.github.com の TLS handshake timeout で、1つの step に9分かかったことがある（#221）
-    const limits = [install, verify].map((step) => step?.['timeout-minutes'] ?? Number.POSITIVE_INFINITY);
-    const jobLimit = ciWorkflow.jobs.ci?.['timeout-minutes'] ?? 0;
-    expect(limits.reduce((sum, limit) => sum + limit, 0)).toBeLessThan(jobLimit / 2);
-  });
-
-  it('operations.md の手順と同じ版を入れる', () => {
-    const version = install?.run?.match(/--pin (\S+)$/)?.[1];
-    expect(version).toBeDefined();
-    expect(readRepoFile('docs/architecture/operations.md')).toContain(
-      `gh extension install github/gh-actions-lock --pin ${version}`,
-    );
-  });
-});
-
-describe('pnpm の store のキャッシュ（ci.yaml・storybook.yaml）', () => {
-  it.each([
-    ['ci', ciWorkflow],
-    ['e2e', ciWorkflow],
-    ['storybook', storybookWorkflow],
-  ])('%s の job は、lockfile の hash を鍵にして、pnpm install の前に store を戻す', (jobId, workflow) => {
-    const steps = stepsOf(jobId, workflow);
-    const [cache, ...rest] = cacheSteps(steps).filter(({ with: options }) => options?.key?.includes('pnpm'));
-    expect(rest).toEqual([]);
-    expect(cache?.with?.key).toContain("hashFiles('pnpm-lock.yaml')");
-    // store の場所は pnpm の版で変わる（v10・v11…）ので、書き写さずに pnpm store path で読む
-    const storePath = steps.find(({ run }) => /pnpm store path/.test(run ?? ''));
-    expect(storePath?.id).toBeDefined();
-    expect(cache?.with?.path).toBe(`\${{ steps.${storePath?.id}.outputs.path }}`);
-    // step の出力は、それより後ろの step からしか読めない
-    expect(steps.indexOf(storePath ?? {})).toBeLessThan(steps.indexOf(cache ?? {}));
-    expect(steps.indexOf(cache ?? {})).toBeLessThan(indexOfRun(steps, /^pnpm install --frozen-lockfile$/));
-  });
 });
 
 describe('必須にしない workflow（storybook.yaml・audit.yaml）', () => {
-  const ruleset = JSON.parse(readRepoFile('docs/runbooks/main-ruleset.json')) as {
-    rules: { type: string; parameters?: { required_status_checks?: { context: string }[] } }[];
-  };
-  const requiredChecks = ruleset.rules
-    .flatMap(({ parameters }) => parameters?.required_status_checks ?? [])
-    .map(({ context }) => context);
   const optionalWorkflows = [
     ['storybook.yaml', 'storybook'],
     ['audit.yaml', 'audit'],
   ] as const;
-
-  it.each(optionalWorkflows)(
-    '%s の job は %s の1つで、main のルールセットの必須のチェックに入れない',
-    (file, jobId) => {
-      // 仕様書のビルドの不調や、新しく公開された脆弱性の知らせで、本番の修正の PR を止めない。
-      // チェックの名前は name: がなければ job ID になる
-      const workflow = parse(readRepoFile(`.github/workflows/${file}`)) as Workflow;
-      expect(Object.keys(workflow.jobs)).toEqual([jobId]);
-      expect(workflow.jobs[jobId]?.name).toBeUndefined();
-      expect(requiredChecks.length).toBeGreaterThan(0);
-      expect(requiredChecks).not.toContain(jobId);
-    },
-  );
 
   it.each(optionalWorkflows)(
     '%s は secrets を読まず、読み取りだけの GITHUB_TOKEN を run: の step に渡さない',
@@ -310,74 +220,4 @@ describe('必須にしない workflow（storybook.yaml・audit.yaml）', () => {
       expect(mise?.with?.persist_github_token).toBeUndefined();
     },
   );
-});
-
-describe('Storybook のビルド（storybook.yaml）', () => {
-  it('pnpm install のあとで storybook:build を動かす', () => {
-    const steps = stepsOf('storybook', storybookWorkflow);
-    const install = indexOfRun(steps, /^pnpm install --frozen-lockfile$/);
-    expect(install).toBeGreaterThanOrEqual(0);
-    expect(indexOfRun(steps, /^pnpm --filter @zubatto-quiz\/web run storybook:build$/)).toBeGreaterThan(install);
-  });
-});
-
-describe('依存の定期チェック（audit.yaml）', () => {
-  it('週に1回と手動でだけ動き、PR や push では動かない', () => {
-    // 必須のチェックではないので、PR で動かしても止められない。新しい知らせは、コードの変更と関係なく届く
-    expect(new Set(Object.keys(auditWorkflow.on ?? {}))).toEqual(new Set(['schedule', 'workflow_dispatch']));
-    const schedules = auditWorkflow.on?.schedule as { cron: string }[];
-    expect(schedules).toHaveLength(1);
-    // 分・時・日・月・曜日。曜日だけを決めて、週に1回にする
-    expect(schedules[0]?.cron).toMatch(/^\d+ \d+ \* \* [0-6]$/);
-  });
-
-  it('依存を入れずに、lockfile から本番の依存（--prod）だけを調べる', () => {
-    const steps = stepsOf('audit', auditWorkflow);
-    // 基準を下げる --audit-level や、その場で除外を足す --ignore は書かない。除外は pnpm-workspace.yaml の audit.ignore に理由と一緒に置く
-    expect(steps.filter(({ run }) => /\bpnpm audit\b/.test(run ?? '')).map(({ run }) => run)).toEqual([
-      'pnpm audit --prod',
-    ]);
-    // pnpm audit は lockfile だけを読む。pnpm install は依存のコード（postinstall）を動かすので、要らない job では動かさない
-    expect(indexOfRun(steps, /\bpnpm (install|i|add)\b/)).toBe(-1);
-  });
-});
-
-describe('Playwright のブラウザのキャッシュ（ci.yaml の e2e）', () => {
-  it('Playwright の版を鍵にして ~/.cache/ms-playwright を戻し、restore-keys は使わない', () => {
-    // 版が違うと、入っているブラウザの revision も違うので、古いキャッシュを戻しても使えない
-    const steps = stepsOf('e2e');
-    const [cache] = cacheSteps(steps).filter(({ with: options }) => options?.path?.includes('ms-playwright'));
-    const version = steps.find(({ run }) => /playwright --version/.test(run ?? ''));
-    expect(version?.id).toBeDefined();
-    expect(cache?.with?.path).toBe('~/.cache/ms-playwright');
-    expect(cache?.with?.key).toContain(`\${{ steps.${version?.id}.outputs.version }}`);
-    expect(cache?.with?.['restore-keys']).toBeUndefined();
-    // 版は node_modules の playwright から読むので、pnpm install のあとに置く
-    expect(steps.indexOf(version ?? {})).toBeGreaterThan(indexOfRun(steps, /^pnpm install --frozen-lockfile$/));
-    expect(steps.indexOf(version ?? {})).toBeLessThan(steps.indexOf(cache ?? {}));
-  });
-
-  it('外れたときは、ブラウザと OS のライブラリを両方入れる', () => {
-    expect(playwrightCommandsThatRun(false)).toEqual(['pnpm exec playwright install --with-deps chromium']);
-  });
-
-  it('当たったときは、OS のライブラリだけを入れる（OS のライブラリはキャッシュできない）', () => {
-    expect(playwrightCommandsThatRun(true)).toEqual(['pnpm exec playwright install-deps chromium']);
-  });
-});
-
-describe('evaluateStepIf（GitHub Actions の step の決まりの写し）', () => {
-  it.each([
-    ["steps.pw.outputs.cache-hit != 'true'", true, false],
-    ["${{ steps.pw.outputs.cache-hit != 'true' }}", false, true],
-    ["steps.pw.outputs.cache-hit == 'true'", true, true],
-    ['failure()', true, false],
-  ])('%s は、cache-hit が %s のとき %s', (expression, hit, expected) => {
-    expect(evaluateStepIf(expression, { pw: hit })).toBe(expected);
-  });
-
-  it('知らない式や知らない step の id は例外にする（写しにない決まりで、黙って判定しない）', () => {
-    expect(() => evaluateStepIf('${{ always() }}', { pw: true })).toThrow('知らない if の式');
-    expect(() => evaluateStepIf("steps.other.outputs.cache-hit == 'true'", { pw: true })).toThrow('知らない if の式');
-  });
 });

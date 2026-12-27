@@ -29,9 +29,9 @@ openssl rand -base64 32
 cp apps/api/.dev.vars.example apps/api/.dev.vars
 ```
 
-- `.dev.vars` は `.gitignore` に入っている。`.dev.vars.example` だけは名前のひな形としてコミットするので、本物の値を書かない。値が入っていると `tools/docs-check` のテストが落ちる
+- `.dev.vars` は `.gitignore` に入っている。`.dev.vars.example` だけは名前のひな形としてコミットするので、本物の値を書かない。テストは止めないので、コミットの前に差分を見る
 - `.dev.vars` があると、wrangler はそこからだけ値を探す。1つでも欠けていると `vite dev` でログインできない
-- `wrangler.jsonc` の `secrets.required` に名前を足したら、`.dev.vars.example` にも足す。そろっていないと `tools/docs-check` のテストが落ちる
+- `wrangler.jsonc` の `secrets.required` に名前を足したら、`.dev.vars.example` にも足す。足し忘れると、ひな形から作った `.dev.vars` では `vite dev` でログインできない
 
 ## 本番: wrangler secret put
 

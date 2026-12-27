@@ -1,4 +1,4 @@
-# 約束は tools/docs-check/test/dependabot.test.ts で固定する。理由は docs/architecture/operations.md の「Dependabot での更新」にある
+# 値を変える前に、理由を docs/architecture/operations.md の「Dependabot での更新」で読む。テストでは確かめていない
 version: 2
 updates:
   # lock に載っている workflow なら、actions.lock も同じ PR で更新される。ここに設定は要らない

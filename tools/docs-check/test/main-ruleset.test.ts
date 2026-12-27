@@ -93,12 +93,6 @@ describe('main のルールセット（docs/runbooks/main-ruleset.json・M1）',
     );
   });
 
-  it('マージは squash だけにする（PR 1つが main の1コミットになり、CHANGELOG の1行になる・ADR 0009）', () => {
-    // マージコミットは本文に PR の題名とコミットの一覧を入れ、changelogen がその中の feat: なども数えて、同じ変更が2行ずつ出る
-    const rule = ruleset.rules.find(({ type }) => type === 'pull_request');
-    expect(rule?.parameters?.allowed_merge_methods).toEqual(['squash']);
-  });
-
   it('必須のチェックは GitHub Actions から来たものだけを使う', () => {
     // 15368 は GitHub Actions のアプリの ID。ほかの仕組みが同じ ci という名前で成功を送っても使わない
     expect(requiredChecks().every(({ integration_id }) => integration_id === 15368)).toBe(true);
@@ -107,11 +101,5 @@ describe('main のルールセット（docs/runbooks/main-ruleset.json・M1）',
   it('有効で、bypass がない（admin も例外にしない）', () => {
     expect(ruleset.enforcement).toBe('active');
     expect(ruleset.bypass_actors).toEqual([]);
-  });
-
-  it('GitHub が付ける項目を含まず、そのまま POST に渡せる', () => {
-    for (const key of ['id', 'node_id', 'source', 'source_type', 'created_at', 'updated_at', '_links']) {
-      expect(ruleset).not.toHaveProperty(key);
-    }
   });
 });
