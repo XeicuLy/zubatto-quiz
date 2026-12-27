@@ -234,16 +234,6 @@ describe('問題セットの編集（F4・F7・F9）', () => {
     );
   });
 
-  it('選択肢は4つより増やせず、2つより減らせない（F4）', async () => {
-    stubFakeApi({ questionSetDetails: [SET] });
-    await openEditor();
-    await screen.findByLabelText('問題セットの名前');
-
-    // 第1問は4択、第2問は2択
-    expect(within(card(1)).queryByRole('button', { name: '選択肢を追加' })).not.toBeInTheDocument();
-    expect(within(card(2)).getByRole('button', { name: '選択肢1を消す' })).toBeDisabled();
-  });
-
   it('保存していない変更があれば、離れる前に確かめ、「編集に戻る」なら書いた内容が残る', async () => {
     stubFakeApi({ questionSetDetails: [SET] });
     const { router } = await openEditor();

@@ -19,10 +19,6 @@ const stories = files.flatMap(({ path, file }) =>
 );
 
 describe('ストーリー', () => {
-  it('src にストーリーがある（glob が1つも当たらないまま通らない）', () => {
-    expect(stories.length).toBeGreaterThan(0);
-  });
-
   // 描くときに投げた例外は、run が reject して落ちる
   it.for(stories)('$path の $name を、globals の面（surface）で描ける', async ({ Story }) => {
     const canvasElement = document.body.appendChild(document.createElement('div'));

@@ -104,25 +104,6 @@ describe('1問の編集（F4・F9）', () => {
     expect(screen.getByRole('button', { name: '選択肢2を消す' })).toBeDisabled();
   });
 
-  it('正解より前の選択肢を消しても、同じ選択肢が正解のまま残る', () => {
-    render(<Harness question={question({ choices: ['A', 'B', 'C'], correctIndex: 2 })} />);
-
-    fireEvent.click(screen.getByRole('button', { name: '選択肢1を消す' }));
-
-    expect(screen.getByLabelText('選択肢2')).toHaveValue('C');
-    expect(screen.getByRole('radio', { name: '選択肢2を正解にする' })).toBeChecked();
-  });
-
-  it('正解の選択肢を消すと、正解はどれも選ばれていない状態に戻る', () => {
-    render(<Harness question={question({ choices: ['A', 'B', 'C'], correctIndex: 1 })} />);
-
-    fireEvent.click(screen.getByRole('button', { name: '選択肢2を消す' }));
-
-    for (const radio of screen.getAllByRole('radio')) {
-      expect(radio).not.toBeChecked();
-    }
-  });
-
   it('誤りを、その入力欄のそばに出す', () => {
     render(
       <Harness

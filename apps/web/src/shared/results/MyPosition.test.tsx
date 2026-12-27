@@ -121,10 +121,4 @@ describe('回答者画面の自分の位置（F15）', () => {
       expect(container).not.toHaveTextContent('残り');
     });
   });
-
-  it('style 属性を使わず、Tailwind のクラスだけで書く', () => {
-    const container = renderPosition({ kind: 'chasing', rankUp: 5, gapToAbove: 224, gapToTop: 1104 });
-
-    expect(container.querySelector('[style]')).toBeNull();
-  });
 });

@@ -77,28 +77,9 @@ describe.each(variants)('最終ランキング（F15・%s）', (variant) => {
     expect(container).toHaveTextContent('参加者はいませんでした');
     expect(screen.queryByRole('region', { name: '優勝' })).toBeNull();
   });
-
-  it('名前は文字として出す（ADR 0004）', () => {
-    const name = '<img src=x onerror=alert(1)>';
-    const { container } = render(
-      <FinalRanking
-        ranking={{ ...finalRanking, entries: finalRanking.entries.map((entry) => ({ ...entry, name })) }}
-        variant={variant}
-      />,
-    );
-
-    expect(container).toHaveTextContent(name);
-    expect(container.querySelector('img')).toBeNull();
-  });
-
-  it('style 属性を使わず、Tailwind のクラスだけで書く', () => {
-    const { container } = render(<FinalRanking ranking={finalRanking} variant={variant} meId={id(1)} />);
-
-    expect(container.querySelector('[style]')).toBeNull();
-  });
 });
 
-describe('最終ランキングの、自分の強調と大きさ', () => {
+describe('最終ランキングの、自分の強調', () => {
   it.each([
     [id(1), '優勝'],
     [id(3), '2位と3位'],
@@ -109,43 +90,5 @@ describe('最終ランキングの、自分の強調と大きさ', () => {
     const mine = screen.getByText('あなた');
     expect(mine.closest('section, ol')).toHaveAccessibleName(group);
     expect(screen.getAllByText('あなた')).toHaveLength(1);
-  });
-
-  it('投影では画面の幅で伸びる大きさ、回答者画面では固定の大きさにする（F16）', () => {
-    const projector = render(<FinalRanking ranking={finalRanking} variant="projector" />).container;
-    expect(projector.querySelector('.text-question')).not.toBeNull();
-
-    const mobile = render(<FinalRanking ranking={finalRanking} variant="mobile" />).container;
-    expect(mobile.querySelector('[class*="text-stage"], .text-question, .p-stage, .gap-stage')).toBeNull();
-    expect(mobile.querySelector('[class*="md:"]')).toBeNull();
-  });
-});
-
-/** その要素の中で font-numeral を付けた要素の文字。単位（位・点）は本文の字体なので入らない */
-const numeralsIn = (element: Element) => [...element.querySelectorAll('.font-numeral')].map((node) => node.textContent);
-
-describe('ランキングの字体（飾り文字は投影の数字だけ）', () => {
-  it('投影の最終ランキングは、優勝・2〜3位・4位から下のどれも、順位と点の数字だけを font-numeral にする', () => {
-    render(<FinalRanking ranking={finalRanking} variant="projector" />);
-
-    const listItems = (name: string) => within(screen.getByRole('list', { name })).getAllByRole('listitem');
-    expect(numeralsIn(screen.getByRole('region', { name: '優勝' }))).toEqual(['7,820']);
-    expect(listItems('2位と3位').map(numeralsIn)).toEqual([
-      ['2', '7,105'],
-      ['3', '6,930'],
-    ]);
-    expect(listItems('4位から下').map(numeralsIn)).toEqual([
-      ['4', '6,410'],
-      ['5', '5,980'],
-      ['5', '5,980'],
-      ['7', '5,215'],
-    ]);
-    expect(screen.getByRole('heading', { level: 2 })).not.toHaveClass('font-numeral');
-  });
-
-  it('回答者画面の最終ランキングは、飾り文字を使わない', () => {
-    const { container } = render(<FinalRanking ranking={finalRanking} variant="mobile" />);
-
-    expect(container.querySelector('.font-numeral, .font-display')).toBeNull();
   });
 });

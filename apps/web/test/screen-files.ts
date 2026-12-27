@@ -19,9 +19,3 @@ export const screenFiles = readdirSync(srcDir, { recursive: true, encoding: 'utf
 export function sourceOf(path: string): string {
   return readFileSync(`${srcDir}${path}`, 'utf8');
 }
-
-/** その class を使う画面のファイル。text-stage が text-stage-label に当たらないよう、class 名の切れ目で区切る */
-export function filesUsing(className: string): string[] {
-  const pattern = new RegExp(String.raw`(?<![\w-])${className}(?![\w-])`);
-  return screenFiles.filter((path) => pattern.test(sourceOf(path)));
-}

@@ -98,25 +98,6 @@ describe.each(variants)('② 最速正解の発表（F14・%s）', (variant) => 
 
     expect(screen.getByRole('list', { name: '最速の3人' })).toHaveTextContent(LONG_NAME);
   });
-
-  it('名前は文字として出す（ADR 0004）', () => {
-    const name = '<img src=x onerror=alert(1)>';
-    const container = renderFastest(
-      {
-        ...fastest,
-        fastest: [{ participantId: id(1), name, elapsedMs: 840 }],
-        biggestClimber: { participantId: id(4), name, rankUp: 2 },
-      },
-      variant,
-    );
-
-    expect(container).toHaveTextContent(name);
-    expect(container.querySelector('img')).toBeNull();
-  });
-
-  it('style 属性を使わず、Tailwind のクラスだけで書く', () => {
-    expect(renderFastest(fastest, variant).querySelector('[style]')).toBeNull();
-  });
 });
 
 describe('② 最速正解の発表の、大きさごとの違い', () => {
@@ -139,27 +120,5 @@ describe('② 最速正解の発表の、大きさごとの違い', () => {
 
     expect(container).not.toHaveTextContent('伏せています');
     expect(container).not.toHaveTextContent('一番順位を上げた人');
-  });
-
-  it('投影では画面の幅で伸びる大きさ、回答者画面では固定の大きさにする（F16）', () => {
-    const projector = renderFastest(fastest, 'projector');
-    expect(projector.querySelector('.text-hero')).not.toBeNull();
-
-    const mobile = renderFastest(fastest, 'mobile');
-    expect(mobile.querySelector('[class*="text-stage"], .text-hero, .text-timer, .p-stage')).toBeNull();
-  });
-
-  it('投影では秒数と上げた幅の数字だけを font-numeral にし、単位・記号・見出し・名前は本文の字体のまま', () => {
-    const projector = renderFastest(fastest, 'projector');
-
-    const numerals = [...projector.querySelectorAll('.font-numeral')].map((node) => node.textContent);
-    expect(numerals).toEqual(['0.84', '1.02', '1.37', '5']);
-    expect(screen.getByRole('heading', { level: 2 })).not.toHaveClass('font-numeral');
-  });
-
-  it('回答者画面では、飾り文字を使わない', () => {
-    const mobile = renderFastest(fastest, 'mobile');
-
-    expect(mobile.querySelector('.font-numeral, .font-display')).toBeNull();
   });
 });

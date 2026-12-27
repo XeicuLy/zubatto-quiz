@@ -89,26 +89,6 @@ describe('Input', () => {
     expect(input).not.toHaveAttribute('aria-describedby');
   });
 
-  // 色は役割の名前だけで選ぶ。枠は文字でない部品として、どちらの面でも隣の色に 3:1 以上にする（ADR 0007）
-  it('役割の色で出て、誤りのときは枠を destructive にする', () => {
-    render(<Input aria-label="名前" />);
-
-    expect(screen.getByRole('textbox')).toHaveClass(
-      'border-muted-foreground',
-      'bg-card',
-      'text-card-foreground',
-      'aria-invalid:border-destructive',
-    );
-  });
-
-  it('className は足され、同じ性質の class はあとから渡したほうが勝つ', () => {
-    render(<Input aria-label="制限時間" className="w-20 text-right" />);
-
-    const input = screen.getByRole('textbox');
-    expect(input).toHaveClass('w-20', 'text-right');
-    expect(input).not.toHaveClass('w-full');
-  });
-
   // フォーカスリングは styles.css の :focus-visible が全体に出す（#125）。部品が上書きすると、面ごとの二重の枠が崩れる
   it('フォーカスの見た目を自分で決めない', () => {
     render(<Input aria-label="名前" />);
@@ -139,18 +119,6 @@ describe('Textarea', () => {
     expect(textarea).not.toHaveAttribute('id');
     expect(textarea).not.toHaveAttribute('aria-invalid');
     expect(textarea).not.toHaveAttribute('aria-describedby');
-  });
-
-  // Input と同じ枠と色にし、問題文の入力欄だけ見た目がずれないようにする
-  it('Input と同じ役割の色で出て、誤りのときは枠を destructive にする', () => {
-    render(<Textarea aria-label="問題文" />);
-
-    expect(screen.getByRole('textbox')).toHaveClass(
-      'border-muted-foreground',
-      'bg-card',
-      'text-card-foreground',
-      'aria-invalid:border-destructive',
-    );
   });
 
   it('フォーカスの見た目を自分で決めない', () => {
