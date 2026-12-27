@@ -77,7 +77,7 @@ gh api -X PUT repos/XeicuLy/zubatto-quiz/rulesets/<id> --input docs/runbooks/mai
 
 ## CI が壊れて直せないとき
 
-bypass がないので、CI が通らないと、CI を直す PR もマージできない。GitHub Actions の障害などで、どうしても通せないときだけ、ルールセットを一時的に止める。
+bypass がないので、CI が通らないと、CI を直す PR もマージできない。GitHub Actions の障害などで、どうしても通せないときだけ、main のルールセットを一時的に止める。`<id>` には、名前が `main` のものを入れる。
 
 ```sh
 # 止める
@@ -132,7 +132,7 @@ gh api repos/XeicuLy/zubatto-quiz/codeowners/errors --jq '.errors | length'
    ```
 
 3. CI が落ちている PR は、自分でもマージできないことを見る
-4. [dashboard-settings.md の「ルールセットが JSON と同じか」](dashboard-settings.md#ルールセットが-json-と同じか)で、3つとも `同じ` になることを確かめる
+4. [dashboard-settings.md の「ルールセットが JSON と同じか」](dashboard-settings.md#ルールセットが-json-と同じか)で、3つとも `同じ` になることを確かめる。リポジトリを作り直している途中なら、`release-tags` はまだなくてよい
 5. [脅威モデル](../security/threat-model.md#これから入れる守り)の「これから入れる守り」にあるこの守りの行を、確かめた日付を付けて「確かめた守り」へ移す
 
 ### 承認のルールセットを止める

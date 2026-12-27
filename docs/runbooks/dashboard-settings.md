@@ -25,6 +25,14 @@ done
 
 **こう出れば正しい**: はじめに `main`・`main-review`・`release-tags` の3つの名前だけが並び（順は問わない）、続けて `main: 同じ`・`main-review: 同じ`・`release-tags: 同じ` の3行が出る。差が出たら、`<` の行が GitHub、`>` の行が JSON。直し方は [branch-protection.md の「設定を変える」](branch-protection.md#設定を変える)。
 
+### 自動マージ
+
+```sh
+gh api repos/XeicuLy/zubatto-quiz --jq .allow_auto_merge
+```
+
+**こう出れば正しい**: `false`。`true` だと、チェックがそろった PR を GitHub が自動でマージする予約ができる。戻すのは、Settings → General → Pull Requests の「Allow auto-merge」。
+
 ### Environment
 
 ```sh
