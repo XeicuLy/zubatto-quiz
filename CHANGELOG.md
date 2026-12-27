@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.10.0
+
+[compare changes](https://github.com/XeicuLy/zubatto-quiz/compare/v1.9.0...v1.10.0)
+
+### 🚀 Enhancements
+
+- ホストごとの問題セットの数に上限を設ける ([#447](https://github.com/XeicuLy/zubatto-quiz/pull/447))
+- API の入口で要求の数を絞る ([#452](https://github.com/XeicuLy/zubatto-quiz/pull/452))
+- 外したホストの進行中の WebSocket を切る ([#474](https://github.com/XeicuLy/zubatto-quiz/pull/474))
+- 部屋に寿命を設け、終わった部屋のデータを片づける ([#476](https://github.com/XeicuLy/zubatto-quiz/pull/476))
+- ホストごとの部屋数に上限を設ける ([#477](https://github.com/XeicuLy/zubatto-quiz/pull/477))
+
+### 🔥 Performance
+
+- React Compiler を公式の Rust 版に替えてビルドを速くする ([#467](https://github.com/XeicuLy/zubatto-quiz/pull/467))
+
+### 📖 Documentation
+
+- Vite+ を採らないことを ADR 0019 に残す ([#451](https://github.com/XeicuLy/zubatto-quiz/pull/451))
+- バックアップ・インシデント・secret の取り替え・設定の確かめの手順書を足す ([#465](https://github.com/XeicuLy/zubatto-quiz/pull/465))
+- Renovate を使う方針と main の守り方を ADR 0020 に残す ([#506](https://github.com/XeicuLy/zubatto-quiz/pull/506))
+
 ## v1.9.0
 
 [compare changes](https://github.com/XeicuLy/zubatto-quiz/compare/v1.8.0...v1.9.0)
