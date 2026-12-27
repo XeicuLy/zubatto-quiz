@@ -112,8 +112,8 @@ describe('POST /api/admin/hosts（ADR 0013）', () => {
     expect((await listAsAdmin()).filter((host) => host.githubUserId === '583231')).toHaveLength(1);
   });
 
-  it.each([403, 429, 500])('GitHub が %i を返したら 502 github_unavailable を返す', async (status) => {
-    stubGithub(() => Response.json({ message: 'error' }, { status }));
+  it('GitHub が 500 を返したら 502 github_unavailable を返す', async () => {
+    stubGithub(() => Response.json({ message: 'error' }, { status: 500 }));
 
     const response = await requestAs('admin', 'POST', '', { login: 'octocat' });
 

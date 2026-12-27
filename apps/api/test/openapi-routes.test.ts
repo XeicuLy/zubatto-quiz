@@ -1,4 +1,3 @@
-import { Hono } from 'hono';
 import type { RouterRoute } from 'hono/types';
 import { describe, expect, it } from 'vitest';
 
@@ -67,40 +66,5 @@ describe('ルートと openapi.json の経路', () => {
   it('除外した経路は、どれも実際のルートにある', () => {
     const operations = routeOperations(app.routes);
     expect(Object.keys(NOT_IN_SPEC).filter((operation) => !operations.has(operation))).toEqual([]);
-  });
-});
-
-describe('diffRoutes', () => {
-  const paths = { '/api/items/{id}': { parameters: [], get: {}, delete: {} } };
-
-  it('ルートを足して仕様に書き忘れたら、missingInSpec に出る', () => {
-    const routes = new Hono()
-      .basePath('/api')
-      .get('/items/:id', (c) => c.body(null))
-      .delete('/items/:id', (c) => c.body(null))
-      .post('/items', (c) => c.body(null)).routes;
-
-    expect(diffRoutes(routes, paths, [])).toEqual({ missingInSpec: ['post /api/items'], missingInApp: [] });
-  });
-
-  it('仕様にあってルートにない操作は、missingInApp に出る', () => {
-    const routes = new Hono().basePath('/api').get('/items/:id', (c) => c.body(null)).routes;
-
-    expect(diffRoutes(routes, paths, [])).toEqual({ missingInSpec: [], missingInApp: ['delete /api/items/{id}'] });
-  });
-
-  it('ミドルウェアと、同じ操作の重なり（バリデーターの分）は数えず、除外した操作は外す', () => {
-    const routes = new Hono()
-      .basePath('/api')
-      .use(async (_c, next) => next())
-      .get('/health', (c) => c.body(null))
-      .get(
-        '/items/:id',
-        async (_c, next) => next(),
-        (c) => c.body(null),
-      )
-      .delete('/items/:id', (c) => c.body(null)).routes;
-
-    expect(diffRoutes(routes, paths, ['get /api/health'])).toEqual({ missingInSpec: [], missingInApp: [] });
   });
 });

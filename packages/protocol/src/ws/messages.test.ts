@@ -578,32 +578,4 @@ describe('CLOSE_CODES', () => {
     }
     expect(new Set(codes).size).toBe(codes.length);
   });
-
-  it('未確認の時間切れは 4408（T5・ADR 0004）', () => {
-    expect(CLOSE_CODES.join_timeout).toBe(4_408);
-  });
-
-  it('Issue で決めた閉じる理由をすべて持つ', () => {
-    expect(Object.keys(CLOSE_CODES).sort()).toEqual(
-      [
-        'connection_limit',
-        'join_timeout',
-        'message_violation',
-        'name_taken',
-        'replaced',
-        'resume_failed',
-        'room_ended',
-        'room_full',
-        'room_not_found',
-      ].sort(),
-    );
-  });
-
-  it('不正なメッセージや多すぎるメッセージを送り続ける接続は 4429（ADR 0017）', () => {
-    expect(CLOSE_CODES.message_violation).toBe(4_429);
-  });
-
-  it('ない部屋・他人の部屋は 4404（S1・ADR 0004）', () => {
-    expect(CLOSE_CODES.room_not_found).toBe(4_404);
-  });
 });

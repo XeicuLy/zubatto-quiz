@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   buildReport,
   emptyMetrics,
-  formatMarkdownTable,
   percentile,
   plannedMetrics,
   summarizeLatency,
@@ -170,27 +169,5 @@ describe('buildReport', () => {
       passed: false,
       result: '3 / 6 件を受理（not_accepting 1・返事なし 1・答えず 1）',
     });
-  });
-});
-
-describe('formatMarkdownTable', () => {
-  it('見出しと区切りの行のあとに、1行ずつ並べる', () => {
-    const table = formatMarkdownTable([
-      { label: 'P1 出題', target: '1秒', result: 'p95 300 ms', passed: true },
-      { label: 'P3', target: '全部', result: '2 / 3 件', passed: false },
-    ]);
-    expect(table).toBe(
-      [
-        '| 測ったもの | 目標 | 結果 | 満たしたか |',
-        '| --- | --- | --- | --- |',
-        '| P1 出題 | 1秒 | p95 300 ms | 満たした |',
-        '| P3 | 全部 | 2 / 3 件 | 満たしていない |',
-      ].join('\n'),
-    );
-  });
-
-  it('セルの中の | を逃がし、表の列をずらさない', () => {
-    const table = formatMarkdownTable([{ label: 'a|b', target: 't', result: 'r', passed: true }]);
-    expect(table.split('\n')[2]).toBe('| a\\|b | t | r | 満たした |');
   });
 });

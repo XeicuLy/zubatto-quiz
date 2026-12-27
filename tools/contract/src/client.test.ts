@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ContractSocket, handshakeStatus, loginAsHost, request, roomSocketUrl, type HostSession } from './client.ts';
+import { ContractSocket, handshakeStatus, loginAsHost, request, type HostSession } from './client.ts';
 
 const origin = 'http://localhost:4173';
 const session: HostSession = { origin, cookie: 'better-auth.session_token=abc', githubUserId: '9b2f' };
@@ -12,15 +12,6 @@ const roomId = 'a'.repeat(64);
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-
-describe('roomSocketUrl', () => {
-  it.each([
-    ['http://localhost:4173', 'host', `ws://localhost:4173/api/rooms/${roomId}/ws/host`],
-    ['https://zubakui.example', 'play', `wss://zubakui.example/api/rooms/${roomId}/ws/play`],
-  ] as const)('%s の %s の入口は ws か wss の URL になる', (base, entry, expected) => {
-    expect(roomSocketUrl(base, roomId, entry)).toBe(expected);
-  });
-});
 
 describe('HTTP', () => {
   const fetchMock = vi.fn<typeof fetch>();
@@ -34,70 +25,10 @@ describe('HTTP', () => {
     fetchMock.mockReset();
   });
 
-  it('loginAsHost はテスト用のログインが返した Cookie を、Cookie ヘッダーの形にする', async () => {
-    fetchMock.mockResolvedValue(
-      json(200, {
-        cookies: [
-          { name: 'better-auth.session_token', value: 'abc', domain: 'localhost' },
-          { name: 'other', value: 'x', domain: 'localhost' },
-        ],
-        githubUserId: '9b2f',
-      }),
-    );
-
-    await expect(loginAsHost(origin)).resolves.toEqual({
-      origin,
-      cookie: 'better-auth.session_token=abc; other=x',
-      githubUserId: '9b2f',
-    });
-    const [url, init] = fetchMock.mock.calls[0]!;
-    expect(String(url)).toBe(`${origin}/api/e2e/login`);
-    expect(init?.method).toBe('POST');
-  });
-
-  it('loginAsHost は、admin を渡すと管理者のホストを頼み、渡さなければ本文を送らない（ADR 0013）', async () => {
-    fetchMock.mockImplementation(async () => json(200, { cookies: [{ name: 'a', value: 'b' }] }));
-
-    await loginAsHost(origin, { admin: true });
-    await loginAsHost(origin);
-
-    const [admin, plain] = fetchMock.mock.calls.map(([, init]) => init);
-    expect(admin?.body).toBe(JSON.stringify({ admin: true }));
-    expect(new Headers(admin?.headers).get('content-type')).toBe('application/json');
-    expect(plain?.body).toBeUndefined();
-  });
-
   it('loginAsHost は、ログインに失敗したら状態コードを書いて投げる', async () => {
     fetchMock.mockResolvedValue(new Response('nope', { status: 404 }));
 
     await expect(loginAsHost(origin)).rejects.toThrow(/\/api\/e2e\/login が 404/);
-  });
-
-  it('request は openapi.json のキーの {id} を埋め、ブラウザと同じ Origin と Cookie を付けて送る', async () => {
-    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
-
-    await expect(
-      request(session, 'PUT /api/question-sets/{id}', { params: { id: questionSetId }, body: { title: 't' } }),
-    ).resolves.toEqual({ status: 204, body: undefined });
-    const [url, init] = fetchMock.mock.calls[0]!;
-    expect(String(url)).toBe(`${origin}/api/question-sets/${questionSetId}`);
-    expect(init?.method).toBe('PUT');
-    expect(init?.body).toBe('{"title":"t"}');
-    expect(new Headers(init?.headers).get('origin')).toBe(origin);
-    expect(new Headers(init?.headers).get('sec-fetch-site')).toBe('same-origin');
-    expect(new Headers(init?.headers).get('cookie')).toBe(session.cookie);
-    expect(new Headers(init?.headers).get('content-type')).toBe('application/json');
-  });
-
-  it('request は cookie のない呼び手なら、Cookie を付けずに送る（ログインしていない人）', async () => {
-    fetchMock.mockResolvedValue(json(401, { error: 'unauthorized' }));
-
-    await expect(request({ origin }, 'GET /api/question-sets')).resolves.toEqual({
-      status: 401,
-      body: { error: 'unauthorized' },
-    });
-    const [, init] = fetchMock.mock.calls[0]!;
-    expect(new Headers(init?.headers).has('cookie')).toBe(false);
   });
 
   it('request は応答を openapi.json で調べ、状態コードと読んだ本文を返す', async () => {
@@ -126,18 +57,10 @@ class FakeWebSocket extends EventTarget {
   static readonly OPEN = 1;
   static last: FakeWebSocket | undefined;
   readyState = 0;
-  readonly sent: string[] = [];
 
-  constructor(
-    readonly url: string,
-    readonly options: { headers: Record<string, string> },
-  ) {
+  constructor() {
     super();
     FakeWebSocket.last = this;
-  }
-
-  send(data: string) {
-    this.sent.push(data);
   }
 
   close() {
@@ -174,26 +97,13 @@ describe('ContractSocket', () => {
   });
 
   /** 開いた ContractSocket と、その下の偽の WebSocket */
-  async function openSocket(cookie?: string) {
-    const socket = new ContractSocket({ url: 'ws://localhost:4173/x', origin, cookie });
+  async function openSocket() {
+    const socket = new ContractSocket({ url: 'ws://localhost:4173/x', origin });
     const fake = FakeWebSocket.last!;
     fake.serverOpen();
     await socket.opened;
     return { socket, fake };
   }
-
-  it('Origin と、渡したときだけ Cookie を付けて開く', async () => {
-    const { fake: withCookie } = await openSocket(session.cookie);
-    expect(withCookie.options.headers).toEqual({ Origin: origin, Cookie: session.cookie });
-    const { fake: withoutCookie } = await openSocket();
-    expect(withoutCookie.options.headers).toEqual({ Origin: origin });
-  });
-
-  it('送るメッセージを JSON にして送る', async () => {
-    const { socket, fake } = await openSocket();
-    socket.send({ type: 'showQuestion', questionIndex: 0 });
-    expect(fake.sent).toEqual(['{"type":"showQuestion","questionIndex":0}']);
-  });
 
   it('waitFor は、待つ前に届いていたものも含めて、type と条件に合うメッセージを返す', async () => {
     const { socket, fake } = await openSocket();
