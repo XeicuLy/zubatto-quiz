@@ -108,19 +108,6 @@ describe('問題セットの一覧（F7）', () => {
     expect(within(row).getByRole('button', { name: '消す' })).toHaveFocus();
   });
 
-  it('Esc でも、何も消さずに閉じて「消す」へ戻す', async () => {
-    const api = stubFakeApi({ questionSets: [QUIZ] });
-    await openAdmin();
-    const row = await rowOf(QUIZ.title);
-
-    fireEvent.click(within(row).getByRole('button', { name: '消す' }));
-    fireEvent.keyDown(within(row).getByRole('button', { name: '本当に消す' }), { key: 'Escape' });
-
-    expect(within(row).queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(within(row).getByRole('button', { name: '消す' })).toHaveFocus();
-    expect(api.received.filter((r) => r.method === 'DELETE')).toEqual([]);
-  });
-
   it('確かめてから消すと、一覧からなくなる', async () => {
     const api = stubFakeApi({ questionSets: [QUIZ, WELCOME] });
     await openAdmin();

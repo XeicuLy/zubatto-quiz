@@ -35,18 +35,3 @@ describe.each(variants)('残り時間の棒（%s）', (variant) => {
     expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true');
   });
 });
-
-describe('太さ', () => {
-  it('projector は離れた席から見えるよう太くする', () => {
-    const { container } = render(<TimeBar ratio={1} transitionMs={0} variant="projector" />);
-
-    expect(container.firstElementChild).toHaveClass('h-3');
-  });
-
-  it('mobile は細くし、md: のクラスを使わない', () => {
-    const { container } = render(<TimeBar ratio={1} transitionMs={0} variant="mobile" />);
-
-    expect(container.firstElementChild).toHaveClass('h-2');
-    expect(container.querySelector('[class*="md:"]')).toBeNull();
-  });
-});

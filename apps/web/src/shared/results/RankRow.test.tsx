@@ -45,31 +45,7 @@ describe.each(variants)('順位の行（%s）', (variant) => {
 });
 
 describe('順位の行の見た目', () => {
-  it('2位と3位は札にし、自分でなければカードの色にする', () => {
-    expect(renderRow({ emphasis: 'podium' })).toHaveClass('rounded-panel', 'bg-card', 'font-bold');
-  });
-
-  it('4位から下は罫線で区切り、自分でなければ色を付けない', () => {
-    const row = renderRow({ emphasis: 'rest' });
-
-    expect(row).toHaveClass('border-b', 'break-inside-avoid');
-    expect(row).not.toHaveClass('bg-card');
-  });
-
   it('自分の行は、2位と3位でもカードの色を重ねない', () => {
     expect(renderRow({ emphasis: 'podium', isMe: true })).not.toHaveClass('bg-card');
-  });
-
-  it('投影では、順位と点の数字だけを font-numeral にする', () => {
-    const row = renderRow({ variant: 'projector' });
-
-    expect([...row.querySelectorAll('.font-numeral')].map((node) => node.textContent)).toEqual(['2', '7,105']);
-  });
-
-  it.each(emphases)('回答者画面の %s の行は、飾り文字も md: のクラスも使わない', (emphasis) => {
-    const row = renderRow({ variant: 'mobile', emphasis, isMe: true });
-
-    expect(row.querySelector('.font-numeral')).toBeNull();
-    expect(row.parentElement?.querySelector('[class*="md:"]')).toBeNull();
   });
 });

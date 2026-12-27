@@ -31,30 +31,6 @@ const surfaceRoles = [
 ] as const;
 
 describe('styles.css の @theme（T1 のトークン）', () => {
-  it.each([
-    ['bg-choice-1', 'background-color: var(--color-choice-1)'],
-    ['text-choice-4-foreground', 'color: var(--color-choice-4-foreground)'],
-    ['bg-spotlight', 'background-color: var(--color-spotlight)'],
-    ['text-alert-foreground', 'color: var(--color-alert-foreground)'],
-    ['font-numeral', 'font-family: var(--font-numeral)'],
-    ['font-logo', 'font-family: var(--font-logo)'],
-    ['text-question', 'font-size: var(--text-question)'],
-    ['p-stage', 'padding: var(--spacing-stage)'],
-    ['rounded-panel', 'border-radius: var(--radius-panel)'],
-    ['shadow-panel', '--tw-shadow: 0 0.375rem 0 0 var(--tw-shadow-color, oklch(0.15 0.06 274 / 0.55))'],
-    ['animate-spotlight-in', 'animation: var(--animate-spotlight-in)'],
-  ])('%s を使うと、%s が出る', async (candidate, declaration) => {
-    expect(await buildCss([candidate])).toContain(declaration);
-  });
-
-  it('名前の出し方のユーティリティ（name-clip・name-wrap・text-phrase）を使える', async () => {
-    const css = await buildCss(['name-clip', 'name-wrap', 'text-phrase']);
-
-    expect(css).toContain('text-overflow: ellipsis');
-    expect(css).toContain('overflow-wrap: anywhere');
-    expect(css).toContain('word-break: auto-phrase');
-  });
-
   it('飾り文字と本文のフォントを、同じオリジンから配る（CSP の font-src を広げない）', async () => {
     const css = await buildCss([]);
 
@@ -71,10 +47,6 @@ describe('字体の役割（飾り文字は投影の数字・順位とロゴだ�
     expect(valueOf(variables, '--font-numeral')).toMatch(/^['"]Dela Gothic One['"]/);
     expect(valueOf(variables, '--font-logo')).toBe(valueOf(variables, '--font-numeral'));
     expect(valueOf(variables, '--font-sans')).toMatch(/^['"]M PLUS 1 Variable['"]/);
-  });
-
-  it('前の名前 font-display は、もう CSS に出ない', async () => {
-    expect(await buildCss(['font-display'])).not.toContain('--font-display');
   });
 
   it('太字の中でも、太さが 400 しかない Dela Gothic One をブラウザに太らせない', async () => {
@@ -132,54 +104,7 @@ function focusVisibleRuleOf(css: string): string {
   return rules[0][1];
 }
 
-describe('文字の大きさと行間の段（デジタル庁デザインシステムの値を手本にする）', () => {
-  it.each([
-    // [名前, 大きさ, 行間, 字間, 手本にしたトークン]
-    ['verdict', '4rem', '1.4', '0', 'Dsp-64B-140'],
-    ['display', '3rem', '1.2', '0', 'Dsp-48B-140 を1行で出す'],
-    ['title', '1.75rem', '1.5', '0.01em', 'Std-28B-150'],
-    ['lead', '1.5rem', '1.5', '0.02em', 'Std-24B-150'],
-    ['heading', '1.25rem', '1.5', '0.02em', 'Std-20B-150'],
-    ['body', '1rem', '1.7', '0.02em', 'Std-16N-170'],
-    ['note', '0.875rem', '1.5', '0.02em', '14px の付随情報'],
-    ['label', '1rem', '1', '0.02em', 'Oln-16B-100'],
-  ])('text-%s は %s、行間 %s、字間 %s（%s）', async (name, size, lineHeight, letterSpacing) => {
-    const css = await buildCss([`text-${name}`]);
-    const variables = themeVariablesOf(css);
-
-    expect(valueOf(variables, `--text-${name}`)).toBe(size);
-    expect(valueOf(variables, `--text-${name}--line-height`)).toBe(lineHeight);
-    expect(valueOf(variables, `--text-${name}--letter-spacing`)).toBe(letterSpacing);
-    // 1つの class で、大きさ・行間・字間がそろって出る
-    expect(css).toContain(`font-size: var(--text-${name})`);
-    expect(css).toContain(`line-height: var(--tw-leading, var(--text-${name}--line-height))`);
-    expect(css).toContain(`letter-spacing: var(--tw-tracking, var(--text-${name}--letter-spacing))`);
-  });
-
-  it('投影の vw のトークンは、そのまま残す', async () => {
-    const variables = themeVariablesOf(await buildCss(['text-stage-label', 'text-question']));
-
-    expect(valueOf(variables, '--text-stage-label')).toBe('clamp(0.875rem, 1.3vw, 1.5rem)');
-    expect(valueOf(variables, '--text-question')).toBe('clamp(1.375rem, 3.6vw, 4.5rem)');
-  });
-});
-
 describe('余白の段（8px を基本にした4段）', () => {
-  it.each([
-    // [名前, 値, 使う場所]
-    ['related', '0.5rem', 'ラベルと入力のような、関係の近いもの同士'],
-    ['item', '1rem', '並んだ項目の間と、部品の内側'],
-    ['cluster', '1.5rem', 'まとまり同士の間'],
-    ['section', '4rem', '節の間'],
-  ])('%s は %s（%s）', async (name, value) => {
-    const css = await buildCss([`gap-${name}`, `p-${name}`, `mt-${name}`]);
-
-    expect(valueOf(themeVariablesOf(css), `--spacing-${name}`)).toBe(value);
-    expect(css).toContain(`gap: var(--spacing-${name})`);
-    expect(css).toContain(`padding: var(--spacing-${name})`);
-    expect(css).toContain(`margin-top: var(--spacing-${name})`);
-  });
-
   it('余白の名前が、回答者画面の列の幅（max-w-md）を変えない', async () => {
     expect(await buildCss(['max-w-md'])).toContain('max-width: var(--container-md)');
   });

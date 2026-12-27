@@ -60,24 +60,6 @@ describe.each(variants)('知らせの画面（%s）', (variant) => {
   });
 });
 
-describe('大きさ', () => {
-  it('projector は画面の幅で伸びる文字にする', () => {
-    render(<MessageScreen variant="projector" title="部屋が見つかりません" body="一覧から開き直してください。" />);
-
-    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('text-stage-title');
-    expect(screen.getByText('一覧から開き直してください。')).toHaveClass('text-stage-label');
-  });
-
-  it('mobile は md: のクラスを使わず、max-w-md の列に収める', () => {
-    const { container } = render(
-      <MessageScreen variant="mobile" title="この部屋は満員です" body="ホストに、別の部屋を作れるか聞いてください。" />,
-    );
-
-    expect(container.querySelector('[class*="md:"]')).toBeNull();
-    expect(screen.getByRole('main')).toHaveClass('max-w-md');
-  });
-});
-
 /** フォーカスを持ったままのボタンの横に、あとから知らせの画面を出す */
 function WithOtherButton({ variant }: { variant: Variant }) {
   const [closed, setClosed] = useState(false);

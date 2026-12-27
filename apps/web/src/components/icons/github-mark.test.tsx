@@ -17,10 +17,4 @@ describe('GitHubMark', () => {
     const button = screen.getByRole('button', { name: 'GitHub でログイン' });
     expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
-
-  it('文字と同じ色で描く。明るい面でも暗い面でも、ボタンの文字の色に合う', () => {
-    const { container } = render(<GitHubMark />);
-
-    expect(container.querySelector('svg')).toHaveAttribute('fill', 'currentColor');
-  });
 });

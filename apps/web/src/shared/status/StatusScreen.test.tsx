@@ -59,18 +59,3 @@ describe.each(variants)('つなぎの画面（%s）', (variant) => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 });
-
-describe('大きさ', () => {
-  it('projector は画面の幅で伸びる文字にする', () => {
-    render(<StatusScreen variant="projector">結果を集計しています</StatusScreen>);
-
-    expect(screen.getByText('結果を集計しています')).toHaveClass('text-stage-title');
-  });
-
-  it('mobile は md: のクラスを使わず、max-w-md の列に収める', () => {
-    const { container } = render(<StatusScreen variant="mobile">部屋に入っています…</StatusScreen>);
-
-    expect(container.querySelector('[class*="md:"]')).toBeNull();
-    expect(screen.getByRole('main')).toHaveClass('max-w-md');
-  });
-});

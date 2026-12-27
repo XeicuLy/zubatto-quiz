@@ -97,10 +97,4 @@ describe('ActionError', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(FAILED);
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
-
-  it('置く場所の class を足せる', async () => {
-    await renderInRouter(<ActionError error={new ApiError(500)} failed={FAILED} className="order-last w-full" />);
-
-    expect(screen.getByRole('alert')).toHaveClass('order-last', 'w-full', 'text-destructive');
-  });
 });

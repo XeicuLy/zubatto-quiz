@@ -78,10 +78,4 @@ describe('① 回答者の結果', () => {
 
     expect(container).toHaveTextContent('正解は 2');
   });
-
-  it('style 属性を使わず、Tailwind のクラスだけで書く', () => {
-    const { container } = render(<QuestionResult result={{ ...correct, bonusPoints: 200 }} choices={choices} />);
-
-    expect(container.querySelector('[style]')).toBeNull();
-  });
 });

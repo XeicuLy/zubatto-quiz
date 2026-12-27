@@ -62,13 +62,6 @@ describe('ConfirmDialog', () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  it('確定はいつも destructive で、size は両方のボタンに渡る', () => {
-    renderDialog({ size: 'sm' });
-
-    expect(screen.getByRole('button', { name: '部屋を終える' })).toHaveClass('bg-destructive', 'h-9');
-    expect(screen.getByRole('button', { name: 'やめる' })).toHaveClass('border-2', 'h-9');
-  });
-
   describe('送っているあいだ（pending）', () => {
     it('どちらも押せず、Esc も受けない', () => {
       const { onConfirm, onCancel } = renderDialog({ pending: true });

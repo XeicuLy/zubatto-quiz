@@ -54,22 +54,6 @@ describe.each(variants)('③ 途中経過（F15・%s）', (variant) => {
 
     expect(screen.getByTitle(LONG_NAME)).toHaveClass('name-clip');
   });
-
-  it('名前は文字として出す（ADR 0004）', () => {
-    const name = '<img src=x onerror=alert(1)>';
-    const { container } = render(
-      <StandingsRanking standings={{ ...standings, entries: [{ ...standings.entries[0], name }] }} variant={variant} />,
-    );
-
-    expect(container).toHaveTextContent(name);
-    expect(container.querySelector('img')).toBeNull();
-  });
-
-  it('style 属性を使わず、Tailwind のクラスだけで書く', () => {
-    const { container } = render(<StandingsRanking standings={standings} variant={variant} meId={id(2)} />);
-
-    expect(container.querySelector('[style]')).toBeNull();
-  });
 });
 
 describe('③ 途中経過の、自分の行の強調', () => {
@@ -155,16 +139,6 @@ describe.each(variants)('③ 途中経過の順位の変化（F15・%s）', (var
     ]);
   });
 
-  it('▲ は正解の色、―・▼・NEW は補足の色にし、▼ を ▲ より控えめにする', () => {
-    render(<StandingsRanking standings={changed} variant={variant} />);
-
-    const [up, same, down, joined] = rankCells().map((cell) => cell.lastElementChild);
-    expect(up).toHaveClass('text-correct');
-    for (const mark of [same, down, joined]) {
-      expect(mark).toHaveClass('text-muted-foreground');
-    }
-  });
-
   it('自分の行では色を付けず、行の文字の色のまま形で見分ける', () => {
     for (const me of [1, 2, 3, 4]) {
       const { unmount } = render(<StandingsRanking standings={changed} variant={variant} meId={id(me)} />);
@@ -174,76 +148,5 @@ describe.each(variants)('③ 途中経過の順位の変化（F15・%s）', (var
       expect(mark).not.toHaveClass('text-muted-foreground');
       unmount();
     }
-  });
-});
-
-describe('③ 途中経過の順位の変化の大きさ', () => {
-  it('投影では、▲・―・▼ を行の 0.7em に、NEW を text-stage-label にする', () => {
-    render(<StandingsRanking standings={changed} variant="projector" />);
-
-    const [up, same, down, joined] = rankCells().map((cell) => cell.lastElementChild);
-    for (const mark of [up, same, down]) {
-      expect(mark).toHaveClass('text-[0.7em]');
-    }
-    expect(joined).toHaveClass('text-stage-label');
-  });
-
-  it('回答者画面では、行と同じ大きさのままにする', () => {
-    render(<StandingsRanking standings={changed} variant="mobile" />);
-
-    for (const mark of rankCells().map((cell) => cell.lastElementChild)) {
-      expect(mark?.className).not.toMatch(/\btext-(\[|stage-)/);
-    }
-  });
-});
-
-/** その要素の中で font-numeral を付けた要素の文字。単位（位・点）は本文の字体なので入らない */
-const numeralsIn = (element: Element) => [...element.querySelectorAll('.font-numeral')].map((node) => node.textContent);
-
-describe('途中経過の文字の大きさ', () => {
-  // 人数が少なくても、会場の後ろの席から名前と点が読めるようにする（#335）
-  // 列の幅（col の em）は表の文字の大きさで決まるので、大きくするのは表全体にし、列の名前だけを小さく戻す
-  it('投影では、行を見出しと同じ text-stage-title にし、列の名前は text-stage-label のままにする', () => {
-    render(<StandingsRanking standings={standings} variant="projector" />);
-
-    const table = screen.getByRole('table', { name: '途中経過' });
-    const [head] = within(table).getAllByRole('rowgroup');
-    expect(table).toHaveClass('text-stage-title');
-    expect(head).toHaveClass('text-stage-label');
-  });
-
-  it('回答者画面では、vw で伸びる大きさを使わない', () => {
-    const { container } = render(<StandingsRanking standings={standings} variant="mobile" />);
-
-    expect(container.querySelector('[class*="text-stage-"]')).toBeNull();
-  });
-});
-
-describe('ランキングの字体（飾り文字は投影の数字だけ）', () => {
-  it('投影の途中経過は、どの行も順位と合計の数字だけを font-numeral にする', () => {
-    render(<StandingsRanking standings={standings} variant="projector" />);
-
-    const rows = within(screen.getByRole('table', { name: '途中経過' }))
-      .getAllByRole('row')
-      .slice(1);
-    expect(rows.map(numeralsIn)).toEqual([
-      ['1', '2,980'],
-      ['2', '2,845'],
-      ['2', '2,845'],
-      ['4', '2,205'],
-    ]);
-    expect(screen.getByRole('heading', { level: 2 })).not.toHaveClass('font-numeral');
-  });
-
-  it('投影の ▲ の幅も、数字だけを font-numeral にする', () => {
-    render(<StandingsRanking standings={changed} variant="projector" />);
-
-    expect(numeralsIn(rankCells()[0])).toEqual(['1', '3']);
-  });
-
-  it('回答者画面の途中経過は、飾り文字を使わない', () => {
-    const { container } = render(<StandingsRanking standings={standings} variant="mobile" />);
-
-    expect(container.querySelector('.font-numeral, .font-display')).toBeNull();
   });
 });

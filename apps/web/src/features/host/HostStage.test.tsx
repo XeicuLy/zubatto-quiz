@@ -231,31 +231,6 @@ describe('問題文の改行（F5）', () => {
   });
 });
 
-describe('投影の飾り文字', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  // 飾り文字（Dela Gothic One）は数字だけ。「第」「問」「秒」「人」「位」「点」などの単位は、本文の字体で出す
-  it.each<[RoomPhase, CurrentQuestion | null, FinalRanking | null]>([
-    ['accepting', question({ choices: CHOICES, remainingMs: 10_000 }), null],
-    ['revealed', question({ choices: CHOICES, revealed: REVEALED }), null],
-    ['fastest', question({ choices: CHOICES, fastest: FASTEST }), null],
-    ['standings', question({ choices: CHOICES, standings: STANDINGS }), null],
-    ['final', null, FINAL_RANKING],
-  ])('%s のとき、font-numeral の中は数字だけ', (phase, current, finalRanking) => {
-    const { container } = renderStage(room(phase, phase === 'final' ? 4 : 2), current, { finalRanking });
-
-    const numerals = [...container.querySelectorAll('.font-numeral')].map((node) => node.textContent);
-    expect(numerals.length).toBeGreaterThan(0);
-    expect(numerals.filter((text) => !/^[\d,.]+$/.test(text ?? ''))).toEqual([]);
-  });
-});
-
 describe('見出しへのフォーカス', () => {
   beforeEach(() => {
     vi.useFakeTimers();

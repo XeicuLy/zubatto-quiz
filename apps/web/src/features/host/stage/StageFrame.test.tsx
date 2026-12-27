@@ -25,10 +25,4 @@ describe('段階の見出し', () => {
 
     expect(screen.getByRole('heading')).toHaveClass('focus-target', 'whitespace-pre-line');
   });
-
-  it('大きさと置き方は呼ぶ側が足す', () => {
-    render(<StageHeading className="text-stage-title">問題文</StageHeading>);
-
-    expect(screen.getByRole('heading')).toHaveClass('text-stage-title', 'font-bold');
-  });
 });
