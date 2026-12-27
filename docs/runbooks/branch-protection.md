@@ -110,7 +110,7 @@ gh api -X PUT repos/XeicuLy/zubatto-quiz/rulesets/<id> -f enforcement=active
 
 ### 承認のルールセットを作る
 
-`.github/CODEOWNERS` が main に入ってから作る。はじめは例外を空にして、止まることを先に見る。例外があると、自分の PR では効いているかが分からない。
+`.github/CODEOWNERS` が main に入ってから作る。はじめは例外を空にして、止まることを先に見る。例外があると、自分には止まって見えず、効いているかが分からない。
 
 ```sh
 jq '.bypass_actors = []' docs/runbooks/main-review-ruleset.json | gh api -X POST repos/XeicuLy/zubatto-quiz/rulesets --input - --jq .id
@@ -119,7 +119,7 @@ gh api repos/XeicuLy/zubatto-quiz/codeowners/errors --jq '.errors | length'
 
 1つ目の出力が、このルールセットの `id`。2つ目は `0` ならよい（CODEOWNERS に書き間違いがない）。
 
-1. CI が通った自分の PR がマージできないことを見る。`BLOCKED` と `REVIEW_REQUIRED` が出ればよい
+1. CI が通っていて承認のない、App か bot の PR（CHANGELOG の PR など）がマージできないことを見る。`BLOCKED` と `REVIEW_REQUIRED` が出ればよい。自分の PR では確かめられない。CodeRabbit の承認1件だけで通ってしまう（ADR 0020）
 
    ```sh
    gh pr view <番号> --json mergeStateStatus,reviewDecision
