@@ -24,7 +24,7 @@
 | [plan.md](../plan.md)                                                                                                  | 最初の大まかな案。要件定義書や ADR と食い違うところは、そちらが正しい                                                                                                     |
 | [ws.schema.json](../packages/protocol/schema/ws.schema.json)・[openapi.json](../packages/protocol/schema/openapi.json) | WebSocket のメッセージと HTTP API の形。`packages/protocol` の zod から作る。Go 版も同じファイルで確かめる正本（ADR 0008）                                                |
 | [CHANGELOG.md](../CHANGELOG.md)                                                                                        | 版ごとの変更。デプロイが成功したあとに、deploy.yaml の `release` が changelogen の文面を足す PR を作る（ADR 0012）。v1.3.0 までの節は release-please が書いた（ADR 0009） |
-| [tools/docs-check/](../tools/docs-check/)                                                                              | 文書のリンク・コマンド・設定が、リポジトリの今の形とずれていないかを確かめるテスト                                                                                        |
+| [tools/docs-check/](../tools/docs-check/)                                                                              | 設定と workflow が、リポジトリの今の形とずれていないかを確かめるテスト                                                                                                    |
 
 ## 最初に読む順番
 
