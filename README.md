@@ -8,6 +8,7 @@ Cloudflare の無料プランの上で、TypeScript だけで動く。画面の 
 
 | 場所                                                                   | 中身                                                                  |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| [docs/architecture/overview.md](docs/architecture/overview.md)         | 全体像。構成図と1問の流れ。初めて読むならここから                     |
 | [docs/README.md](docs/README.md)                                       | 文書の入口。読む順番、ADR の一覧、用語集（要件 ID・T 番号・①②③ など） |
 | [docs/requirements/zubatto-quiz.md](docs/requirements/zubatto-quiz.md) | 要件定義書。要件の ID（`F*`・`P*`・`S*` など）はここで決める          |
 | [docs/adr/](docs/adr/)                                                 | 技術の判断の記録（ADR）                                               |
