@@ -23,7 +23,7 @@ for pair in main:main-ruleset.json main-review:main-review-ruleset.json release-
 done
 ```
 
-**こう出れば正しい**: はじめに `main`・`main-review`・`release-tags` の3つの名前だけが並び、続けて `main: 同じ`・`main-review: 同じ`・`release-tags: 同じ` の3行が出る。差が出たら、`<` の行が GitHub、`>` の行が JSON。直し方は [branch-protection.md の「設定を変える」](branch-protection.md#設定を変える)。
+**こう出れば正しい**: はじめに `main`・`main-review`・`release-tags` の3つの名前だけが並び（順は問わない）、続けて `main: 同じ`・`main-review: 同じ`・`release-tags: 同じ` の3行が出る。差が出たら、`<` の行が GitHub、`>` の行が JSON。直し方は [branch-protection.md の「設定を変える」](branch-protection.md#設定を変える)。
 
 ### Environment
 

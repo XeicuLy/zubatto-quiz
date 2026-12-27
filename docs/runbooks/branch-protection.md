@@ -31,9 +31,11 @@ gh api repos/XeicuLy/zubatto-quiz/rulesets
 gh api repos/XeicuLy/zubatto-quiz/rulesets/<id>
 ```
 
-一覧の `id` を2つ目のコマンドに入れる。`main-ruleset.json` と見比べて、違っていたらどちらかを直す。
+一覧の `id` を2つ目のコマンドに入れる。同じ名前のルールセットの正本の JSON と見比べて、違っていたらどちらかを直す。
 
 ## 一から作り直す
+
+ここは main のルールセットの手順。承認のルールセットは[下の「承認のルールセットを作る」](#承認のルールセットを作る)、タグのルールセットは[下の「タグのルールセットを作る」](#タグのルールセットを作る)で作る。
 
 リポジトリを作り直したときや、ルールセットを消してしまったときは、リポジトリのいちばん上で次を実行する。
 
@@ -45,6 +47,8 @@ gh api -X POST repos/XeicuLy/zubatto-quiz/rulesets --input docs/runbooks/main-ru
 - 作ったら、適当な PR で `ci`・`e2e`・`pr-title` が必須のチェックとして表示され、通るまでマージのボタンが押せないことを確かめる
 
 ## 設定を変える
+
+下のコマンドは main のルールセットの例。ほかの2つを変えるときは、`<id>` と JSON のファイル名の両方を、そのルールセットのものに替える。片方だけ替えると、別のルールセットの中身で上書きしてしまう。
 
 画面かコマンドで変えたら、`main-ruleset.json` も同じにそろえる。今の設定から、GitHub が付ける項目を除いて書き出せる。
 
@@ -101,7 +105,8 @@ gh api -X PUT repos/XeicuLy/zubatto-quiz/rulesets/<id> -f enforcement=active
 
 - `actor_id` は自分の数値の ID で、`gh api user --jq .id` で読める
 - 自分の `gh` で動くものは、手元のエージェントも含めて例外になる。App や bot の PR も、承認を押さずにマージできてしまうので、差分を読んでからマージする
-- 自分の PR でも、マージの前に、覚えのないコミットがないかを見る。App は、ほかの人の PR のブランチにもコミットを足せる
+- 自分の PR でも、マージの前に、覚えのないコミットがないかを見る。App は、ほかの人の PR のブランチにもコミットを足せる。スタックした PR は、上をマージすると下の PR も一緒に入るので、下の PR も見る
+- App を自分の GitHub アカウントで認可すると、App が自分として操作でき、この例外に入ってしまう。Mend の Developer Portal にはログインしない（ADR 0020）
 
 ### 承認のルールセットを作る
 
@@ -128,6 +133,7 @@ gh api repos/XeicuLy/zubatto-quiz/codeowners/errors --jq '.errors | length'
 
 3. CI が落ちている PR は、自分でもマージできないことを見る
 4. [dashboard-settings.md の「ルールセットが JSON と同じか」](dashboard-settings.md#ルールセットが-json-と同じか)で、3つとも `同じ` になることを確かめる
+5. [脅威モデル](../security/threat-model.md#これから入れる守り)の「これから入れる守り」にあるこの守りの行を、確かめた日付を付けて「確かめた守り」へ移す
 
 ### 承認のルールセットを止める
 
