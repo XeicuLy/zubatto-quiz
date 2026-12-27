@@ -14,7 +14,7 @@ storybook-static/
 worker-configuration.d.ts
 # ローカルのシークレット。値はリポジトリに入れない（ADR 0005）
 .dev.vars*
-# 名前だけのひな形。値は空のままにする（tools/docs-check が確かめる）
+# 名前だけのひな形。値は空のままにする
 !.dev.vars.example
 # E2E のテスト用の値。本物の値は入れない（apps/api/.dev.vars.e2e の先頭）
 !.dev.vars.e2e
