@@ -136,6 +136,10 @@ Production is all TypeScript on Cloudflare's free plan and stays there (ADR 0001
 ## Writing docs and ADRs
 
 - Docs are written in plain, jargon-light Japanese. Match the existing tone, for example "確かめる" rather than "検証する".
+- Write JSDoc for the caller in 1–3 lines: only what the name and types don't say (what a return value means, preconditions, cautions). Put implementation reasons in `//` inside the function, next to the line they protect, and drop comments that restate a name or type.
+- Comments and test names carry no reference IDs: requirements (`S1`), review findings (`所見 A6`), ADR options (`Z1`), tasks (`T5`) or Issues (`#342`). Write the reason in words instead; keep an ADR number only where the reason is too long to write out. `apps/api/src/question-sets/repository.ts` is the model.
+- `docs/architecture/` is for first-time readers: per section, a mermaid diagram or a few lines of overview, with details left to the code and the ADRs. One diagram says one thing in about 10 boxes, with no limit values or function names. Leave out history, rejected options, check dates and what the tests do ([model](docs/architecture/backend.md#問題セットと部屋を作る)).
+- Before cutting a reason from a document, open the code, test or ADR that should hold it and check it says why; if none does, add a `//` next to the code it protects.
 - ADRs use the MADR format at `docs/adr/NNNN-<slug>.md`. The title is the decision itself, and the sections are Status / Context / Decision Drivers / Considered Options / Decision Outcome / Consequences. They are usually authored with the `tech-adr:adr-writer` skill.
 - Decision drivers are numbered `DD1`, `DD2`, and so on. ADR 0001 predates this and uses `D1`. Option IDs must not reuse requirement prefixes (`F`/`P`/`S`/`A`/`SC`/`M`/`C`/`O`).
 - When a decision changes a requirement, update `docs/requirements/zubatto-quiz.md` in the same change. Past commits show this pattern.
