@@ -1,21 +1,19 @@
 import type { ErrorCode } from '@zubatto-quiz/protocol';
 
-/**
- * リハーサルの集計（O2・P1・P3・P4・SC2）。部屋につながない純粋な関数だけを置き、テストで確かめる。
- * 測った値を入れる RunMetrics は run.ts が作り、bot.ts と host.ts が書き足す
- */
+// リハーサルの集計。部屋につながない純粋な関数だけを置き、テストで確かめる。
+// 測った値を入れる RunMetrics は run.ts が作り、bot.ts と host.ts が書き足す
 
 /**
  * 測る時間の種類。どれも、ホスト役が進行操作を送った時刻からの経過ミリ秒を、同じプロセスの performance.now() で測る
  *
- * - showQuestion: 出題 → 各ボットの questionShown（P1）
- * - startAnswering: 受付開始 → 各ボットの answeringStarted（P1）
- * - closeAnswering: 締切 → 各ボットの myResult（P1）
- * - results: 締切 → ホストの revealed。ホストが結果を出せるようになるまで（P4）
+ * - showQuestion: 出題 → 各ボットの questionShown
+ * - startAnswering: 受付開始 → 各ボットの answeringStarted
+ * - closeAnswering: 締切 → 各ボットの myResult
+ * - results: 締切 → ホストの revealed。ホストが結果を出せるようになるまで
  */
 export type LatencyKind = 'showQuestion' | 'startAnswering' | 'closeAnswering' | 'results';
 
-/** 表の行の並びと、目標（requirements の P1・P4） */
+/** 表の行の並びと、目標。label の番号は要件定義書のもので、そのまま表に出す */
 export const LATENCY_TARGETS: readonly { kind: LatencyKind; label: string; targetMs: number }[] = [
   { kind: 'showQuestion', label: 'P1 出題', targetMs: 1_000 },
   { kind: 'startAnswering', label: 'P1 受付開始', targetMs: 1_000 },
@@ -24,7 +22,7 @@ export const LATENCY_TARGETS: readonly { kind: LatencyKind; label: string; targe
 ];
 
 /**
- * ボット1体の、1問ぶんの回答の結果（P3）
+ * ボット1体の、1問ぶんの回答の結果
  *
  * - accepted: answerAccepted が届いた（部屋の DO に回答が残った）
  * - rejected: 回答のあとに error が届いた（締切のあとに届いた not_accepting など）
@@ -79,17 +77,13 @@ export function plannedMetrics({
   metrics.latencies.showQuestion.expected = perBot;
   metrics.latencies.startAnswering.expected = perBot;
   metrics.latencies.closeAnswering.expected = perBot;
-  // P4 はホストへの revealed なので、部屋 × 問題の数だけ
+  // 結果が出るまでの時間は、ホストへの revealed で測るので、部屋 × 問題の数だけ
   metrics.latencies.results.expected = rooms * questions;
   metrics.plannedAnswers = perBot;
   return metrics;
 }
 
-/**
- * 小さい順に並べた値の、p パーセンタイル（0 < p <= 100）。
- * 最近順位法で、値をならさずに、実際に測ったどれか1つを返す。
- * 「95% の人は、この時間までに受け取った」と読める
- */
+/** 小さい順に並べた値の、p パーセンタイル（0 < p <= 100）。値をならさず、実際に測ったどれか1つを返す */
 export function percentile(sorted: readonly number[], p: number): number {
   // 1から数えた順位。掛けてから割る。先に p / 100 にすると、25件の28パーセンタイルが 7.000000000000001 で8番目に切り上がる
   const rank = Math.ceil((p * sorted.length) / 100);
@@ -146,7 +140,7 @@ export function tallyAnswers(planned: number, answers: readonly AnswerOutcome[])
   return tally;
 }
 
-/** 表の1行。#41 の記録（docs/rehearsal）にそのまま貼れる並びにする */
+/** 表の1行。リハーサルの記録（docs/rehearsal）にそのまま貼れる並びにする */
 export interface ReportRow {
   label: string;
   target: string;

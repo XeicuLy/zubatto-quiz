@@ -6,14 +6,14 @@ import { ContractSocket, loginAsHost, request, roomSocketUrl, type ServerMessage
 
 /**
  * 1ゲームを、サーバーの外から HTTP と WebSocket だけで通す。届いたものはすべて openapi.json と ws.schema.json で調べる。
- * TS のサーバーでも Go のサーバーでも、同じシナリオがそのまま通ることを確かめる（ADR 0008）
+ * TS のサーバーでも Go のサーバーでも、同じシナリオがそのまま通ることを確かめる
  */
 
 const origin = process.env.CONTRACT_ORIGIN ?? '';
 
 /**
  * correct は正解の番号（0から）。たろうはいつも正解し、はなこは第2問だけ正解する（e2e/full-game.spec.ts と同じ）。
- * comments は選択肢のコメント（F20）。コメントのない問題（空の配列が届く）も混ぜる
+ * comments は選択肢のコメント。コメントのない問題（空の配列が届く）も混ぜる
  */
 const QUESTIONS = [
   {
@@ -33,7 +33,7 @@ const QUESTIONS = [
   },
 ] as const;
 
-/** 締切はホストが送る。制限時間は、テストが遅れても先に alarm が締め切らない長さにする（F9 の上限は60秒） */
+/** 締切はホストが送る。制限時間は、テストが遅れても先に alarm が締め切らない長さにする（上限は60秒） */
 const LIMIT_MS = 60_000;
 
 const questionSet = {
@@ -97,7 +97,7 @@ describe.skipIf(!origin)('1ゲーム', () => {
   it('ホストが問題セットを作って部屋を開き、2人が最後まで遊べる', { timeout: 60_000 }, async () => {
     const session = await loginAsHost(origin);
 
-    // 問題セットを作り、一覧と1件で読み、名前を変える（F4・F9）
+    // 問題セットを作り、一覧と1件で読み、名前を変える
     const created = await request(session, 'POST /api/question-sets', { body: questionSet });
     expect(created.status).toBe(201);
     const { id } = created.body as { id: string };
@@ -116,7 +116,7 @@ describe.skipIf(!origin)('1ゲーム', () => {
       body: undefined,
     });
 
-    // 部屋を作る（F1）。部屋は問題セットを写すので、このあとセットを消しても遊べる
+    // 部屋を作る。部屋は問題セットを写すので、このあとセットを消しても遊べる
     const room = await request(session, 'POST /api/rooms', { body: { questionSetId: id } });
     expect(room.status).toBe(201);
     const { roomId } = room.body as { roomId: string };
@@ -127,7 +127,7 @@ describe.skipIf(!origin)('1ゲーム', () => {
       room: { title: renamed.title, questionCount: 3, phase: 'lobby', questionIndex: null },
     });
 
-    // 2人が入る（F2・F3）。回答者の入口へは Cookie を付けない
+    // 2人が入る。回答者の入口へは Cookie を付けない
     const join = async (name: string) => {
       const socket = await connect({ url: roomSocketUrl(origin, roomId, 'play'), origin });
       socket.send({ type: 'join', name, token: newToken() });
@@ -151,7 +151,7 @@ describe.skipIf(!origin)('1ゲーム', () => {
     }
 
     for (const [questionIndex, question] of QUESTIONS.entries()) {
-      // 出題。全員に問題文が届き、questionId もここで知る（F8）
+      // 出題。全員に問題文が届き、questionId もここで知る
       host.send({ type: 'showQuestion', questionIndex });
       const shown = (message: ServerMessage) => message.questionIndex === questionIndex;
       const { questionId } = await host.waitFor('questionShown', shown);
@@ -159,7 +159,7 @@ describe.skipIf(!origin)('1ゲーム', () => {
         expect(await socket.waitFor('questionShown', shown)).toMatchObject({ questionId, text: question.text });
       }
 
-      // 受付を始め、2人が答える（F8・F10）
+      // 受付を始め、2人が答える
       host.send({ type: 'startAnswering', questionIndex });
       for (const socket of everyone) {
         expect(await socket.waitFor('answeringStarted', about(questionId))).toMatchObject({
@@ -178,7 +178,7 @@ describe.skipIf(!origin)('1ゲーム', () => {
         (message) => message.questionId === questionId && message.answeredCount === 2,
       );
 
-      // ① 締切。ホストには分布と選択肢のコメント、回答者には自分の結果が届く（F11・F20）
+      // ① 締切。ホストには分布と選択肢のコメント、回答者には自分の結果が届く
       host.send({ type: 'closeAnswering', questionIndex });
       expect(await host.waitFor('revealed', about(questionId))).toMatchObject({
         correctIndex: question.correct,
@@ -189,7 +189,7 @@ describe.skipIf(!origin)('1ゲーム', () => {
         correct: question.hanako === question.correct,
       });
 
-      // ② 最速正解（F14）。たろうはいつも正解するので、必ず最速の3人に入る。
+      // ② 最速正解。たろうはいつも正解するので、必ず最速の3人に入る。
       // 最後の2問は順位を隠す形（ranksHidden: true）、それより前は一番順位を上げた人を持つ形で届くので、両方の形を通る
       const lastTwo = questionIndex >= QUESTIONS.length - 2;
       host.send({ type: 'revealFastest', questionIndex });
@@ -200,14 +200,14 @@ describe.skipIf(!origin)('1ゲーム', () => {
         expect(fastest.fastest).toContainEqual(expect.objectContaining({ name: 'たろう' }));
       }
 
-      // ③ 途中経過。最後の2問では出せないので、3問のうち第1問だけ（F15）
+      // ③ 途中経過。最後の2問では出せないので、3問のうち第1問だけ
       if (!lastTwo) {
         host.send({ type: 'showStandings', questionIndex });
         for (const socket of everyone) await socket.waitFor('standings', about(questionId));
       }
     }
 
-    // 最終ランキング（F16）。いつも正解したたろうが1位
+    // 最終ランキング。いつも正解したたろうが1位
     host.send({ type: 'showFinalRanking' });
     for (const socket of everyone) {
       const ranking = await socket.waitFor('finalRanking');

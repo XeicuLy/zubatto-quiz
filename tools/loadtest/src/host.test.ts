@@ -10,7 +10,7 @@ describe('loadtestQuestionSet', () => {
     expect(set.questions.every((question) => question.limitMs === 10_000)).toBe(true);
   });
 
-  it('F9 の範囲の外の制限時間では作らない', () => {
+  it('範囲の外の制限時間では作らない', () => {
     expect(() => loadtestQuestionSet(1, 4_000)).toThrow('>=5000');
   });
 });
@@ -21,7 +21,7 @@ describe('closeTimingOf', () => {
     [1_030, 1_000, 'measured'],
     // 送ったのと同じ時刻に届いたものは、送ったあとに届いたものとして測る
     [1_000, 1_000, 'measured'],
-    // 10秒待っても届かない。P4 の遅れか取りこぼしで、alarm のせいではない
+    // 10秒待っても届かない。遅れか取りこぼしで、alarm のせいではない
     [null, 1_000, 'not_revealed'],
     // 送る前に alarm が締め切っていた
     [990, 1_000, 'alarm_first'],

@@ -21,10 +21,10 @@ import { bodyLimitedOperations, validateResponse } from '../src/validate.ts';
 
 const origin = process.env.CONTRACT_ORIGIN ?? '';
 
-/** 締切はホストが送る。制限時間は、テストが遅れても先に alarm が締め切らない長さにする（F9 の上限は60秒） */
+/** 締切はホストが送る。制限時間は、テストが遅れても先に alarm が締め切らない長さにする（上限は60秒） */
 const LIMIT_MS = 60_000;
 const CORRECT = 0;
-/** 選択肢のコメントに入れる目印。コメントは正解の手がかりになるので、締切の前にこの文字列が届けば漏れている（F20） */
+/** 選択肢のコメントに入れる目印。コメントは正解の手がかりになるので、締切の前にこの文字列が届けば漏れている */
 const COMMENT_MARK = 'コメントの目印';
 
 const questionSet = {
@@ -128,7 +128,7 @@ function receivedBefore(socket: ContractSocket, type: string): readonly ServerMe
 }
 
 describe.skipIf(!origin)('安全の約束', { timeout: 30_000 }, () => {
-  describe('S1: 他のホストの部屋と問題セットは、ないものと同じに見える', () => {
+  describe('他のホストの部屋と問題セットは、ないものと同じに見える', () => {
     it('他のホストの部屋にホストとしてつなぐと、ない部屋と同じ 4404 で閉じ、何も届かない', async () => {
       const { roomId } = await openRoom();
       const mallory = await loginAsHost(origin);
@@ -167,8 +167,8 @@ describe.skipIf(!origin)('安全の約束', { timeout: 30_000 }, () => {
     });
   });
 
-  describe('S1: ホストだけの HTTP API は、ログインしていない人に 401 を返す', () => {
-    it('GET /api/me は、cookie がなければ 401 で、ログインしたホストには自分が管理者かを返す（ADR 0013）', async () => {
+  describe('ホストだけの HTTP API は、ログインしていない人に 401 を返す', () => {
+    it('GET /api/me は、cookie がなければ 401 で、ログインしたホストには自分が管理者かを返す', async () => {
       expect(await request({ origin }, 'GET /api/me')).toEqual({ status: 401, body: { error: 'unauthorized' } });
 
       // テスト用のログインのホストは管理者でない。形は openapi.json の MeResponse で調べている
@@ -179,7 +179,7 @@ describe.skipIf(!origin)('安全の約束', { timeout: 30_000 }, () => {
     });
   });
 
-  describe('S1: 管理者だけの経路（ADR 0013）', () => {
+  describe('管理者だけの経路', () => {
     // 一覧にはほかのファイルのテストが作ったホストも並ぶので、自分のホストはログインが返した githubUserId で見分ける
     type Host = { githubUserId: string; isAdmin: boolean; isYou: boolean };
     const listHosts = async (admin: HostSession) => {
@@ -248,7 +248,7 @@ describe.skipIf(!origin)('安全の約束', { timeout: 30_000 }, () => {
     });
   });
 
-  describe('S2: 締切の前に、正解の番号も選択肢のコメントも誰にも届かない', () => {
+  describe('締切の前に、正解の番号も選択肢のコメントも誰にも届かない', () => {
     it('受付中につなぎ直したホストと回答者を含め、締切の前に届いたどのメッセージにも correctIndex とコメントがない', async () => {
       const { session, roomId, host } = await openRoom();
       const taro = await join(roomId, 'たろう');
@@ -286,7 +286,7 @@ describe.skipIf(!origin)('安全の約束', { timeout: 30_000 }, () => {
     });
   });
 
-  describe('X1: 同じ回答者が別の接続でつなぐと、古い接続だけが閉じる', () => {
+  describe('同じ回答者が別の接続でつなぐと、古い接続だけが閉じる', () => {
     it('同じ秘密で resume すると、古い接続は 4301 で閉じ、新しい接続とほかの人には続けて届く', async () => {
       const { roomId, host } = await openRoom();
       const taro = await join(roomId, 'たろう');
@@ -304,7 +304,7 @@ describe.skipIf(!origin)('安全の約束', { timeout: 30_000 }, () => {
     });
   });
 
-  describe('未確認の接続（ADR 0004）', () => {
+  describe('未確認の接続', () => {
     it('join も resume も送っていない接続は、回答も進行操作も not_verified で返され、全員へのメッセージも届かない', async () => {
       const { roomId, host } = await openRoom();
       await join(roomId, 'たろう');
@@ -332,7 +332,7 @@ describe.skipIf(!origin)('安全の約束', { timeout: 30_000 }, () => {
     });
   });
 
-  describe('送り続ける接続を切る（ADR 0017）', () => {
+  describe('送り続ける接続を切る', () => {
     it('壊れたメッセージ1回では閉じず、invalid_message を返す。そのあとの join は受け付ける', async () => {
       const { roomId } = await openRoom();
       const pending = await connectPlayer(roomId);
@@ -354,7 +354,7 @@ describe.skipIf(!origin)('安全の約束', { timeout: 30_000 }, () => {
     });
   });
 
-  describe.each(['host', 'play'] as const)('Origin の確かめ（%s の入口・S1・ADR 0003）', (entry) => {
+  describe.each(['host', 'play'] as const)('Origin の確かめ（%s の入口）', (entry) => {
     /** 新しい部屋のこの入口と、部屋の持ち主の Cookie。Cookie があっても、Origin が違えば断ることを見る */
     async function target() {
       const { session, roomId } = await openRoom();
@@ -392,7 +392,7 @@ describe.skipIf(!origin)('安全の約束', { timeout: 30_000 }, () => {
       },
     );
   });
-  describe('API の全体の守り（ADR 0017）', () => {
+  describe('API の全体の守り', () => {
     /**
      * openapi.json の非 GET の操作へ、Cookie と JSON の Content-Type を付けて送る。
      * 守りはログインと経路の確認より先に断るので、{…} はない ID で埋め、管理者の Cookie を付けて「ログインしていても断る」ことを見る
@@ -417,7 +417,7 @@ describe.skipIf(!origin)('安全の約束', { timeout: 30_000 }, () => {
 
     /**
      * 守りが断った 403・413 は、テキストで返す。管理者の経路の 403（AdminForbidden）は JSON の forbidden（管理者でない）も許すので、
-     * validateResponse だけでは、Origin の拒否を JSON で返す実装も通ってしまう。Content-Type の charset は除いて比べる（ADR 0014・0017）
+     * validateResponse だけでは、Origin の拒否を JSON で返す実装も通ってしまう。Content-Type の charset は除いて比べる
      */
     const expectTextPlain = (response: Response) => {
       expect(response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()).toBe('text/plain');

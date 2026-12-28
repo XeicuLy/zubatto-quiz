@@ -79,10 +79,8 @@ const typesOf = (branch: MessageBranch): unknown[] =>
 /** ServerMessage の oneOf の枝ごとの、受け付ける type の値。枝の番号が JSON pointer になる */
 const serverMessageTypes = wsSchema.$defs.ServerMessage.oneOf.map(typesOf);
 
-/**
- * サーバーが送ったメッセージ（JSON.parse したもの）を、ws.schema.json の ServerMessage で調べる。合わなければ投げる。
- * oneOf 全体で調べると、14通りすべての合わないところが並んで原因が埋もれるので、type が同じ枝だけで調べる
- */
+/** サーバーが送ったメッセージを、ws.schema.json の ServerMessage で調べる。合わなければ投げる */
+// oneOf 全体で調べると、すべての枝の合わないところが並んで原因が埋もれるので、type が同じ枝だけで調べる
 export function validateServerMessage(message: unknown): void {
   const type = typeof message === 'object' && message !== null && 'type' in message ? message.type : undefined;
   const index = serverMessageTypes.findIndex((types) => types.includes(type));
@@ -112,10 +110,7 @@ export async function validateResponse(operation: string, response: Response): P
   return body;
 }
 
-/**
- * openapi.json の非 GET の操作と、その本文の上限（x-body-limit-bytes、ADR 0017）。
- * 上限を超えた本文の 413 と、Origin の確認の 403 を確かめる操作の一覧に使う。operation は request() と同じ `'POST /api/rooms'` の形
- */
+/** openapi.json の非 GET の操作と、その本文の上限。413 と、Origin の確認の 403 を確かめる操作の一覧に使う */
 export function bodyLimitedOperations(): { operation: string; limit: number }[] {
   return Object.entries(openApi.paths).flatMap(([path, item]) =>
     Object.entries(item).flatMap(([method, operation]) => {

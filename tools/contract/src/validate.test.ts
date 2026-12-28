@@ -44,7 +44,7 @@ describe('validateServerMessage', () => {
         room: { title: 't', questionCount: 1, phase: 'lobby', questionIndex: null },
       },
     ],
-    // 締切の前に正解の番号が出ていく（S2）と、余分なキーとして捕まる
+    // 締切の前に正解の番号が出ていくと、余分なキーとして捕まる
     ['出題に正解の番号が付いている', { ...questionShown, correctIndex: 1 }],
     ['オブジェクトでない', 'questionShown'],
   ])('ws.schema.json に合わないメッセージ（%s）はエラーにする', (_, message) => {

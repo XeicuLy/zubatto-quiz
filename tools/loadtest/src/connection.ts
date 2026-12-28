@@ -5,7 +5,7 @@ import {
   type ServerMessage,
 } from '@zubatto-quiz/protocol';
 
-/** 受け取ったメッセージと、受け取った時刻（performance.now()）。P1・P4 は送った時刻との差で測る */
+/** 受け取ったメッセージと、受け取った時刻（performance.now()）。送った時刻との差で測る */
 export interface Received<T extends ServerMessage = ServerMessage> {
   message: T;
   at: number;
@@ -22,20 +22,15 @@ export function isType<K extends ServerMessage['type']>(type: K, questionId?: st
 
 export interface ConnectOptions {
   url: string;
-  /** 画面の Worker のオリジン。API は Origin が違う WebSocket を 403 で断る（ADR 0003・0004） */
+  /** 画面の Worker のオリジン。API は Origin が違う WebSocket を 403 で断る */
   origin: string;
-  /** ホストのセッションの Cookie。回答者の入口へは付けない（ADR 0004） */
+  /** ホストのセッションの Cookie。回答者の入口へは付けない */
   cookie?: string;
 }
 
-/**
- * 部屋の WebSocket を1本開く。
- *
- * - Node の組み込みの WebSocket（undici）は、ブラウザと違って headers で Origin と Cookie を付けられる
- * - 受け取ったものは protocol の serverMessageSchema で読み、読めないものは数えるだけで捨てる
- * - 送るものは clientMessageSchema に通してから送る。仕様が変わったら、ボットもここで落ちて追いつく（ADR 0001）
- * - 受け取ったものはすべてためておくので、waitFor を呼ぶ前に届いていても取りこぼさない
- */
+/** 部屋の WebSocket を1本開く。受け取ったものはためておくので、waitFor を呼ぶ前に届いていても取りこぼさない */
+// Node の組み込みの WebSocket は、ブラウザと違って headers で Origin と Cookie を付けられる。
+// 送るものは clientMessageSchema に通す。仕様が変わったら、ボットもここで落ちて気付ける
 export class RoomSocket {
   readonly #socket: WebSocket;
   readonly #received: Received[] = [];
