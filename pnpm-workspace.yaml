@@ -7,6 +7,7 @@ packages:
 # pnpm は .npmrc の設定を、認証とレジストリのほかは読まない
 saveExact: true
 
+# true にした依存だけが、install のときにコードを動かせる。1つも許していない（ルートの prepare の husky は、これとは別に動く）
 allowBuilds:
   '@parcel/watcher': false
   # どちらも postinstall はプラットフォーム別のバイナリを確かめるだけで、optionalDependencies から入るので走らせなくても動く
