@@ -52,7 +52,7 @@ flowchart TB
 | 部屋の WebSocket                      | `/api/rooms/:roomId/ws/host` と `/ws/play`。メッセージは `packages/protocol` の形                                                          | 部屋 ID を知る参加者、ホスト |
 | 画面                                  | 画面の Worker が配る静的ファイル。利用者の入力（名前・問題文）を描く                                                                       | 部屋 ID を知る参加者、ホスト |
 | 外への問い合わせ                      | ホストを足すときの `api.github.com/users/`                                                                                                 | 外の誰でも（応答の中身）     |
-| CI とデプロイ                         | `.github/workflows/`、Dependabot の PR、npm と action とツールの取得、`production` の Environment                                          | 依存や CI を汚す者           |
+| CI とデプロイ                         | `.github/workflows/`、Dependabot と Renovate の PR、npm と action とツールの取得、`production` の Environment                              | 依存や CI を汚す者           |
 | ログ                                  | Workers Logs と `wrangler tail`。URL の経路と接続元の IP が残る（[logs.md](../runbooks/logs.md#ログに残るもの残らないもの)）               | 開発者のアカウントを奪う者   |
 | Cloudflare と GitHub のダッシュボード | secret、D1、ルールセット、Environment の承認者。画面にしか無い設定は [dashboard-settings.md](../runbooks/dashboard-settings.md) で確かめる | 開発者のアカウントを奪う者   |
 
@@ -136,6 +136,7 @@ flowchart TB
 | E2E の D1 は本番と別の名前にし、`--env e2e` のコマンドに `--remote` を付け間違えても、本番の D1 に届かないようにする。本番の名前を直接書いたコマンドは防げない                                                                                                                                     | [wrangler.jsonc](../../apps/api/wrangler.jsonc)                                                                                                        | [deploy-workflow.test.ts](../../tools/docs-check/test/deploy-workflow.test.ts)                                                                                                                                                                                                                       |
 | `GITHUB_TOKEN` に書き込みを渡さない。App の token は `release` job の1つの step にだけ渡す                                                                                                                                                                                                         | [deploy.yaml](../../.github/workflows/deploy.yaml)                                                                                                     | [release-workflow.test.ts](../../tools/docs-check/test/release-workflow.test.ts)                                                                                                                                                                                                                     |
 | npm の依存は完全に固定し、Dependabot は公開から3日（major は7日）たった版だけを PR にする。自動マージしない                                                                                                                                                                                        | [pnpm-workspace.yaml](../../pnpm-workspace.yaml)、[dependabot.yml](../../.github/dependabot.yml)                                                       | pnpm の公開待ち期間を弱めないことは [pnpm-workspace.test.ts](../../tools/docs-check/test/pnpm-workspace.test.ts)。固定は全部の `package.json` を、待つ日数は `dependabot.yml` の値を 2026-12-27 に見た。自動マージは、どの workflow にも無く、リポジトリの設定でも切ってあることを 2026-12-27 に見た |
+| node や pnpm などの道具と mise 本体も固定し、Renovate は公開から3日たったバージョンだけを PR にする。自動マージしない。脆弱性の警告から、3日待たずに作る PR も切る                                                                                                                                 | [.mise.toml](../../.mise.toml)、[renovate.json](../../.github/renovate.json)                                                                           | 2026-12-28 に、Renovate を手元で動かして見た。公開から2日の mise は選ばず、3日を過ぎたものを選んだ。`uses:` と npm は対象に入らなかった。脆弱性の警告を切る値は、設定だけを見た                                                                                                                      |
 | 本番に入る依存の、知られた脆弱性を週に1回調べる。この job には秘密を渡さず、`GITHUB_TOKEN` も残さず、依存も入れない                                                                                                                                                                                | [audit.yaml](../../.github/workflows/audit.yaml)、[pnpm-workspace.yaml](../../pnpm-workspace.yaml)                                                     | secrets と `GITHUB_TOKEN` は [ci-workflow.test.ts](../../tools/docs-check/test/ci-workflow.test.ts)。動かす間隔とコマンド、`pnpm install` をしないことは、`audit.yaml` を 2026-12-27 に見た                                                                                                          |
 | 開発用の MCP のサーバーは、バージョンを固定する                                                                                                                                                                                                                                                    | [.mcp.json](../../.mcp.json)                                                                                                                           | [mcp-servers.test.ts](../../tools/docs-check/test/mcp-servers.test.ts)                                                                                                                                                                                                                               |
 
@@ -196,12 +197,19 @@ Trusted Types は、文字列を HTML として読む API を、ブラウザに�
 - **受け入れる理由:** 違反の報告を受け取る先がない。付けると、ライブラリの更新で違反が起きて画面が壊れても、気づけない。同じ危険は、React が文字として描くことと、lint で防いでいる
 - **見直す合図:** CSP の違反の報告を受け取る仕組みを作るとき
 
+### Renovate の App に、コードと workflow の書き込みを渡すこと
+
+Renovate の App は Mend が運用していて、このリポジトリのコード・workflow・PR・Issue に書き込める。App が乗っ取られると、`main` のほかのブランチや PR を荒らされ、公開していない Dependabot の警告も読まれる。`main` は承認のルールセットが、本番は `production` の承認が止める。残る道は [ADR 0020](../adr/0020-update-pinned-tools-with-renovate.md) の「受け入れるリスク」にある。
+
+- **受け入れる理由:** 権限を絞ると、workflow に書いた mise 本体を上げられない。自分で動かすと、守る鍵が増える
+- **見直す合図:** Dependabot が mise に対応したとき、Renovate か Mend で権限や鍵が漏れる事故が起きたとき（まず App を外す）、開発者が増えたとき
+
 ### mise のチェックサムの lock を使わないこと
 
 `mise.lock`（道具の取得先とチェックサムを記録するファイル）は置かない。node や pnpm はバージョンまで固定しているが、同じバージョンの配布物が差し替えられても気づけない。
 
-- **受け入れる理由:** lock を置くと、手で上げるたびに、macOS と Linux の両方の分を作り直す手間が増える
-- **見直す合図:** 自動の更新で上がるようになったとき、配布物が差し替えられた事件が起きたとき
+- **受け入れる理由:** 防げるのは、一度使ったバージョンの配布物が、あとから差し替えられたときだけ。新しいバージョンが初めから汚れているときは、lock にもそのまま記録される。こちらは、公開から3日待つことで減らしている
+- **見直す合図:** 道具の配布物が差し替えられた事件が起きたとき。lock の更新は Renovate に任せられる（2026-12-28 に確かめた）ので、置くことにしても手間は小さい
 
 ### API のバンドルのときに、wrangler と esbuild にトークンが届くこと
 
