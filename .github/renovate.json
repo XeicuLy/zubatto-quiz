@@ -5,7 +5,7 @@
     "PR の読み方は docs/runbooks/dependencies.md、使うと決めた理由は docs/adr/0020-update-pinned-tools-with-renovate.md にある。",
     "config:recommended は使わない。test/ の下を黙って対象から外すため。"
   ],
-  "enabledManagers": ["mise", "github-actions"],
+  "enabledManagers": ["mise", "github-actions", "custom.regex"],
   "dependencyDashboard": { "enabled": true },
   "timezone": "Asia/Tokyo",
   "schedule": ["* * * * 1"],
@@ -19,6 +19,16 @@
   "semanticCommits": "enabled",
   "semanticCommitType": "chore",
   "semanticCommitScope": null,
+  "customManagers": [
+    {
+      "description": "gh-actions-lock は run: の中と手順書に書いてあり、標準の探し方では見つからない。手元で入れるバージョンが CI とずれないように、2つのファイルを一緒に上げる。",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/ci\\.yaml$/", "/^docs/runbooks/dependencies\\.md$/"],
+      "matchStrings": ["gh extension install github/gh-actions-lock --pin (?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "github/gh-actions-lock",
+      "datasourceTemplate": "github-releases"
+    }
+  ],
   "packageRules": [
     {
       "description": "major はどのグループにも入れず、道具ごとに別の PR にする。node は、LTS になったものだけが届く（Renovate の node の既定の動き）。",
@@ -32,12 +42,11 @@
       "enabled": false
     },
     {
-      "description": "mise 本体のバージョンは日付なので、年が変わると major に見える。major を分けず、いつも同じ PR で上げる。",
-      "matchManagers": ["github-actions"],
-      "matchPackageNames": ["jdx/mise"],
+      "description": "CI の道具は1つの PR で上げる。mise 本体のバージョンは日付で、年が変わると major に見えるので、major も分けない。",
+      "matchPackageNames": ["jdx/mise", "github/gh-actions-lock"],
       "enabled": true,
       "separateMajorMinor": false,
-      "groupName": "mise",
+      "groupName": "mise and gh-actions-lock",
       "semanticCommitType": "ci"
     }
   ]
