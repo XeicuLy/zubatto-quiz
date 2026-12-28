@@ -1,6 +1,8 @@
 # シークレット
 
-API の Worker（`apps/api`）は、次の4つの値で動く。名前は `apps/api/wrangler.jsonc` の `secrets.required` に書いてあり、値はリポジトリに入れない（ADR 0005）。
+手元の `.dev.vars` を書くとき、本番の値を入れるとき・変えるときに使う。
+
+API の Worker（`apps/api`）は、次の4つの値で動く。名前は `apps/api/wrangler.jsonc` の `secrets.required` に書いてあり、値はリポジトリに入れない。
 
 | 名前                   | 中身                                                        | ローカルの値                | 本番の値                                                                                                    |
 | ---------------------- | ----------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -10,7 +12,7 @@ API の Worker（`apps/api`）は、次の4つの値で動く。名前は `apps/
 | `GITHUB_CLIENT_SECRET` | GitHub OAuth App の Client Secret                           | ローカル用の OAuth App の値 | 本番用の OAuth App の値                                                                                     |
 
 - `BETTER_AUTH_URL` は秘密の値ではないが、`vars` ではなくシークレットにしている。`vars` は、デプロイのたびに `wrangler.jsonc` に書いた値へ戻る。本番の値を入れ忘れても localhost のまま動き、GitHub から戻る先が localhost になってしまう。シークレットにしておけば、入れ忘れたときにデプロイが「Missing required secrets」で止まる
-- `BETTER_AUTH_URL` が `https://` で始まるかで、Cookie に `Secure` が付くかと、名前の先頭に `__Secure-` が付くかが決まる（ADR 0003）
+- `BETTER_AUTH_URL` が `https://` で始まるかで、Cookie に `Secure` が付くかと、名前の先頭に `__Secure-` が付くかが決まる
 - テスト（vitest）は `apps/api/vitest.config.ts` のテスト用の値で動くので、`.dev.vars` は要らない
 
 ## BETTER_AUTH_SECRET を作る
@@ -49,7 +51,7 @@ pnpm exec wrangler secret put GITHUB_CLIENT_SECRET --env=""
 ```
 
 - GitHub の2つは、コマンドの引数やパイプで渡さない。シェルの履歴に残る。「Enter a secret value:」と聞かれてから貼ると、画面にも出ない
-- 値の末尾の空白と改行は削られる。パイプで渡した値も、聞かれてから貼った値も同じ（wrangler 4.149.0 のソースの `trimEnd()` で、2026-10-31 に確かめた）
+- 値の末尾の空白と改行は削られる。パイプで渡した値も、聞かれてから貼った値も同じ
 - `--env=""` で、`wrangler.jsonc` の先頭の設定（`zubakui-api`）を選ぶ。付けなくても同じ Worker に入るが、`env.e2e` があるので「Multiple environments are defined」という警告が出る
 - 入れたら、名前だけを確かめる。値は表示されない。4つの名前が並ぶ
 
@@ -63,7 +65,7 @@ pnpm exec wrangler secret put GITHUB_CLIENT_SECRET --env=""
 
 本番の API の Worker（`zubakui-api`）がまだないときは、「There doesn't seem to be a Worker called "zubakui-api". Do you want to create a new Worker with that name and add secrets to it?」と聞かれる。`y` と答えると、何もしない空の Worker が作られ、そこにシークレットが入る。パイプで値を渡したときは聞かれず、yes として進む。
 
-この順番にしているのは、`secrets.required` のある Worker を初めてデプロイするとき、シークレットが入っていないと wrangler が「This Worker does not exist yet」というエラーで止まるため。先に `wrangler secret put` で Worker を作っておけば、デプロイはその Worker を中身ごと置き換え、シークレットは引き継がれる。デプロイの workflow に `--secrets-file` を渡さずに済むので、アプリのシークレットを GitHub Actions に置かなくてよい（ADR 0005）。wrangler 4.149.0 のソースで、2026-10-17 に確かめた。
+この順番にしているのは、`secrets.required` のある Worker を初めてデプロイするとき、シークレットが入っていないと wrangler が「This Worker does not exist yet」というエラーで止まるため。先に `wrangler secret put` で Worker を作っておけば、デプロイはその Worker を中身ごと置き換え、シークレットは引き継がれる。デプロイの workflow に `--secrets-file` を渡さずに済むので、アプリのシークレットを GitHub Actions に置かなくてよい。
 
 Worker を消すと（[stop-and-usage.md](stop-and-usage.md)）、シークレットも一緒に消える。また動かすときは、ここからやり直す。
 

@@ -1,35 +1,24 @@
 # リリース（番号・CHANGELOG・タグ・GitHub Release）
 
-版は、本番のデプロイ（deploy.yaml）を main の上で動かすときに、`bump`（auto / major / minor / patch）で選ぶ。デプロイが成功したら、デプロイしたコミットにタグ `vX.Y.Z` と GitHub Release を作り、CHANGELOG と `package.json` の `version` を更新する PR を開く。PR は手でマージする。決めた理由は [ADR 0012](../adr/0012-release-after-deploy-with-changelogen.md) にある。
-
-- タグ `vX.Y.Z` は「この版を本番に出して、デプロイが成功したコミット」の印になる。承認を Reject したときや、デプロイが失敗したときは、何も作らない
-- ただし前の版に戻したあとは、本番が最新のタグより古くなる。本番の Worker がどのコミット・どの版かは、[deploy.md の「デプロイのあとに確かめる」](deploy.md#デプロイのあとに確かめる)の 0 で読む
-- v1.3.0 までは、release-please のリリース PR で版を決め、できた Release でデプロイしていた（ADR 0009・0010）。v1.3.0 までの CHANGELOG の節とタグは、そのときの形のまま残す
+バージョンがどう決まるかを知りたいとき、CHANGELOG の PR をマージするとき、リリースの GitHub App や鍵を用意する・取り替えるときに使う。本番に出す手順そのものは [deploy.md](deploy.md#版を出すふだん) にある。
 
 ## 何が動くか
 
-| workflow                                               | いつ                                | 何をするか                                                                                                          |
-| ------------------------------------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| [pr-title.yaml](../../.github/workflows/pr-title.yaml) | main への PR（題名の編集も）と push | PR の題名（push では main のコミット名）を commitlint で確かめる。main のルールセットの必須のチェック（`pr-title`） |
-| [deploy.yaml](../../.github/workflows/deploy.yaml)     | 手で動かしたとき                    | 版を決め、承認を待ってから本番に出し、成功したらタグ・Release・CHANGELOG の PR を作る（[deploy.md](deploy.md)）     |
+バージョンは、本番のデプロイを main で動かすときに `bump` で選ぶ。デプロイが成功すると、`release` の job が次の順に動く。
 
-deploy.yaml を main の上で動かすと、版とリリースのために次が動く。
+```mermaid
+flowchart TB
+  D["デプロイが成功する"] --> P["CHANGELOG の PR を作る"]
+  P --> G["デプロイしたコミットに<br/>Release とタグ vX.Y.Z を作る"]
+  G --> M["CHANGELOG の PR を<br/>自分でマージする"]
+```
 
-1. `verify-ci` が、最新の `v*` タグを基準にして次の版を決め、リリースノートの文面を作る（`tools/release`）。版・理由・文面は run のまとめ（Summary）に出る。続けられない状態なら、承認の前に止まる（[deploy.md の「何が動くか」](deploy.md#何が動くか)）
-2. `deploy` が、最初に基準のタグを確かめ直してから、本番に出す
-3. `release` が、次の順に作る。どの手順も、すでにあれば飛ばすので、途中で落ちても **Re-run failed jobs** で続きから動かせる
-   1. タグ `vX.Y.Z` がすでにデプロイしたコミットにあれば、前の Re-run で終わっているので、何もしない。別のコミットにあるか、最新の `v*` タグが基準のタグと違えば、何も作らずに止まる
-   2. ブランチ `changelog/vX.Y.Z` の PR が、開いているかマージ済みなら、3〜5 は前の run で済んでいるので飛ばす（閉じただけの PR は数えない）
-   3. main の先頭から、ブランチ `changelog/vX.Y.Z` を切る。前の run が PR を作る前に落ちて残したブランチがあれば、それを使う
-   4. そのブランチの `CHANGELOG.md` の先頭に文面を置き、ルートの `package.json` の `version` を書き換える。同じ版の節がすでにあれば、今回の文面で置き換える（残ったブランチが、別のコミットの run の文面のままにならないように）。GitHub の API（contents API）でコミットするので、コミットには GitHub の署名（Verified）が付く
-   5. PR（`chore: vX.Y.Z の CHANGELOG を更新する`）を開く
-   6. GitHub Release `vX.Y.Z` を、デプロイしたコミット（`target_commitish` が `github.sha`）に作る。タグも、このとき Release の API が作る
+- **タグは「本番に出せたコミット」の印。** Reject したときや、デプロイが失敗したときは作らない
+- **途中で落ちたら、Re-run failed jobs で続きから動かせる。** 済んだ手順は飛ばす。PR を作ったあとで落ちれば、開いた PR が次のデプロイを止めて知らせる。PR を作る前に落ちると何も止まらないので、run の失敗を見て、自分で動かし直す
+- **前のバージョンに戻すとき（タグで動かしたとき）は、** バージョンを決めず、`release` も動かない
+- PR は squash でマージするので、PR の題名が main のコミットになり、CHANGELOG の1行になる。題名の形は [pr-title.yaml](../../.github/workflows/pr-title.yaml) が確かめる
 
-- PR を先に作るのは、途中で落ちたときに、タグだけが残らないようにするため。開いたままの PR が残り、次の dispatch はそれを見て承認の前に止まる
-- `release` は GitHub App の token で書く。GITHUB_TOKEN で作った PR では、ci / e2e が「承認待ち」になって自動では動かないため。GITHUB_TOKEN には、どの job でも書き込みの権限を渡さない
-- `release` は、main だけに絞った Environment `release` で動き、App の秘密鍵はそこにだけ置く。依存パッケージを入れず、node だけで動く。中身は [.github/scripts/release.sh](../../.github/scripts/release.sh) と `tools/release/src/steps.ts`
-- タグの上で動かしたとき（出し直すとき・前の版に戻すとき）は、版を決めず、`release` も動かない
-- マージは squash だけにしている。PR 1つが main の1コミットになり、その題名が CHANGELOG の1行になる
+決めた理由は [ADR 0012](../adr/0012-release-after-deploy-with-changelogen.md) にある。
 
 ## 番号の上がり方
 
@@ -67,13 +56,13 @@ deploy.yaml を main の上で動かすと、版とリリースのために次�
    - Repository permissions: Contents・Pull requests を Read and write にする。Metadata は Read-only のまま
    - Where can this GitHub App be installed?: Only on this account
 3. Create GitHub App を押し、出てきた画面の Client ID を控える
-4. 秘密鍵は、App の設定の `key_pairs` のページ（`https://github.com/settings/apps/<App の名前>/key_pairs`）で Generate a private key を押して作る。秘密鍵（`.pem`）がダウンロードされる。General の画面には出ない（2026-10-28 に確かめた）。隣の `client_secrets`（Client secret）は人がこの App でログインするためのもので、作らない
+4. 秘密鍵は、App の設定の `key_pairs` のページ（`https://github.com/settings/apps/<App の名前>/key_pairs`）で Generate a private key を押して作る。秘密鍵（`.pem`）がダウンロードされる。General の画面には出ない。隣の `client_secrets`（Client secret）は人がこの App でログインするためのもので、作らない
    - 鍵はすぐ下の 3 で secret に入れて消すので、2 で Environment を作ってから作るとよい
 5. 左の Install App から、このアカウントに入れる。Only select repositories で `zubatto-quiz` だけを選ぶ
 
 権限の理由: Contents は CHANGELOG の PR のブランチ・`package.json`・CHANGELOG・Release とタグを書くため、Pull requests は CHANGELOG の PR を開くため。ラベルは使わないので、Issues は要らない。workflow の中でも、token の権限を `contents` と `pull-requests` の書き込みだけに絞る。
 
-Workflows の権限も要らない。`.github/workflows/` を変えたコミット（#315）にも、Release の API でタグ v1.4.0 を作れた（2026-11-14 に確かめた）。Workflows の権限を求められるのは、git の push で workflow のファイルを書き換えるとき。タグはすでにあるコミットを指すだけで、CHANGELOG の PR は `CHANGELOG.md` と `package.json` しか書かない。
+Workflows の権限も要らない。求められるのは、git の push で workflow のファイルを書き換えるときだけで、タグや CHANGELOG の PR では書き換えない。
 
 ### 2. Environment `release` を作り、main だけに絞る
 
@@ -122,7 +111,7 @@ gh api repos/XeicuLy/zubatto-quiz --jq '{allow_merge_commit, allow_rebase_merge,
 
 ### 5. v\* のタグを App だけが作れるようにする
 
-`v*` のタグは本番への入口になるので（ADR 0010）、タグを作る・動かす・消すのを、1 の App だけに許すルールセットを入れる。`release` の job は、この App の token で Release を作り、そのときにタグもできる。
+`v*` のタグは本番への入口になるので、タグを作る・動かす・消すのを、1 の App だけに許すルールセットを入れる。`release` の job は、この App の token で Release を作り、そのときにタグもできる。
 
 1. App の設定画面（`https://github.com/settings/apps/<App の名前>`）の About に出る **App ID**（数字）を読む。3 で入れた Client ID とは別のもの
 2. `docs/runbooks/release-tag-ruleset.json` の `bypass_actors[0].actor_id` が、その App ID と同じかを見る。違えば直す PR を出す（App を作り直したときなど）
@@ -130,28 +119,6 @@ gh api repos/XeicuLy/zubatto-quiz --jq '{allow_merge_commit, allow_rebase_merge,
 4. 作ったあとで、production の Environment に `v*` のタグを許す（[deploy.md](deploy.md#github-の-environmentproductionを作る)）。逆の順にしない
 
 打ち間違えたタグを消すときは、ルールセットを一時的に止める（[branch-protection.md の「打ち間違えたタグを消す」](branch-protection.md#打ち間違えたタグを消す)）。
-
-## release-please から切り替える（一度だけ）
-
-v1.3.0 までの release-please の流れから、この流れに切り替えた PR（#245）のときに、一度だけ行う。2026-11-14 に済ませ、v1.4.0 を出した。
-
-1. マージする**直前**に、release-please のリリース PR が開いていないことを確かめる。開いていれば閉じる。切り替えの PR をマージしたあとにも、もう一度確かめる
-   - 確かめてからマージするまでの間に、ほかの PR を main にマージすると、release-please がそのたびにリリース PR を作り直す。#317 のマージの23秒後にリリース PR（#318）ができ、その7分後に #315 をマージしたので、release-please を消したあとも #318 が開いたまま残った。残った PR は、ブランチが `changelog/` で始まらないので `verify-ci` は止まらないが、マージすると CHANGELOG と `package.json` が release-please の形で書き換わる。マージせずに閉じ、ブランチも消す（`gh pr close <番号> --delete-branch`）
-
-   ```sh
-   gh pr list --state open --label 'autorelease: pending' --json number,title
-   ```
-
-2. 切り替えの PR をマージする。release-please の workflow・設定・manifest は同じ PR で消えるので、2つの仕組みが同時にタグを打つ期間はない
-3. App の権限から Issues を外す。App の設定画面（`https://github.com/settings/apps/<App の名前>/permissions`）の Repository permissions で、Issues を No access にして保存する。権限を減らすときは、インストール先での承認は要らない
-4. release-please が使っていたラベルを消す。過去のリリース PR に付いていたラベルも外れるが、ほかに使っている場所はない
-
-   ```sh
-   gh label delete 'autorelease: pending' --yes
-   gh label delete 'autorelease: tagged' --yes
-   ```
-
-5. 最初の版を出す（[deploy.md の「版を出す」](deploy.md#版を出すふだん)）。基準は v1.3.0 になる。CHANGELOG の見出しは、v1.3.0 までの日本語の節（release-please が書いた形）から、changelogen の英語と絵文字の節に変わる。過去の節は書き換えない
 
 ## ふだんのリリース
 
@@ -172,7 +139,7 @@ v1.3.0 までの release-please の流れから、この流れに切り替えた
 
 - **Release ができる前にマージしない**。`release` が PR を作ったあとで落ちたとき、開いた PR が次の dispatch を止めて知らせる。先にマージすると、この止める仕組みが効かなくなる（[deploy.md の「release が途中で失敗したとき」](deploy.md#release-が途中で失敗したとき)）
 - 開いている間は、次の dispatch が承認の前に止まる。マージを忘れない
-- 題名は `chore:` なので、次の CHANGELOG に出ず、版も上げない。タグ vX.Y.Z のあとに main へ入ったのがこの PR だけ（ほかに feat・fix・perf・破壊的変更がない）なら、マージした直後の main で auto を動かすと、`verify-ci` の Plan release が「vX.Y.Z のあとに feat・fix・perf・破壊的変更がない」で止まる。CI を待つ前に止まり、production の Deployment も、タグも Release もできない（2026-11-14 に v1.4.0 のあとで確かめた。16 秒で止まった）。PR が開いている間に feat などがマージされていれば、止まらずに次の版を決めて承認を待つ
+- 題名は `chore:` なので、次の CHANGELOG に出ず、版も上げない。タグ vX.Y.Z のあとに main へ入ったのがこの PR だけ（ほかに feat・fix・perf・破壊的変更がない）なら、マージした直後の main で auto を動かすと、`verify-ci` の Plan release が「vX.Y.Z のあとに feat・fix・perf・破壊的変更がない」で止まる。CI を待つ前に止まり、何もできない。PR が開いている間に feat などがマージされていれば、止まらずに次の版を決めて承認を待つ
 - 行を直したいときは、マージする前に、PR のブランチで `CHANGELOG.md` を直してよい。PR があれば、`release` を Re-run してもブランチとファイルには触れないので、直した節は書き戻されない。Release の本文も同じに直すときは、`gh release edit vX.Y.Z --notes-file <ファイル>` か、Release の画面の Edit で直す
 - 件名が利用者に通じない行が出ないよう、元の PR の題名を、利用者から見て何が変わったかで書く
 

@@ -1,53 +1,41 @@
 # 本番のデプロイ
 
-本番のデプロイとマイグレーションは、GitHub Actions の workflow（[.github/workflows/deploy.yaml](../../.github/workflows/deploy.yaml)）で行う。workflow は手で動かしたとき（`workflow_dispatch`）にだけ動き、そのときに版の上げ方（`bump`）を選ぶ（ADR 0012）。PR を main にマージしただけでは動かない。本番の最中は何もデプロイしない決まり（ADR 0006・0012）を、マージで破らないため（ADR 0005）。
+新しいバージョンを本番に出すとき、前のバージョンに戻すとき、デプロイが途中で止まったときに使う。Cloudflare のトークンを作る・取り替えるときも、ここを読む。
 
-本番に出す job は、動くたびに承認を待つ（Environment `production` の Required reviewers。ADR 0009）。ボタンを押し間違えても、承認しなければ本番には何も出ず、タグも Release も作らない。
-
-main の上で動かしてデプロイが成功すると、そのコミットにタグ `vX.Y.Z` と GitHub Release を作り、CHANGELOG の PR を開く（[release.md](release.md)）。
-
-手元からは `wrangler deploy` しない。デプロイの手順が workflow のファイルに残り、手元の `wrangler.jsonc` に D1 の ID が書き戻されることもない。
+- **本番の最中は動かさない。** 部屋の WebSocket が、すべて切れることがある
+- **自分の PC から `wrangler deploy` しない。** デプロイは、GitHub Actions の [deploy.yaml](../../.github/workflows/deploy.yaml) だけで行う
 
 ## 何が動くか
 
-いつも全体（マイグレーション → API の Worker → 画面の Worker）を出す。画面だけを出す道はない（ADR 0012 の K1）。
+手で動かしたときにだけ動く。PR を main にマージしただけでは、何も出ない。
 
-| どこで動かすか                          | 動くもの                                                                                                                                                              | 承認 |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| main（ふだん）                          | `verify-ci`（版を決める → CI を待つ）→ `deploy`（確かめ直す → 画面のビルド → マイグレーション → API の Worker → 画面）→ `release`（CHANGELOG の PR → タグと Release） | 1回  |
-| タグ `vX.Y.Z`（出し直す・前の版に戻す） | `verify-ci`（CI を待つ）→ `deploy`（画面のビルド → マイグレーション → API の Worker → 画面）                                                                          | 1回  |
+```mermaid
+flowchart TB
+  M["main で動かす<br/>（新しいバージョンを出す）"] --> V["verify-ci<br/>出してよいかを確かめる"]
+  T["タグで動かす<br/>（出し直す・前に戻す）"] --> V
+  V -->|問題があれば| X["止まる"]
+  V -->|よい| A{"承認するか"}
+  A -->|Reject| N["何も出ない"]
+  A -->|Approve| D["deploy<br/>D1 → API → 画面"]
+  D -->|main のときだけ| R["release<br/>CHANGELOG の PR と Release"]
+```
 
-- main の上なら、はじめに `verify-ci` が次の版を決める（[.github/scripts/release.sh](../../.github/scripts/release.sh) の `plan`）。基準は最新の `v*` タグで、そこから動かしたコミットまでの commit を読む。次のどれかなら、ここで止まり、承認の画面まで来ない
-  - `bump` が `auto` で、feat・fix・perf・破壊的変更（`!`）がない
-  - 最新の `v*` タグが、動かしたコミットの祖先でない（これまでの版を含まないコミットを出さない）
-  - 最新の `v*` タグが、すでに動かしたコミットを指している（同じコミットに2つ目の版は作らない。出し直すときはタグの上で動かす）
-  - 前の CHANGELOG の PR（ブランチが `changelog/` で始まる、開いた PR）がある
-- 決めた版・その理由・リリースノートの文面は、run のまとめ（Summary）に出る。承認の前に読める
-- 続けて `verify-ci` が、動かしたコミットが main の履歴にあるかと、そのコミットで必須のチェック（`ci`・`e2e`・`pr-title`）が成功しているかを確かめる。main にないコミットなら止まる。失敗したチェックがあれば止まる。まだ走っているチェックと、まだ見つからないチェックは、終わるまで待つ（30 秒ごとに確かめ、30 分で止める）。GitHub の API から読めなかったとき（`api_error`）も、次の周で確かめ直す。止まったときは、本番には何も出さない
-  - main にマージした直後に動かすと、main の CI が走っている間に始まる。待たずに止めると、毎回動かし直すことになる（ADR 0010 の Q1）
-  - 版を先に決めるので、上げるものがないときは、CI を 30 分待たずに止まる
-  - main の履歴にあるかは、GitHub の compare API（`main...<コミット>`）で見る。`identical`（main の先頭）か `behind`（main の先頭より前。動かしたあとに別の PR が入ったときや、前の版のタグで動かしたとき）なら、main にある
-  - 確かめるチェックの名前は、main のルールセット（[main-ruleset.json](main-ruleset.json)）の必須のチェックから読む。ルールセットにチェックを足せば、`verify-ci` も同じものを見る
-  - PR の CI は、試しのマージコミットで動くので、main に入ったコミットにはチェックが付かない。そのため `ci.yaml` は main への push でも動く
-  - `verify-ci` は本番に触らないので、Environment（`production`）を使わず、Cloudflare のトークンも読まない。読めるのはコード・check run・PR だけ。CI を待っている間に、トークンを読める job はない
-  - 確かめ方は [.github/scripts/verify-required-checks.sh](../../.github/scripts/verify-required-checks.sh) にある。`pnpm run lint` が shellcheck にかけ、`tools/docs-check` のテストが偽の `gh` で動かす
-- main の上なら、`deploy` は最初に、最新の `v*` タグがまだ `verify-ci` の基準のタグと同じかと、前の CHANGELOG の PR が開いていないかを確かめ直す（`release.sh guard`）。**Re-run failed jobs** は成功済みの `verify-ci` を動かし直さないので、古い run を動かし直したときに、あとから出た版を古いコミットで上書きしないようにする。依存パッケージを入れる step と、Cloudflare の secret を読む step より前にある
-- main の上なら、`deploy` が成功したあとに `release` が動く。先に CHANGELOG の PR を作り、次にデプロイしたコミットへ Release とタグを作る。どの手順も、すでにあれば飛ばす（[release.md の「何が動くか」](release.md#何が動くか)）。`deploy` が失敗したときと、タグの上で動かしたときは動かない
+`verify-ci` は、次のときに止まる。止まったら、[失敗したとき](#失敗したとき)の表を読む。
 
-- 承認は、`production` を使う job ごとに求められる（2026-10-27 に、job を3つに分けていたころの `all` で確かめた。ドキュメントには書かれていない）。`production` を使う job は `deploy` の1つだけにしてあるので、承認は1回になる（ADR 0010）。`release` は `release` の Environment を使い、承認は求めない
-  - 承認を1回にするのに、承認だけの job を先頭に置き、`production` から reviewers を外す形は採らない。Cloudflare のトークンを持つ `production` に承認を付けておけば、main のどの workflow がそれを使っても、承認なしではトークンを読めない（ADR 0009）
-- 注: Cloudflare のドキュメントでは、コードの更新を含むデプロイで部屋の DO は再起動し、WebSocket はすべて切れる。ただ、O2 のリハーサルでは、眠っていた部屋の接続は切れずに新しい版へ引き継がれた（[記録](../rehearsal/o2-rehearsal.md#わかったこと)）。いつ切れるかを当てにできないので、本番の最中はデプロイしない
-- 画面の Worker をデプロイしても、開いている画面は、リロードするまで前のコードのまま動く。メッセージの仕様が変わっていなければ、そのまま遊び続けられる（[O2 のリハーサル](../rehearsal/o2-rehearsal.md#わかったこと)で確かめた）
-- メッセージの仕様は、API と画面のどちらが先に新しくなっても動くように変える。API を先に出すので、開いたままの前の画面は、新しい API のメッセージを読む。画面は知らない項目を取り除いて読むので、サーバーが項目を足しても前の画面は動く。逆に、新しい画面がその項目を必須にすると、前の API（Go 版に向けたときなど）から届いたメッセージを捨ててしまう。サーバーのメッセージに項目を足すときは、受け取る側でないときの値を決める（`myResult.bonusPoints` は `.default(0)`）。`ws.schema.json` は送る形で書くので、そこでは必須のまま残る
-- `deploy` の job は、画面のビルド（`vite build`）→ D1 のマイグレーション（`wrangler d1 migrations apply DB --remote`）→ API の Worker → 画面の Worker の順に step を行う。画面の Worker が Service binding で API の Worker を呼ぶので、API を先にする（ADR 0006）
-- 画面のビルドは、Cloudflare のトークンを渡さない step で、本番に触る前に行う。ビルドが落ちれば、その試行では本番に何も出さない。トークンを渡す3つの step は、wrangler だけを動かす（[operations.md の「トークンを wrangler だけに渡す」](../architecture/operations.md#トークンを-wrangler-だけに渡す)）
-- どれかの step が失敗すると、その後ろの step は動かない。`verify-ci` が止まると、`deploy` も `release` も動かない
-- 同じ workflow は同時に1つしか動かない。動いている間にもう一度動かすと、新しいほうは前のものが終わるまで待つ。動いているものは途中で止めない。1つずつ動くので、次の run が版を数えるのは、前の run の `release` がタグを打ったあとになる
-- 待てるのは1つだけ。待っている run があるときにさらに動かすと、待っていた run は取り消され（Cancelled）、新しいほうに置き換わる。頼んだ run がすべて動くとは限らない（2026-10-17 に GitHub のドキュメントで確かめた）
-  - 最後にデプロイされるのは、いつも最後に頼んだ run のコードになる。続けて動かしたときは、Actions の一覧で取り消された run がないかを見る
-  - 承認を待っている run も、動いている1つに数えられる。承認を待っている run があるときに動かすと、新しい run は `verify-ci` も始まらないまま `pending` で待ち、前の run が終わってから動き出した（2026-10-31 に v1.1.0 で確かめた）
-  - すべての run を並べて順に動かす設定（`queue: max`）は使わない。並んだ順に動く保証がなく、古いコミットの run があとから動いて、古い画面に戻ることがありうる
-- 呼ぶスクリプトは root の `build:web`・`db:migrate:remote`・`deploy:api`・`deploy:web`。API の Worker は `--env=""` で本番の設定（`wrangler.jsonc` の先頭）を選ぶ。画面の `deploy:web` は `wrangler deploy` だけで、同じ job の中で先に動いた `build:web` の出力を上げる
+- 必須のチェック（`ci`・`e2e`・`pr-title`）が失敗している。まだ走っているなら、30分まで待つ
+- 動かしたコミットが main にない
+- main で動かしたときだけ、次も確かめる
+  - `auto` を選んだのに、前のタグから、バージョンを上げる変更（feat・fix・perf・破壊的変更）がない
+  - 前のタグが、もうこのコミットに付いている。または、そのタグまでの変更が、このコミットに入っていない
+  - 前の CHANGELOG の PR が開いたままになっている
+
+知っておくこと:
+
+- いつも全体（D1 のマイグレーション → API → 画面）を出す。途中の step が落ちると、その後ろは動かない
+- 同時に動くのは1つだけ。承認を待っている run も1つに数える。待てるのも1つだけで、さらに動かすと、待っていた run は取り消される
+- 画面を出しても、開いたままの画面は、リロードするまで前のコードで動く。だから、メッセージの形を変えるときは、API と画面のどちらが先に新しくなっても動くようにする
+
+なぜこの形かは、[operations.md](../architecture/operations.md#デプロイの-workflow) にある。
 
 ## はじめに一度だけ用意するもの
 
@@ -55,7 +43,7 @@ main の上で動かしてデプロイが成功すると、そのコミットに
 
 ### Cloudflare の API トークンを作る
 
-workflow が Cloudflare に入るためのトークン。同じアカウントにほかのプロジェクトもあるので、漏れたときに届く範囲を、ズバクイの2つの Worker と D1 だけに絞る。画面の名前と権限は、2026-12-20 に Cloudflare のドキュメント（Account API tokens と、Workers の authorization のページ）で確かめた。
+workflow が Cloudflare に入るためのトークン。同じアカウントにほかのプロジェクトもあるので、漏れたときに届く範囲を、ズバクイの2つの Worker と D1 だけに絞る。
 
 1. ダッシュボードの **Manage account** → **Account API tokens** を開き、**Create token** を選ぶ
 2. 名前を `zubakui-github-actions` などにする。**Permission policies** で **Start from scratch** を選ぶ。テンプレートの Edit Cloudflare Workers は、アカウントのすべての Worker などに届くので使わない
@@ -78,9 +66,9 @@ Editor では、まだない Worker を作れず、ない Worker は scope に�
 
 ### GitHub の Environment（production）を作る
 
-トークンとアカウント ID は、リポジトリの secret ではなく、Environment（`production`）の secret に入れる。workflow の中で `environment: production` を書いた job だけが読めるので、PR ごとの CI（`ci.yaml`）からは読めない（ADR 0005 の DD4）。
+トークンとアカウント ID は、リポジトリの secret ではなく、Environment（`production`）の secret に入れる。workflow の中で `environment: production` を書いた job だけが読めるので、PR ごとの CI（`ci.yaml`）からは読めない。
 
-さらに、デプロイしてよい ref を、main ブランチと `v*` のタグだけに絞る。`workflow_dispatch` はどのブランチやタグの上でも動かせるので、絞らないと、マージ前のブランチのコードを本番にデプロイでき、トークンも読めてしまう。`v*` のタグは、出し直すときと前の版に戻すとき（そのタグの上で動かす）のために許す（ADR 0010・0012）。
+さらに、デプロイしてよい ref を、main ブランチと `v*` のタグだけに絞る。`workflow_dispatch` はどのブランチやタグの上でも動かせるので、絞らないと、マージ前のブランチのコードを本番にデプロイでき、トークンも読めてしまう。`v*` のタグは、出し直すときと前の版に戻すとき（そのタグの上で動かす）のために許す。
 
 `v*` を許す前に、`v*` のタグをリリースの App だけが作れるようにしておく（[branch-protection.md の「タグのルールセットを作る」](branch-protection.md#タグのルールセットを作る)）。タグのルールセットがないまま許すと、書き込みの権限があれば誰でも、好きなコミットに `v*` を打って本番に出せる。
 
@@ -114,7 +102,7 @@ jq -n --argjson id "$(gh api user --jq .id)" '{prevent_self_review: false, can_a
 - `prevent_self_review` は `false` にする。`true` にすると、自分で動かした run を自分で承認できず、1人ではデプロイできなくなる
 - `can_admins_bypass` は `false` にする。`true` だと、管理者（自分）は承認の画面で決まりを飛ばせてしまう
 - PUT は送らなかった項目を既定に戻すので、`deployment_branch_policy` も一緒に送る。「main だけ」の一覧（`deployment-branch-policies`）は別の API にあり、`custom_branch_policies: true` を送れば消えない
-- Required reviewers は、Free・Pro・Team のプランでは public のリポジトリでしか使えない。private のリポジトリで使うには Enterprise が要る（2026-10-27 に GitHub のドキュメントで確かめた）。このリポジトリは public なので、Free のまま使える
+- Required reviewers は、Free・Pro・Team のプランでは public のリポジトリでしか使えない。private のリポジトリで使うには Enterprise が要る。このリポジトリは public なので、Free のまま使える
 - 画面からも付けられる。Settings → Environments → `production` → Required reviewers に自分を足し、「Prevent self-review」は外し、「Allow administrators to bypass configured protection rules」も外す
 
 入れたら、[dashboard-settings.md の「Environment」](dashboard-settings.md#environment)のコマンドで、secret の名前、許した ref、承認の決まりを確かめる。
@@ -149,7 +137,7 @@ gh run watch
    gh pr list --head changelog/vX.Y.Z --json number,title,url --jq '.[] | "\(.number) \(.title) \(.url)"'
    ```
 
-   - Release を作った時刻は `publishedAt` で読む。`createdAt` は、Release を作った時刻ではなく、タグのコミットの時刻になる（v1.4.0 では、PR が 09:12:56、Release の `publishedAt` が 09:12:58 で、`createdAt` はコミットの 09:05:50 だった）
+   - Release を作った時刻は `publishedAt` で読む。`createdAt` は、Release を作った時刻ではなく、タグのコミットの時刻になる
 
 6. Release ができたことを確かめてから、CHANGELOG の PR を squash でマージする（[release.md の「CHANGELOG の PR をマージする」](release.md#changelog-の-pr-をマージする)）
 
@@ -165,8 +153,8 @@ gh run watch
 ```
 
 - 使われる deploy.yaml も、そのタグのコミットのものになる（`bump` の欄は使われない）
-- 新しいタグ・Release・CHANGELOG の PR はできない。`verify-ci` の版を決める step と、`deploy` の `Recheck release base` は skipped になり、`release` も skipped になる（2026-11-14 に v1.4.0 で出し直して確かめた）
-- **v1.3.0 までのタグに戻すときは、`target` に `all` を選ぶ**。そのころの deploy.yaml には `target` の欄があり、既定は `web`。既定のまま動かすと画面だけが戻り、API の Worker は新しいまま残る（v1.0.0〜v1.3.0 のどのタグの deploy.yaml も、`web` と `all` の2つで、既定は `web`。2026-11-14 に確かめた）
+- 新しいタグ・Release・CHANGELOG の PR はできない。`verify-ci` の版を決める step と、`deploy` の `Recheck release base` は skipped になり、`release` も skipped になる
+- **v1.3.0 までのタグに戻すときは、`target` に `all` を選ぶ**。そのころの deploy.yaml には `target` の欄があり、既定は `web`。既定のまま動かすと画面だけが戻り、API の Worker は新しいまま残る（v1.0.0〜v1.3.0 のどのタグの deploy.yaml も、`web` と `all` の2つで、既定は `web`）
 
   ```sh
   gh workflow run deploy.yaml --ref v1.3.0 -f target=all
@@ -187,8 +175,8 @@ gh run watch
 - 承認は1回。承認すると、`deploy` の job が、画面のビルド → マイグレーション → API → 画面を続けて行う
 - 承認しないまま30日たつと、`deploy` は失敗する。出すのをやめるなら **Reject** を押す。job が1つなので、Reject すると何も出ない。マイグレーションも API も画面も前のままで、タグも Release も PR も作られない
 - Reject した run は、失敗として履歴に残る（`deploy` は failure、`release` は skipped）
-- Reject しても、production の Deployment は1つ残る。Deployment は承認を待ち始めたときにでき（状態は `waiting`）、Reject すると `failure` になる。job は何も動いていないが、Deployments の一覧の先頭は、この失敗した Deployment になる。前に成功した Deployment は `ACTIVE` のまま残る（2026-11-14 に v1.4.0 のタグの run で確かめた）
-- Reject した run も、**Re-run all jobs** で動かし直して承認すれば出せる。そのときは新しい Deployment ができ、Reject したときの Deployment は `failure` のまま残る（同じ日に確かめた）
+- Reject しても、production の Deployment は1つ残る。Deployment は承認を待ち始めたときにでき（状態は `waiting`）、Reject すると `failure` になる。job は何も動いていないが、Deployments の一覧の先頭は、この失敗した Deployment になる。前に成功した Deployment は `ACTIVE` のまま残る
+- Reject した run も、**Re-run all jobs** で動かし直して承認すれば出せる。そのときは新しい Deployment ができ、Reject したときの Deployment は `failure` のまま残る
 
 終わったら、[下の「デプロイのあとに確かめる」](#デプロイのあとに確かめる)を行う。
 
@@ -215,14 +203,14 @@ gh run watch
    - `fatal: No names found` と出るときは、まだ1つもタグがない（最初のリリースの前）。SHA だけを見る
 
 1. 本番の URL（`https://zubakui-web.<サブドメイン>.workers.dev`）が開く
-2. 開発者ツールの Console に、`Content Security Policy` の違反が出ていない（ADR 0004）
-3. `/login` から GitHub でログインでき、`/admin` に入れる。開発者ツールの Network で、次を見る（ADR 0003・0006）
-   - `/api/auth/callback/github` の要求の Request Headers の `Cookie` に、`__Secure-better-auth.oauth_state` がある（ログインの state を D1 ではなくこの Cookie に入れる。#350）。GitHub から戻る要求は別のサイトからの移動なので、この Cookie が `SameSite=Lax` でないと付かず、ログインできない
+2. 開発者ツールの Console に、`Content Security Policy` の違反が出ていない
+3. `/login` から GitHub でログインでき、`/admin` に入れる。開発者ツールの Network で、次を見る
+   - `/api/auth/callback/github` の要求の Request Headers の `Cookie` に、`__Secure-better-auth.oauth_state` がある（ログインの state を D1 ではなくこの Cookie に入れる）。GitHub から戻る要求は別のサイトからの移動なので、この Cookie が `SameSite=Lax` でないと付かず、ログインできない
    - その応答の `Set-Cookie` の `__Secure-better-auth.session_token` に、`HttpOnly`・`SameSite=Lax`・`Secure` が付いている。名前が `__Secure-` で始まらないときは、`BETTER_AUTH_URL` が `https://` で始まっていない（[secrets.md](secrets.md)）
 4. 問題セットを作り、部屋を作る。Network を WS で絞り、`/api/rooms/<部屋の ID>/ws/host` の Request Headers の `Cookie` に `__Secure-better-auth.session_token` がある
 5. 別の端末か別のブラウザで参加用の URL を開いて参加し、最終ランキングまで通す。終わったら部屋を終える
 6. 1〜5 の間、`pnpm -s run logs:api` を動かしておき（[logs.md](logs.md#本番中に手元のファイルに残す)）、次を見る
-   - `/api/rooms/<部屋の ID>/ws/host` の呼び出しの `request.headers` に、`cookie`（値は `REDACTED`）と、本番の URL の `origin` がある。画面の Worker から Service binding で転送しても、2つのヘッダーが API の Worker に届いている（ADR 0006）
+   - `/api/rooms/<部屋の ID>/ws/host` の呼び出しの `request.headers` に、`cookie`（値は `REDACTED`）と、本番の URL の `origin` がある。画面の Worker から Service binding で転送しても、2つのヘッダーが API の Worker に届いている
    - `"outcome": "exception"` の呼び出しがない
 7. ダッシュボードの Observability でも、同じ時間帯にエラーがないことを見る（[logs.md](logs.md#ダッシュボードで見る)）
 8. 試しに作った問題セットは、管理画面から消してよい
@@ -254,7 +242,7 @@ gh run watch
 | `deploy` の Deploy web Worker      | デプロイのエラー                                                                            | 直して main にマージし、もう一度動かす。同じコードのままなら、失敗した run の **Re-run failed jobs** でもよい（マイグレーションと API も、もう一度行われる）                                                                                                                                                                                                                 |
 | `release`                          | どこかの step で落ちた                                                                      | 本番には出ている。下の「release が途中で失敗したとき」                                                                                                                                                                                                                                                                                                                       |
 
-- マイグレーションが通って API の step が止まると、新しいスキーマを古い API のコードが使っている状態になる。マイグレーションは古いコードでも動くもの（テーブルや列を足すもの）にしているので、そのまま動き続ける（ADR 0005）。直してもう一度 `all` で動かすと、当て済みのマイグレーションは飛ばされる（「No migrations to apply!」）
+- マイグレーションが通って API の step が止まると、新しいスキーマを古い API のコードが使っている状態になる。マイグレーションは古いコードでも動くもの（テーブルや列を足すもの）にしているので、そのまま動き続ける。直してもう一度 `all` で動かすと、当て済みのマイグレーションは飛ばされる（「No migrations to apply!」）
 - **Re-run failed jobs** は、失敗した job をはじめから動かす。`deploy` は1つの job なので、画面の step だけが失敗したときも、マイグレーション（当て済みなら飛ばされる）と API の Worker が、もう一度行われる。本番の外なら困らない
 - **Re-run は、いちばん新しい run にだけ使う**。古い run の Re-run は、ふつうは `deploy` の最初の確かめ直しで止まるが、止められない場面がある（下の「release が途中で失敗したとき」）
 
@@ -272,7 +260,7 @@ gh run watch
   - Re-run せずに次の版を出したときは、次の run が同じ番号を選ぶことがある。そのときは、次の run の `release` が残ったブランチを使い、同じ版の節を、次の run の文面（前のタグから次の run のコミットまで）で作り直す。落ちた run の変更も、この文面に入るので失われない。落ちた run の番号は、次の run が使う
 - Re-run では直らない落ち方もある。Re-run は最初の run の deploy.yaml（App の token に頼む権限を含む）のまま動くので、deploy.yaml の権限が足りずに落ちたときは、あとから deploy.yaml を直しても通らない。[release.md の「Release を手で作る」](release.md#release-を手で作る)の手順で、その版の Release を手で作る
 - Re-run は、いちばん新しい run にだけ使う。新しい run の `release` が PR を作る前に落ちた状態では、タグも PR もなく、最新のタグは前と同じままなので、それより古い run を Re-run すると、`deploy` の確かめ直しを素通りして、古いコミットで本番を上書きしてしまう
-- `release` の最初の確かめ（`check-release`）は、タグ `vX.Y.Z` がすでにデプロイしたコミットにあれば何もせずに終わる。成功した run の `release` だけを Re-run しても（run の画面で `release` の job を選ぶか、`gh run rerun <run の ID> --job <job の ID>`）、「vX.Y.Z はすでにこのコミットにある」と出て、PR・Release・タグは増えない（2026-11-14 に v1.4.0 で確かめた）。タグが別のコミットにあるとき、または最新の `v*` タグが基準のタグと違うときは、何も作らずに止まる。止まったときは、あとから別の版が出ている。その run の変更は、次の版の CHANGELOG に入る
+- `release` の最初の確かめ（`check-release`）は、タグ `vX.Y.Z` がすでにデプロイしたコミットにあれば何もせずに終わる。成功した run の `release` だけを Re-run しても（run の画面で `release` の job を選ぶか、`gh run rerun <run の ID> --job <job の ID>`）、「vX.Y.Z はすでにこのコミットにある」と出て、PR・Release・タグは増えない。タグが別のコミットにあるとき、または最新の `v*` タグが基準のタグと違うときは、何も作らずに止まる。止まったときは、あとから別の版が出ている。その run の変更は、次の版の CHANGELOG に入る
 
 ## トークンを作り直す・やめる
 
@@ -299,4 +287,4 @@ gh run watch
 4. ダッシュボードの Account API tokens で、古いトークンを消す
 
 - **漏れたかもしれないときは、順番を逆にする。** 先に古いトークンを消し（[incident.md の「secret が漏れた」](incident.md#secret-が漏れた)）、調べてから作り直す。トークンはデプロイにしか使わないので、消しても動いている本番は止まらない
-- デプロイをやめるとき: ダッシュボードでトークンを消し、`gh secret delete CLOUDFLARE_API_TOKEN --env production` と `gh secret delete CLOUDFLARE_ACCOUNT_ID --env production` で GitHub からも消す（ADR 0005）。Worker を止める手順は [stop-and-usage.md](stop-and-usage.md#止める)
+- デプロイをやめるとき: ダッシュボードでトークンを消し、`gh secret delete CLOUDFLARE_API_TOKEN --env production` と `gh secret delete CLOUDFLARE_ACCOUNT_ID --env production` で GitHub からも消す。Worker を止める手順は [stop-and-usage.md](stop-and-usage.md#止める)
