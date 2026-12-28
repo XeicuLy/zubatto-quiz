@@ -67,7 +67,7 @@ const answeringStarted = (n: number) => ({
 const notHost = { type: 'error', code: 'not_host' };
 const invalidState = { type: 'error', code: 'invalid_state' };
 
-describe('進行操作を受け付ける接続（S1・ADR 0003）', () => {
+describe('進行操作を受け付ける接続', () => {
   it.each<ClientMessage>([
     { type: 'showQuestion', questionIndex: 0 },
     { type: 'retryQuestion', questionIndex: 0 },
@@ -91,7 +91,7 @@ describe('進行操作を受け付ける接続（S1・ADR 0003）', () => {
   });
 });
 
-describe('出題と受付開始（F8・S2）', () => {
+describe('出題と受付開始', () => {
   it('出題では問題文だけを全員に配り、受付開始で初めて選択肢を配る', async () => {
     const stub = await newRoom();
     const player = await connectPlayer(stub);
@@ -106,7 +106,7 @@ describe('出題と受付開始（F8・S2）', () => {
     expect(await readRoom(stub)).toMatchObject({ phase: 'accepting' });
   });
 
-  it('締切の前に回答者に届くメッセージに、正解が含まれない（S2・ADR 0002）', async () => {
+  it('締切の前に回答者に届くメッセージに、正解が含まれない', async () => {
     const stub = await newRoom();
     const player = await joinPlayer(stub, 'たろう');
     const host = await connectHostWithSend(stub);
@@ -130,7 +130,7 @@ describe('出題と受付開始（F8・S2）', () => {
   });
 });
 
-describe('締切（F9）', () => {
+describe('締切', () => {
   let now: number;
 
   beforeEach(() => {
@@ -188,7 +188,7 @@ describe('締切（F9）', () => {
     expect(await readRoom(stub)).toMatchObject({ phase: 'fastest' });
   });
 
-  it('未確認の接続のほうが早いとき、alarm はその時刻に予定される（ADR 0004）', async () => {
+  it('未確認の接続のほうが早いとき、alarm はその時刻に予定される', async () => {
     const stub = await newRoom();
     await connect(stub, { role: 'player' });
     const pendingDeadline = now + JOIN_TIMEOUT_MS;
@@ -199,7 +199,7 @@ describe('締切（F9）', () => {
     expect(await readAlarm(stub)).toBe(pendingDeadline);
   });
 
-  it('締切のほうが早いとき、未確認の接続を受け付けても、alarm は締切の時刻のままになる（ADR 0004）', async () => {
+  it('締切のほうが早いとき、未確認の接続を受け付けても、alarm は締切の時刻のままになる', async () => {
     const stub = await newRoom();
     await startAnswering(stub);
     const deadline = now + LIMIT_MS;
@@ -210,7 +210,7 @@ describe('締切（F9）', () => {
     expect(await readAlarm(stub)).toBe(deadline);
   });
 
-  it('締切を過ぎたら、alarm が遅れていても、その問題はやり直せず、そのまま ② へ進める（A3）', async () => {
+  it('締切を過ぎたら、alarm が遅れていても、その問題はやり直せず、そのまま ② へ進める', async () => {
     const stub = await newRoom();
     const player = await connectPlayer(stub);
     const host = await startAnswering(stub);
@@ -241,7 +241,7 @@ describe('締切（F9）', () => {
     expect(await readRoom(stub)).toMatchObject({ phase: 'fastest', deadlineAt: null });
   });
 
-  it('受付中に休止しても、締切が残り、alarm で締め切られる（A3）', async () => {
+  it('受付中に休止しても、締切が残り、alarm で締め切られる', async () => {
     const stub = await newRoom();
     await startAnswering(stub);
 
@@ -254,8 +254,8 @@ describe('締切（F9）', () => {
   });
 });
 
-describe('締切前の問題のやり直し（A3）', () => {
-  /** 回答の行を直接書く。回答の受け付けは T22 で作る */
+describe('締切前の問題のやり直し', () => {
+  /** 回答の受け付けを通さず、回答の行を直接書く */
   const insertAnswer = (stub: RoomStub, questionId: string, participantId: string) =>
     runInDurableObject(stub, (_instance, state) => {
       state.storage.sql.exec(
@@ -301,7 +301,7 @@ describe('締切前の問題のやり直し（A3）', () => {
   });
 });
 
-describe('締切のあとの順番（F14・F15）', () => {
+describe('締切のあとの順番', () => {
   /** 第 index 問（0始まり）を締め切るまで進めたホスト */
   async function closeQuestion(host: Awaited<ReturnType<typeof connectHostWithSend>>, questionIndex: number) {
     for (const type of ['showQuestion', 'startAnswering', 'closeAnswering'] as const) {
@@ -363,7 +363,7 @@ describe('部屋を終える', () => {
   });
 });
 
-describe('進行操作から配信まで（P1・ADR 0003）', () => {
+describe('進行操作から配信まで', () => {
   it('D1 にも外部にも問い合わせない', async () => {
     const stub = await newRoom();
     const player = await connectPlayer(stub);

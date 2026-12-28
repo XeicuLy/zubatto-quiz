@@ -77,7 +77,7 @@ describe('部屋の DO の SQLite のスキーマ', () => {
     expect(versions).toHaveLength(ROOM_SCHEMA_VERSION);
   });
 
-  it('同じ回答者が同じ問題に2回回答すると、UNIQUE(question_id, participant_id) で断られる（S4）', async () => {
+  it('同じ回答者が同じ問題に2回回答すると、UNIQUE(question_id, participant_id) で断られる', async () => {
     const stub = env.ROOM.getByName('schema-answers-unique');
 
     await runInDurableObject(stub, (_instance, state) => {
@@ -95,7 +95,7 @@ describe('部屋の DO の SQLite のスキーマ', () => {
     });
   });
 
-  it('正規化した名前が同じ回答者は、表示名が違っても入れない（F2）', async () => {
+  it('正規化した名前が同じ回答者は、表示名が違っても入れない', async () => {
     const stub = env.ROOM.getByName('schema-name-unique');
 
     await runInDurableObject(stub, (_instance, state) => {
@@ -145,7 +145,7 @@ describe('部屋の DO の SQLite のスキーマ', () => {
     });
   });
 
-  it('受付の締切の時刻（deadline_at）を持ち、部屋を作ったときは NULL になる（F9・v2）', async () => {
+  it('受付の締切の時刻（deadline_at）を持ち、部屋を作ったときは NULL になる（v2）', async () => {
     const stub = env.ROOM.getByName('schema-deadline-at');
 
     const deadlines = await runInDurableObject(stub, (_instance, state) => {
@@ -160,7 +160,7 @@ describe('部屋の DO の SQLite のスキーマ', () => {
     expect(deadlines).toEqual({ before: null, after: 12_345 });
   });
 
-  it('早押しボーナスの点（bonus_points）は、書かなければ0で、0からその行の得点までしか入らない（F12・v3）', async () => {
+  it('早押しボーナスの点（bonus_points）は、書かなければ0で、0からその行の得点までしか入らない（v3）', async () => {
     const stub = env.ROOM.getByName('schema-bonus-points');
 
     await runInDurableObject(stub, (_instance, state) => {
@@ -186,7 +186,7 @@ describe('部屋の DO の SQLite のスキーマ', () => {
     });
   });
 
-  it('v3 までに作った部屋の DO も、起きたときに v4 を当て、コメントなしのまま締切まで進める（F20・v4）', async () => {
+  it('v3 までに作った部屋の DO も、起きたときに v4 を当て、コメントなしのまま締切まで進める', async () => {
     const stub = await newRoom();
     // v3 の DO を作る。v4 で足した列を落とし、v4 を当てた記録も消す
     await runInDurableObject(stub, (_instance, state) => {
@@ -218,7 +218,7 @@ describe('部屋の DO の SQLite のスキーマ', () => {
     );
   });
 
-  it('入室1回で書くのは参加者の1行だけで、得点の合計は確定した得点から求める（ADR 0004 の DD7）', async () => {
+  it('入室1回で書くのは参加者の1行だけで、得点の合計は確定した得点から求める', async () => {
     const stub = env.ROOM.getByName('schema-join-one-row');
 
     await runInDurableObject(stub, (_instance, state) => {
@@ -249,7 +249,7 @@ describe('部屋の DO の SQLite のスキーマ', () => {
     });
   });
 
-  it('DO を休止させても、表と行が残る（A3）', async () => {
+  it('DO を休止させても、表と行が残る', async () => {
     const stub = env.ROOM.getByName('schema-evict');
 
     await runInDurableObject(stub, (_instance, state) => {
@@ -284,7 +284,7 @@ describe('部屋の DO の SQLite のスキーマ', () => {
   });
 });
 
-describe('接続の attachment の型（ADR 0003・0004）', () => {
+describe('接続の attachment の型', () => {
   it('ホスト・回答者・未確認（null）の3つの形をとる', () => {
     expectTypeOf<Attachment>().toEqualTypeOf<
       { role: 'host'; ownerId: string } | { role: 'player'; participantId: string } | null

@@ -4,13 +4,10 @@ import { getAttachment } from './attachment';
 import { fastestFor, finalRankingFor, myResultsFor, readQuestionOutcome, revealedFor, standingsFor } from './results';
 import { send } from './send';
 
-/**
- * つなぎ直した端末に、今の段階のメッセージを送り直す（A1・F19）。
- * 送るものは、ふだんの配信と同じ形にする。端末は、ふだんの進行と同じ処理で今の画面に戻れる。
- * 出題・受付開始・回答数のメッセージを作る関数は、配信（handlers/host-commands.ts・handlers/answer.ts）もここから使う
- */
+// つなぎ直した端末に、今の段階のメッセージを送り直す。ふだんの配信と同じ形で送るので、端末は同じ処理で今の画面に戻れる。
+// 出題・受付開始・回答数のメッセージを作る関数は、配信（handlers/）もここから使う
 
-/** 問題の1行のうち、締切の前に配ってよい列。正解（correct_index）は読まない（S2） */
+/** 問題の1行のうち、締切の前に配ってよい列。正解（correct_index）と、手がかりになる選択肢のコメントは足さない */
 export type QuestionRow = { id: string; position: number; text: string; choices: string; limit_ms: number };
 
 export const readQuestionRow = (sql: SqlStorage, position: number): QuestionRow =>
@@ -18,7 +15,7 @@ export const readQuestionRow = (sql: SqlStorage, position: number): QuestionRow 
     .exec<QuestionRow>('SELECT id, position, text, choices, limit_ms FROM questions WHERE position = ?', position)
     .one();
 
-/** 出題。問題文だけで、選択肢はまだ送らない（P2） */
+/** 出題。問題文だけで、選択肢はまだ送らない。回答時間は、選択肢が出てから計るため */
 export const questionShownOf = (question: QuestionRow, questionCount: number): QuestionShown => ({
   type: 'questionShown',
   questionId: question.id,
@@ -48,10 +45,7 @@ export function answerProgressOf(sql: SqlStorage, questionId: string): AnswerPro
   return { type: 'answerProgress', questionId, answeredCount, participantCount };
 }
 
-/**
- * 受付中なら、今の問題の回答した人数を返す。受付中でなければ null。
- * 受付中に参加者が増えたときに、ホストへ送り直すのに使う。送らないと分母が古いまま残り、まだ答えていない人がいるのに「全員が回答しました」と出る
- */
+/** 受付中なら、今の問題の回答した人数を返す。受付中でなければ null */
 export function currentAnswerProgress(sql: SqlStorage): AnswerProgress | null {
   const room = sql
     .exec<{ phase: RoomPhase; current_position: number | null }>('SELECT phase, current_position FROM room')
@@ -89,12 +83,8 @@ function resendOwnAnswer(sql: SqlStorage, ws: WebSocket, participantId: string, 
 const QUESTION_FLOW: readonly RoomPhase[] = ['question', 'accepting', 'revealed', 'fastest', 'standings'];
 
 /**
- * join・resume が通った回答者と、つないだホストに、今の段階までのメッセージを送り直す（A1・F19）。
- * その接続にだけ send で送り、ほかの人には配らない。呼ぶ前に、attachment を host か player にしておく。
- *
- * 締切のあとも、その問題の流れを出題から順に送る。端末は questionShown で今の問題を作り直してから、続きを受け取れる。
- * ① はふだんの配信と同じく、ホストには revealed、回答者には本人の myResult だけを送る（ADR 0004）。
- * 締切の前の段階では、正解を読む results.ts を呼ばないので、正解は届かない（S2）
+ * join・resume が通った回答者と、つないだホストに、今の段階までのメッセージを順に送り直す。
+ * 呼ぶ前に、attachment を host か player にしておく
  */
 export function resendCurrentPhase(ctx: DurableObjectState, ws: WebSocket, now: number): void {
   const { sql } = ctx.storage;
@@ -118,6 +108,7 @@ export function resendCurrentPhase(ctx: DurableObjectState, ws: WebSocket, now: 
   const question = readQuestionRow(sql, position);
   const { count } = sql.exec<{ count: number }>('SELECT count(*) AS count FROM questions').one();
 
+  // 締切のあとでも、出題から順に送る。端末は questionShown で今の問題を作り直してから、続きを受け取る
   send(ws, questionShownOf(question, count));
   if (!reached('accepting')) {
     return;
@@ -133,7 +124,7 @@ export function resendCurrentPhase(ctx: DurableObjectState, ws: WebSocket, now: 
     return;
   }
 
-  // ここから締切のあと。結果は締切で確定した得点から作り直す（results.ts）
+  // ここから締切のあと。締切の前の段階では、正解を読む results.ts を呼ばない
   const outcome = readQuestionOutcome(sql, position);
   if (attachment?.role === 'host') {
     send(ws, revealedFor(outcome));

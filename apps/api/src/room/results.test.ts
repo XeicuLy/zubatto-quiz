@@ -62,7 +62,7 @@ describe('revealedFor（① ホストへ）', () => {
     });
   });
 
-  it('問題に選択肢のコメントがあれば、選択肢と同じ並びで載せる（F20）', () => {
+  it('問題に選択肢のコメントがあれば、選択肢と同じ並びで載せる', () => {
     const choiceComments = ['正解の理由', '', 'よくある誤り', '引っかけ'];
 
     expect(revealedFor(outcome([participant('a')], { choiceComments }))).toMatchObject({ choiceComments });
@@ -70,7 +70,7 @@ describe('revealedFor（① ホストへ）', () => {
 });
 
 describe('myResultsFor（① 回答者1人ずつへ）', () => {
-  it('選択肢のコメントは載せない。投影にだけ出す（F20）', () => {
+  it('選択肢のコメントは載せない。投影にだけ出す', () => {
     const results = myResultsFor(
       outcome([participant('a', { answer: wrongAnswer(1000) })], { choiceComments: ['正解の理由', '', '', ''] }),
     );
@@ -90,7 +90,7 @@ describe('myResultsFor（① 回答者1人ずつへ）', () => {
       ),
     );
 
-    // 10問のうち第4問なので、残りは6問 × ボーナスを含む1問の最大 1,200点（F15）
+    // 10問のうち第4問なので、残りは6問 × ボーナスを含む1問の最大 1,200点
     expect(results.get('a')).toMatchObject({
       type: 'myResult',
       questionId: 'q-1',
@@ -112,7 +112,7 @@ describe('myResultsFor（① 回答者1人ずつへ）', () => {
     expect(results.get('c')).toMatchObject({ answer: null, correct: false, points: 0, totalScore: 700 });
   });
 
-  it('自分の位置は、1位が2位との差、2位・3位が順位、4位以下が順位の数字なしで出る（F15）', () => {
+  it('自分の位置は、1位が2位との差、2位・3位が順位、4位以下が順位の数字なしで出る', () => {
     const results = myResultsFor(
       outcome([
         participant('a', { previousTotal: 5000 }),
@@ -147,7 +147,7 @@ describe('myResultsFor（① 回答者1人ずつへ）', () => {
 });
 
 describe('fastestFor（② 全員へ）', () => {
-  it('正解した人を速い順に3人まで、名前と0.01秒単位の秒数で出し、正解した人数と回答した人数を数える（F14）', () => {
+  it('正解した人を速い順に3人まで、名前と0.01秒単位の秒数で出し、正解した人数と回答した人数を数える', () => {
     const result = fastestFor(
       outcome([
         participant('a', { answer: correctAnswer(3520) }),
@@ -174,7 +174,7 @@ describe('fastestFor（② 全員へ）', () => {
     });
   });
 
-  it('全員が不正解なら、最速正解者は「なし」（空）で、正解した人数は0（F14）', () => {
+  it('全員が不正解なら、最速正解者は「なし」（空）で、正解した人数は0', () => {
     const result = fastestFor(
       outcome([participant('a', { answer: wrongAnswer(500) }), participant('b', { answer: wrongAnswer(800) })]),
     );
@@ -213,7 +213,7 @@ describe('fastestFor（② 全員へ）', () => {
   });
 });
 
-describe('最後の2問（F15）', () => {
+describe('最後の2問', () => {
   // 伏せるのは、③ を出せない問題（canShowStandings）と同じ。10問なら第9問（questionIndex 8）から
   it.each<[questionCount: number, questionIndex: number, hidden: boolean]>([
     [10, 0, false],

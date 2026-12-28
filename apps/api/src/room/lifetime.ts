@@ -4,17 +4,12 @@ import { migrate } from './migrate';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/**
- * 終わらせていない部屋を、作ってから自動で終わらせるまでの時間（要件 S5）。
- * 終わらない部屋の ID は、いつまでも使える参加の鍵（S3）になるので、寿命を設ける。
- * 前日や週末の前に部屋を作って URL を配っても、本番の最中に切れない長さにする
- */
+/** 終わらせていない部屋を、作ってから自動で終わらせるまでの時間 */
+// 終わらない部屋の ID は、いつまでも使える参加の鍵になるので、寿命を設ける。
+// 前日や週末の前に部屋を作って URL を配っても、本番の最中に切れない長さにする
 export const ROOM_LIFETIME_MS = 3 * DAY_MS;
 
-/**
- * 終わった部屋の名前・回答・問題を、終わってから消すまでの時間（要件 S5）。
- * ログや D1 の Time Travel が残る日数とそろえる
- */
+/** 終わった部屋の名前・回答・問題を、終わってから消すまでの時間。ログや D1 の Time Travel が残る日数とそろえる */
 export const ENDED_ROOM_RETENTION_MS = 7 * DAY_MS;
 
 type RoomTimes = { created_at: number; ended_at: number | null };
@@ -47,18 +42,16 @@ export function isPurgeDue(sql: SqlStorage, now: number): boolean {
   return endedAt !== null && purgesAt(endedAt) <= now;
 }
 
-/**
- * 部屋のデータをすべて消す。alarm の予定も消える（compatibility_date が 2026-02-24 以降。2026-12-25 に Cloudflare の文書で確認）。
- *
- * deleteAll は表ごと消すので、すぐに空の表を作り直す。メモリに残った DO に次の要求が来ても、initialize の前と同じ「ない部屋」として答えられる。
- * 間にほかの要求が入って表のない状態を見ないよう、blockConcurrencyWhile で包む。途中で失敗したら、DO が作り直されてコンストラクタの migrate が表を作る
- */
+/** 部屋のデータと alarm の予定をすべて消す。消したあとは、initialize の前と同じ「ない部屋」に見える */
 export async function purgeRoom(ctx: DurableObjectState): Promise<void> {
   // 終わった部屋でも、join か resume を送る前の接続は開いている。残すと、消えた部屋への join を受けてしまう
   for (const ws of ctx.getWebSockets()) {
     ws.close(CLOSE_CODES.room_not_found, 'room_not_found');
   }
+  // deleteAll は表ごと消すので、すぐに空の表を作り直す。作り直さないと、メモリに残った DO への次の要求が「表がない」で落ちる。
+  // 間にほかの要求が入らないよう、2つをまとめて包む
   await ctx.blockConcurrencyWhile(async () => {
+    // compatibility_date が 2026-02-24 以降なので、alarm の予定も一緒に消える
     await ctx.storage.deleteAll();
     migrate(ctx.storage);
   });

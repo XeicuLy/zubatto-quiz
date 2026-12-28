@@ -68,7 +68,7 @@ async function roomAt(phase: RoomPhase) {
   return { stub, host, taro, token };
 }
 
-describe('ホスト用の接続の受け付け（ADR 0003）', () => {
+describe('ホスト用の接続の受け付け', () => {
   it('部屋の持ち主がつなぐと、hostReady と参加者一覧が届く', async () => {
     const stub = await newRoom();
     const { participantId } = await joinPlayer(stub, 'たろう');
@@ -91,7 +91,7 @@ describe('ホスト用の接続の受け付け（ADR 0003）', () => {
   });
 });
 
-describe('今の段階のメッセージの送り直し（A1・F19）', () => {
+describe('今の段階のメッセージの送り直し', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -193,7 +193,7 @@ describe('今の段階のメッセージの送り直し（A1・F19）', () => {
   });
 
   it.each(['question', 'accepting'] as const)(
-    '%s の段階でつなぎ直しても、回答者にもホストにも正解が届かない（S2）',
+    '%s の段階でつなぎ直しても、回答者にもホストにも正解が届かない',
     async (phase) => {
       const { stub, taro, token } = await roomAt(phase);
       if (phase === 'accepting') {
@@ -232,7 +232,7 @@ describe('今の段階のメッセージの送り直し（A1・F19）', () => {
   });
 });
 
-describe('選択肢のコメントの配り方（F20・S2）', () => {
+describe('選択肢のコメントの配り方', () => {
   /** コメントに入れる目印。フィールドの名前ではなく中身で調べるので、別の名前で漏れても見つかる */
   const MARK = 'コメントの目印';
   const choiceComments = [`${MARK}・正解`, `${MARK}・誤り`];
@@ -254,7 +254,7 @@ describe('選択肢のコメントの配り方（F20・S2）', () => {
   const answer = { type: 'answer', questionId: 'q-1', choiceIndex: 1, elapsedMs: 1_000 } as const;
 
   it.each(['question', 'accepting'] as const)(
-    '%s の段階では、配った出題・受付開始にも、つなぎ直しの送り直しにも、コメントの中身が出ない（S2）',
+    '%s の段階では、配った出題・受付開始にも、つなぎ直しの送り直しにも、コメントの中身が出ない',
     async (phase) => {
       const { stub, host, taro, token } = await roomWithComments();
       const received: ServerMessage[] = [];

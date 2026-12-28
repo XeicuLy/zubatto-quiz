@@ -13,7 +13,7 @@ const leftoverOf = (stub: RoomStub) =>
     return { room: count('room'), questions: count('questions'), alarm: await state.storage.getAlarm() };
   });
 
-describe('部屋の DO の discard（上限で断った部屋を片づける、所見 A6）', () => {
+describe('部屋の DO の discard（上限で断った部屋を片づける）', () => {
   it('持ち主が呼ぶと、写した問題と寿命の予定ごと消し、ない部屋になる', async () => {
     const stub = await newRoom('alice', 2);
 
@@ -23,7 +23,7 @@ describe('部屋の DO の discard（上限で断った部屋を片づける、�
     expect(await stub.summary('alice')).toBeNull();
   });
 
-  it('ほかのホストが呼んでも、何も消さない（S1）', async () => {
+  it('ほかのホストが呼んでも、何も消さない', async () => {
     const stub = await newRoom('alice', 2);
 
     await stub.discard('mallory');

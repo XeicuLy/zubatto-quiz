@@ -1,11 +1,7 @@
 import { ROOM_MIGRATIONS } from './schema';
 
-/**
- * 部屋の DO の SQLite に、まだ当てていない版のマイグレーションを当てる。DO のコンストラクタで呼ぶ。
- *
- * DO の SQLite では PRAGMA user_version が使えないので（2026-10-12 に Cloudflare のドキュメントで確認）、
- * 当てた版の番号を schema_migrations の表に持つ。
- */
+/** 部屋の DO の SQLite に、まだ当てていない版のマイグレーションを当てる。DO のコンストラクタで呼ぶ */
+// DO の SQLite では PRAGMA user_version が使えないので、当てた版の番号を schema_migrations の表に持つ
 export const migrate = (storage: DurableObjectStorage): void => {
   const { sql } = storage;
   sql.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)');

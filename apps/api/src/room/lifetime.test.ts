@@ -56,7 +56,7 @@ async function endByHost(stub: RoomStub) {
   await socket.closed;
 }
 
-describe('部屋の寿命と片づけ（S5）', () => {
+describe('部屋の寿命と片づけ', () => {
   let now: number;
 
   beforeEach(() => {

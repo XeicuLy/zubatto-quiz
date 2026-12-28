@@ -44,7 +44,7 @@ const readRoom = (stub: DurableObjectStub) =>
     };
   });
 
-describe('部屋の DO の initialize（ADR 0002）', () => {
+describe('部屋の DO の initialize', () => {
   it('持ち主と問題セットの写しを書く。問題は渡した順番どおりで、正解と選択肢のコメントも含む', async () => {
     const stub = newRoom();
 

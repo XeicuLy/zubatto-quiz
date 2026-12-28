@@ -10,10 +10,7 @@ type AcceptResult =
   | { ok: true; elapsedMs: number; progress: AnswerProgress }
   | { ok: false; code: Extract<ErrorCode, 'not_accepting' | 'invalid_choice' | 'already_answered'> };
 
-/**
- * 受付中の問題。正解（correct_index）は読まない（S2）。
- * started_at は受付を始めた時刻。表には持たず、締切から制限時間を引いて求めるので、つなぎ直しても変わらない
- */
+/** 受付中の問題。started_at は締切から制限時間を引いて求めるので、つなぎ直しても変わらない。正解は読まない */
 type AcceptingQuestion = { id: string; choice_count: number; limit_ms: number; started_at: number };
 
 /** 受付中の問題を読む。受付中でないとき（出題中・締切のあと・部屋を終えたあと）は undefined */
@@ -27,10 +24,8 @@ const readAcceptingQuestion = (sql: SqlStorage): AcceptingQuestion | undefined =
     )
     .toArray()[0];
 
-/**
- * 回答を1行書く。同じ人が同じ問題にもう答えていれば、UNIQUE (question_id, participant_id) のかぶりとして何もせず false を返す（S4）。
- * OR IGNORE は CHECK の違反まで黙って捨て、「回答済み」と取り違えるので使わない。かぶりを見る列を ON CONFLICT で名指しする
- */
+/** 回答を1行書く。同じ人が同じ問題にもう答えていれば、何もせず false を返す */
+// OR IGNORE は CHECK の違反まで黙って捨て、「回答済み」と取り違えるので使わない。かぶりを見る列を ON CONFLICT で名指しする
 const insertAnswerOnce = (
   sql: SqlStorage,
   answerRow: { questionId: string; participantId: string; choiceIndex: number; elapsedMs: number; receivedAt: number },
@@ -49,15 +44,11 @@ const insertAnswerOnce = (
   return changes > 0;
 };
 
-/**
- * 回答者の接続から来た回答を受ける（F10・S4）。participantId は、呼ぶ前に attachment から取ったもの（ADR 0004）。
- *
- * 受付中かどうかの確認から挿入までを、await を挟まず1つの transactionSync で行う。
- * DO は1つのスレッドで動くので、締切の操作や同じ人のもう1件の回答が、確認と挿入のあいだに割り込まない
- */
+/** 回答者の接続から来た回答を受ける。participantId は、呼ぶ前に attachment から取ったもの */
+// 受付中かの確認から挿入までを、await を挟まず1つの transactionSync で行う。締切の操作や2回目の回答が、あいだに割り込まない
 export function handleAnswer(ctx: DurableObjectState, ws: WebSocket, participantId: string, answer: Answer): void {
   const now = Date.now();
-  // alarm は最大1分ほど遅れるので、締切を過ぎても受付中のままのことがある。先に締め切り、締切のあとの回答を通さない（F10）
+  // alarm は最大1分ほど遅れるので、締切を過ぎても受付中のままのことがある。先に締め切り、締切のあとの回答を通さない
   closeAnsweringIfDue(ctx, now);
 
   const { sql } = ctx.storage;
@@ -71,7 +62,8 @@ export function handleAnswer(ctx: DurableObjectState, ws: WebSocket, participant
     if (answer.choiceIndex >= question.choice_count) {
       return { ok: false, code: 'invalid_choice' };
     }
-    // 端末で計った値を使う（P2）。ただし、受付を始めてから届くまでの時間から通信の余裕を引いた値より小さくはしない（Z1）。
+    // 回線の遅い人が損をしないよう、端末で計った値を使う。ただし、受付を始めてから届くまでの時間から
+    // 通信の余裕を引いた値より小さくはしない。短い時間を偽って送っても、得をしないようにするため。
     // 制限時間を超えた値は制限時間に丸め、速さの点を0にするだけで、回答としては受け付ける。
     // 負の値は protocol の検査で invalid_message になり、ここへは来ない
     const elapsedMs = normalizeElapsedMs(
