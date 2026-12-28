@@ -1,12 +1,8 @@
 import { vi } from 'vitest';
 
-/**
- * GitHub の API（api.github.com）への fetch を差し替え、呼ばれた URL とヘッダーを覚える（ADR 0013）。
- *
- * vitest-plugin では、テストと exports.default.fetch で呼んだ Worker が同じ isolate で動くので、
- * globalThis.fetch を差し替えればルートの中の呼び出しにも効く。テストから API への要求（exports.default.fetch）は差し替えない。
- * 外へは1回も出さないので、答えを決めていない要求が来たらテストを落とす
- */
+// GitHub の API（api.github.com）への fetch を差し替え、呼ばれた URL とヘッダーを覚える。
+// テストと、exports.default.fetch で呼んだ Worker は同じ isolate で動くので、globalThis.fetch を差し替えればルートの中にも効く
+
 export interface GithubStub {
   /** 呼ばれた順の要求 */
   readonly requests: readonly Request[];
@@ -16,10 +12,7 @@ export interface GithubStub {
 export const githubUser = (id: number, login: string, type: 'User' | 'Organization' = 'User') =>
   Response.json({ id, login, type, name: null });
 
-/**
- * fetch を差し替える。respond は要求ごとの応答を返す。投げれば、fetch がその値で失敗する（時間切れ・通信の失敗）。
- * vi.restoreAllMocks（afterEach）で元に戻す
- */
+/** fetch を差し替える。respond が投げれば、通信の失敗になる。afterEach の vi.restoreAllMocks で元に戻す */
 export function stubGithub(respond: (request: Request) => Response | Promise<Response>): GithubStub {
   const requests: Request[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {

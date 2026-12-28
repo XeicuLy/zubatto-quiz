@@ -3,17 +3,14 @@ import { describe, expect, it } from 'vitest';
 
 import app from '@/index';
 
-// openapi.json は protocol の zod から書き出したもの（ADR 0011）。packages/protocol は exports に載せていないので、ファイルを直に読む
+// openapi.json は protocol の zod から書き出したもの
 import openapi from '../../../packages/protocol/schema/openapi.json';
 
-/**
- * openapi.json に書かない経路と、その理由。`<小文字のメソッド> <OpenAPI の書き方の経路>` で持つ。
- * 足すときは理由を書き、消したルートの行は消す（残っていると、下のテストが落ちる）
- */
+/** openapi.json に書かない経路と、その理由。`<小文字のメソッド> <OpenAPI の書き方の経路>` で持つ */
 const NOT_IN_SPEC: Record<string, string> = {
   'get /api/health': '死活確認だけの経路で、画面からは呼ばない',
-  'get /api/auth/*': 'Better Auth の経路で、形は Better Auth が決める（ADR 0003）',
-  'post /api/auth/*': 'Better Auth の経路で、形は Better Auth が決める（ADR 0003）',
+  'get /api/auth/*': 'Better Auth の経路で、形は Better Auth が決める',
+  'post /api/auth/*': 'Better Auth の経路で、形は Better Auth が決める',
   'get /api/rooms/{roomId}/ws/host': 'WebSocket の入口で、メッセージの形は ws.schema.json に書く',
   'get /api/rooms/{roomId}/ws/play': 'WebSocket の入口で、メッセージの形は ws.schema.json に書く',
 };
@@ -21,11 +18,8 @@ const NOT_IN_SPEC: Record<string, string> = {
 /** OpenAPI 3.1 の Path Item で、操作を表すキー。parameters・summary などはこれ以外 */
 const HTTP_METHODS = new Set(['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace']);
 
-/**
- * Hono のルートを `get /api/question-sets/{id}` の形にそろえる。
- * app.routes には .use() のミドルウェアが ALL として、ハンドラーの前のバリデーターが同じ操作のもう1行として入るので、
- * ALL を除き、Set で重なりをまとめる
- */
+/** Hono のルートを `get /api/question-sets/{id}` の形にそろえる */
+// app.routes には、ミドルウェアが ALL として、バリデーターが同じ操作のもう1行として入る。ALL を除き、Set で重なりをまとめる
 function routeOperations(routes: readonly RouterRoute[]): Set<string> {
   return new Set(
     routes

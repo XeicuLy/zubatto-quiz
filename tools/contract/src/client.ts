@@ -4,12 +4,12 @@ import { request as httpsRequest } from 'node:https';
 
 import { validateResponse, validateServerMessage } from './validate.ts';
 
-/**
- * サーバーにつなぐ部品。受け取った HTTP の応答と WebSocket のメッセージは、すべて validate.ts で調べる。
- * protocol の TypeScript は import しないので、メッセージは type と中身のキーだけを持つ形として扱う
- */
+// サーバーにつなぐ部品。受け取った HTTP の応答と WebSocket のメッセージは、すべて validate.ts で調べる。
+// protocol の TypeScript は import しないので、メッセージは type と中身のキーだけを持つ形として扱う
 
-/** テスト用のログインの経路。TS のサーバーではテスト専用の入口（apps/api/test/e2e-entry.ts）にだけあり、openapi.json にはない */
+/** テスト用のログインの経路。本番にはない */
+// openapi.json には書かない。仕様に書くと、Go 版も本番の入口に足してよいと読めてしまうため。
+// apps/api から import しないのは、契約テストを TS のサーバーから切り離しておくため
 const LOGIN_PATH = '/api/e2e/login';
 
 /** ホストのセッション。cookie はログにもエラーにも出さない */
@@ -18,15 +18,11 @@ export interface HostSession {
   origin: string;
   /** Cookie ヘッダーにそのまま入れる値 */
   cookie: string;
-  /** 許可リストに入った GitHub のユーザー ID。管理者だけの経路で、このホストを見分けるのに使う（ADR 0013） */
+  /** 許可リストに入った GitHub のユーザー ID。管理者だけの経路で、このホストを見分けるのに使う */
   githubUserId: string;
 }
 
-/**
- * 新しいホストとしてログインする。テスト用のログインは `{ cookies: [{ name, value, … }], githubUserId }` を返す
- * （cookies は Playwright の addCookies に渡せる形）ので、その name と value を Cookie ヘッダーの形にする。
- * admin を true にすると、管理者のホストになる（ADR 0013）。渡さなければ本文を送らず、管理者でないホストになる
- */
+/** 新しいホストとしてログインし、返ってきた cookies を Cookie ヘッダーの形にする。admin を true にすると、管理者のホストになる */
 export async function loginAsHost(origin: string, { admin }: { admin?: boolean } = {}): Promise<HostSession> {
   const response = await fetch(new URL(LOGIN_PATH, origin), {
     method: 'POST',
@@ -52,9 +48,8 @@ export interface ApiResult {
 export type Caller = Pick<HostSession, 'origin'> & Partial<Pick<HostSession, 'cookie'>>;
 
 /**
- * ホストのセッション（またはログインしていない人）で HTTP API を呼び、応答を openapi.json で調べる。
- * operation は openapi.json のキー（`'PUT /api/question-sets/{id}'`）で、`{…}` は params で埋める。
- * Cookie で認証する状態を変える経路は csrf() を通るので、ブラウザと同じ Origin と Sec-Fetch-Site を付ける
+ * HTTP API を呼び、応答を openapi.json で調べる。cookie のない session なら、ログインしていない人として呼ぶ。
+ * operation は openapi.json のキー（`'PUT /api/question-sets/{id}'`）で、`{…}` は params で埋める
  */
 export async function request(
   session: Caller,
@@ -93,14 +88,9 @@ export type ServerMessage = { type: string } & Record<string, unknown>;
 /** 1つのメッセージを待つ上限 */
 const WAIT_MS = 10_000;
 
-/**
- * 部屋の WebSocket を1本開く。
- *
- * - Node の組み込みの WebSocket（undici）は、ブラウザと違って headers で Origin と Cookie を付けられる
- * - 受け取ったものはすべて ws.schema.json で調べてためる。waitFor を呼ぶ前に届いていても取りこぼさない
- * - 合わないものが1つでも届いたら、待っている waitFor もこれからの waitFor も、その理由で失敗させる。
- *   loadtest のボットのように数えて捨てると、最初のずれがほかの待ちの時間切れに埋もれる
- */
+/** 部屋の WebSocket を1本開き、届いたものをすべて ws.schema.json で調べてためる */
+// 合わないものが1つでも届いたら、待っている waitFor もこれからの waitFor も、その理由で失敗させる。
+// 数えて捨てると、最初のずれがほかの待ちの時間切れに埋もれる
 export class ContractSocket {
   readonly #socket: WebSocket;
   readonly #received: ServerMessage[] = [];
@@ -181,7 +171,7 @@ export class ContractSocket {
     this.#socket.send(JSON.stringify(message));
   }
 
-  /** 仕様に合わない文字列やバイナリを、そのまま送る。送り続ける接続を切る約束（ADR 0017）を確かめるときだけ使う */
+  /** 仕様に合わない文字列やバイナリを、そのまま送る。送り続ける接続を切る約束を確かめるときだけ使う */
   sendRaw(data: string | Uint8Array): void {
     if (this.#socket.readyState !== WebSocket.OPEN) {
       throw new Error(`送れない（close code ${this.#closeCode ?? 'なし'}）`);
@@ -227,14 +217,11 @@ export class ContractSocket {
 }
 
 /**
- * 部屋の入口へ WebSocket の Upgrade の要求を1つ送り、返ってきた状態コードを返す。受け付けられたら（101）すぐ閉じる。
- * 応答を返さずに切られたら null を返す。つなげなかったとき（ECONNREFUSED など）は失敗する。
- *
- * - Node の WebSocket は、断られたときの状態コードを見せない（閉じたときの code が 1006 になるだけ）ので、node:http で握手する
- * - 付けるのは握手に要るヘッダーと headers だけ。ブラウザと違って Origin は自分では付けないので、Origin のない要求を作れる
- * - vite preview（@cloudflare/vite-plugin 1.63.1）は、Worker が 101 でない応答を返すと、それを返さずに接続を切る。
- *   本番や Go のサーバーなら状態コードが返るが、どちらの形でも「受け付けなかった」ことは確かめられる
+ * 部屋の入口へ Upgrade の要求を1つ送り、返ってきた状態コードを返す。応答を返さずに切られたら null。
+ * Origin は自分では付けないので、Origin のない要求を作れる
  */
+// Node の WebSocket は、断られたときの状態コードを見せないので、node:http で握手する。
+// vite preview は、Worker が 101 でない応答を返すと、それを返さずに接続を切る。どちらの形でも「受け付けなかった」と分かる
 export function handshakeStatus(url: string, headers: Record<string, string> = {}): Promise<number | null> {
   const target = new URL(url);
   const send = target.protocol === 'wss:' ? httpsRequest : httpRequest;

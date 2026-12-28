@@ -22,10 +22,7 @@ export interface HostSession {
   cookie: string;
 }
 
-/**
- * ホストのセッションで HTTP API を呼ぶ。
- * Cookie で認証する状態を変える経路は csrf() を通るので、ブラウザと同じ Origin と Sec-Fetch-Site を付ける
- */
+/** ホストのセッションで HTTP API を呼ぶ。csrf() を通るよう、ブラウザと同じ Origin と Sec-Fetch-Site を付ける */
 async function callApi(session: HostSession, method: string, path: string, body?: unknown): Promise<Response> {
   const response = await fetch(new URL(path, session.origin), {
     method,
@@ -65,7 +62,7 @@ export async function createQuestionSet(session: HostSession, input: QuestionSet
   return createQuestionSetResponseSchema.parse(await response.json()).id;
 }
 
-/** 部屋の DO は問題セットを写し終えているので、部屋を作ったあとならセットを消しても遊べる（ADR 0002） */
+/** 部屋の DO は問題セットを写し終えているので、部屋を作ったあとならセットを消しても遊べる */
 export async function deleteQuestionSet(session: HostSession, id: string): Promise<void> {
   await callApi(session, 'DELETE', `/api/question-sets/${id}`);
 }
@@ -85,8 +82,8 @@ export function roomSocketUrl(origin: string, roomId: string, entry: 'host' | 'p
 /**
  * closeAnswering を送ったあとの、ホストへの revealed の届き方
  *
- * - measured: 送ったあとに届いた。P1 締切と P4 を測る
- * - not_revealed: 待つ上限のあいだに届かなかった。P4 の遅れか取りこぼしで、alarm のせいではない
+ * - measured: 送ったあとに届いた。締切が届くまでと、結果が出るまでの時間を測る
+ * - not_revealed: 待つ上限のあいだに届かなかった。遅れか取りこぼしで、alarm のせいではない
  * - alarm_first: 送る前に届いていた。ほぼ同時に alarm が締め切ったので、時間は測れない
  */
 export type CloseTiming = 'measured' | 'not_revealed' | 'alarm_first';
@@ -102,14 +99,14 @@ export function closeTimingOf(revealedAt: number | null, closedAt: number): Clos
 const WAIT_MS = 10_000;
 
 export interface RoomPlan {
-  /** ログに出す名前（部屋1 など）。部屋の ID は参加用の URL になるので出さない（S3） */
+  /** ログに出す名前（部屋1 など）。部屋の ID は参加用の URL になるので出さない */
   label: string;
   questionCount: number;
   limitMs: number;
 }
 
 /**
- * 1部屋を最後まで進める。出題・受付開始・締切は送った時刻からの差を metrics に入れる（P1・P4）。
+ * 1部屋を最後まで進める。出題・受付開始・締切は送った時刻からの差を metrics に入れる。
  * 締切は、全員の回答がそろったら（answerProgress）、そろわなければ制限時間が来たら送る。
  * 先に部屋の DO の alarm が締め切ったら、その問題の締切は測らず、notes に残す
  */
@@ -144,7 +141,7 @@ export async function playRoom(
   for (let questionIndex = 0; questionIndex < plan.questionCount; questionIndex += 1) {
     log(`${plan.label}: 第${questionIndex + 1}問`);
 
-    // 出題（P1）。questionId はホストに届いた questionShown から知る
+    // 出題。questionId はホストに届いた questionShown から知る
     const shownAt = send({ type: 'showQuestion', questionIndex });
     const isShown = (message: ServerMessage): message is QuestionShown =>
       message.type === 'questionShown' && message.questionIndex === questionIndex;
@@ -155,7 +152,7 @@ export async function playRoom(
     const { questionId } = shown.message;
     await collect('showQuestion', shownAt, isShown);
 
-    // 受付開始（P1）。ボットはこれを受けて、answerDelayMs のあとに答える
+    // 受付開始。ボットはこれを受けて、answerDelayMs のあとに答える
     const startedAt = send({ type: 'startAnswering', questionIndex });
     await collect('startAnswering', startedAt, isType('answeringStarted', questionId));
 
@@ -178,7 +175,7 @@ export async function playRoom(
       );
       await collect(null, 0, isType('myResult', questionId));
     } else {
-      // 締切（P1）と、ホストが結果を出せるようになるまで（P4）
+      // 締切と、ホストが結果を出せるようになるまで
       const closedAt = send({ type: 'closeAnswering', questionIndex });
       const revealed = await host.waitFor(isRevealed, WAIT_MS);
       const timing = closeTimingOf(revealed?.at ?? null, closedAt);

@@ -25,7 +25,7 @@ async function login(): Promise<string> {
   return cookies.map(({ name, value }) => `${name}=${value}`).join('; ');
 }
 
-describe('E2E 用のログインの入口（ADR 0003）', () => {
+describe('E2E 用のログインの入口', () => {
   it('呼ぶたびに別のホストになり、ほかの回の問題セットは見えない', async () => {
     const first = await login();
     const created = await request('/api/question-sets', {
@@ -41,7 +41,7 @@ describe('E2E 用のログインの入口（ADR 0003）', () => {
     expect(await response.json()).toEqual({ questionSets: [] });
   });
 
-  // 契約テストは、ほかのテストと並んで走っても、自分が作ったホストを許可リストの中で見分ける（ADR 0013）
+  // 契約テストは、ほかのテストと並んで走っても、自分が作ったホストを許可リストの中で見分ける
   it('作ったホストの GitHub のユーザー ID を返し、それは許可リストの行の ID と同じ', async () => {
     const response = await request(E2E_LOGIN_PATH, { method: 'POST' });
     const { githubUserId } = await response.json<{ githubUserId: string }>();
@@ -51,7 +51,7 @@ describe('E2E 用のログインの入口（ADR 0003）', () => {
     ]);
   });
 
-  it('作るホストの GitHub のユーザー ID は、本物と同じく数字だけにする。管理画面から外せる形（所見 A11）', async () => {
+  it('作るホストの GitHub のユーザー ID は、本物と同じく数字だけにする。管理画面から外せる形', async () => {
     const response = await request(E2E_LOGIN_PATH, { method: 'POST' });
     const { githubUserId } = await response.json<{ githubUserId: string }>();
 

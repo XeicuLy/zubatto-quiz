@@ -22,10 +22,8 @@ import {
 } from './host.ts';
 import { buildReport, formatMarkdownTable, plannedMetrics, type RunMetrics } from './metrics.ts';
 
-/**
- * O2 のリハーサル（ADR 0001）。複数の部屋に複数のボットを入れて最後まで遊び、P1・P3・P4 を表にする。
- * 使い方は README.md。表は標準出力に、途中の様子は標準エラーに出すので、`> result.md` で表だけを残せる
- */
+// リハーサル。複数の部屋に複数のボットを入れて最後まで遊び、時間と取りこぼしを表にする。使い方は README.md。
+// 表は標準出力に、途中の様子は標準エラーに出すので、`> result.md` で表だけを残せる
 
 const COOKIE_ENV = 'ZUBAKUI_HOST_COOKIE';
 
@@ -36,7 +34,7 @@ const optionsSchema = z.object({
   rooms: z.coerce.number().int().min(1).max(MAX_ROOMS_PER_HOST).default(5),
   bots: z.coerce.number().int().min(1).max(MAX_PARTICIPANTS).default(50),
   questions: z.coerce.number().int().min(1).max(MAX_QUESTIONS).default(3),
-  /** 制限時間（秒）。F9 の範囲 */
+  /** 制限時間（秒） */
   limit: z.coerce
     .number()
     .int()
@@ -135,7 +133,7 @@ async function main() {
     `${options.origin} に ${options.rooms} 部屋 × ${options.bots} 体、${options.questions} 問（制限 ${options.limit} 秒、${options.burst ? '締切の直前に一斉に回答' : 'ばらばらに回答'}）`,
   );
 
-  // 部屋を作ったら問題セットは要らないので、すぐに消す。部屋の DO は問題を写し終えている（ADR 0002）
+  // 部屋を作ったら問題セットは要らないので、すぐに消す。部屋の DO は問題を写し終えている
   const questionSetId = await createQuestionSet(session, loadtestQuestionSet(options.questions, options.limit * 1_000));
   const roomIds: string[] = [];
   try {

@@ -5,11 +5,8 @@ import { Bot } from '../tools/loadtest/src/bot';
 import { loginAsHost } from './helpers/login';
 import { createRoom } from './helpers/room';
 
-/**
- * 投影する待機画面が、スクロールなしの1画面に収まるかを確かめる（#335）。
- * 会場の全員が最初に見る画面で、やることは QR を読むことだけなので、進行の帯まで1枚に見えていてほしい。
- * 並びは jsdom では計算されないので、本物のブラウザで document の高さを測る
- */
+// 投影する待機画面が、スクロールなしの1画面に収まるかを確かめる。会場の全員が最初に見る画面なので、1枚に見えていてほしい。
+// 並びは jsdom では計算されないので、本物のブラウザで document の高さを測る
 
 const TITLE = '待機画面の大きさの部屋';
 /** 会場の投影でよく使う大きさ。1440×900 は、ノート PC をそのまま映したとき */
@@ -59,10 +56,8 @@ async function openLobby(browser: Browser) {
   return { context, host, roomId: room.roomId };
 }
 
-/**
- * 人数分の画面を開くと重いので、O2 のリハーサルのボット（tools/loadtest）を入れ、待機画面に全員が並ぶまで待つ。
- * Node の WebSocket は Origin を付けられるので、本物の回答者と同じく Origin の確かめ（ADR 0006）を通る
- */
+/** 人数分のボットを入れ、待機画面に全員が並ぶまで待つ */
+// 人数分の画面を開くと重いので、リハーサル用のボット（tools/loadtest）を使う
 async function joinBots(host: Page, roomId: string, names: readonly string[]): Promise<Bot[]> {
   const { origin } = new URL(host.url());
   const playUrl = `${origin.replace(/^http/, 'ws')}/api/rooms/${roomId}/ws/play`;

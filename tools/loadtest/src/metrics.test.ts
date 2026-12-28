@@ -86,7 +86,7 @@ function goodRun(): RunMetrics {
 }
 
 describe('plannedMetrics', () => {
-  it('ボットへの P1 と P3 は部屋 × ボット × 問題、ホストへの P4 は部屋 × 問題の件数を見込む', () => {
+  it('ボットに届くものと回答は部屋 × ボット × 問題、ホストに届く結果は部屋 × 問題の件数を見込む', () => {
     const metrics = plannedMetrics({ rooms: 5, bots: 50, questions: 3 });
     expect(metrics.latencies.showQuestion.expected).toBe(750);
     expect(metrics.latencies.startAnswering.expected).toBe(750);
@@ -107,7 +107,7 @@ describe('plannedMetrics', () => {
 });
 
 describe('buildReport', () => {
-  it('P1 の3つ・P4・P3 の順に行を作る', () => {
+  it('ボットに届くまでの3つ・結果が出るまで・取りこぼしの順に行を作る', () => {
     expect(buildReport(goodRun())).toEqual([
       {
         label: 'P1 出題',

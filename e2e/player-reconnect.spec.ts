@@ -5,11 +5,8 @@ import { loginAsHost } from './helpers/login';
 import { countWebSockets, expectWaiting, joinRoom, PHONE, relayPlayerSocket, submitName } from './helpers/player';
 import { createRoom } from './helpers/room';
 
-/**
- * 回答者のつなぎ直しまわり（ADR 0004・A1・F19）。画面と部屋の DO は別々のテストで確かめてあるので、
- * ここでは本物のブラウザでしか確かめられないつなぎ目（localStorage・タブ・本物の close code）を押さえる。
- * 部屋は1つを使い回し、ケースごとにブラウザのコンテキスト（Cookie・localStorage）を分け、名前も変える
- */
+// 回答者のつなぎ直し。本物のブラウザでしか確かめられないつなぎ目（localStorage・タブ・本物の close code）を押さえる。
+// 部屋は1つを使い回し、ケースごとにブラウザのコンテキストと名前を分ける
 
 test.use({ viewport: PHONE });
 
@@ -29,7 +26,7 @@ test.beforeAll(async ({ browser }) => {
   await host.close();
 });
 
-test('読み込み直すと、名前を聞かずに同じ回答者として待機画面に戻る（F19）', async ({ page }) => {
+test('読み込み直すと、名前を聞かずに同じ回答者として待機画面に戻る', async ({ page }) => {
   await joinRoom(page, room.joinUrl, 'リロード');
 
   await page.reload();
@@ -40,7 +37,7 @@ test('読み込み直すと、名前を聞かずに同じ回答者として待�
   await expect(participantsNamed(page, 'リロード')).toHaveCount(1);
 });
 
-test('同じブラウザの別のタブで開くと、前のタブは閉じられ、つなぎ直さない（X1）', async ({ context, page }) => {
+test('同じブラウザの別のタブで開くと、前のタブは閉じられ、つなぎ直さない', async ({ context, page }) => {
   const firstSockets = countWebSockets(page);
   await joinRoom(page, room.joinUrl, 'ふたつめ');
 
@@ -72,12 +69,12 @@ test('保存した秘密で戻れなければ、秘密を消して名前の入�
   await expectWaiting(page, '戻れない2');
 });
 
-test('接続が切れると「再接続中」を出し、つなぎ直したら待機画面に戻る（A1）', async ({ page }) => {
+test('接続が切れると「再接続中」を出し、つなぎ直したら待機画面に戻る', async ({ page }) => {
   const relay = await relayPlayerSocket(page);
   await joinRoom(page, room.joinUrl, '切れる');
 
   relay.cut();
-  // 見える帯には role="status" を付けず、読み上げは __root に常にある領域が受け持つ（#110）。
+  // 見える帯には role="status" を付けず、読み上げは __root に常にある領域が受け持つ。
   // toast の Viewport も aria-live="polite" を持つが role="region" なので、role のない Announcer の領域だけを見る
   const reconnecting = page.getByRole('paragraph').filter({ hasText: '接続が切れました。つなぎ直しています' });
   const announced = page.locator('[aria-live="polite"]:not([role])');
@@ -91,7 +88,7 @@ test('接続が切れると「再接続中」を出し、つなぎ直したら�
   await expect(participantsNamed(page, '切れる')).toHaveCount(1);
 });
 
-test('別のブラウザで同じ名前を入れると、かぶっていると出て、入れ直せる（F2）', async ({ browser, page }) => {
+test('別のブラウザで同じ名前を入れると、かぶっていると出て、入れ直せる', async ({ browser, page }) => {
   await joinRoom(page, room.joinUrl, 'かぶり');
 
   const other = await browser.newContext({ viewport: PHONE });

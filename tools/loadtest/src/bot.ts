@@ -9,7 +9,7 @@ import type { AnswerOutcome } from './metrics.ts';
  * 回答の時間の決め方
  *
  * - spread: 受付のあいだ（残りの 0〜90%）に、ばらばらに答える。ふだんの本番に近い
- * - burst: 残りの 85〜90% のあいだに、全員がまとめて答える。締切の直前の一斉回答（P3）を再現する
+ * - burst: 残りの 85〜90% のあいだに、全員がまとめて答える。締切の直前の一斉回答を再現する
  */
 export type AnswerMode = 'spread' | 'burst';
 
@@ -19,7 +19,7 @@ export function answerDelayMs(mode: AnswerMode, remainingMs: number, random: () 
   return remainingMs * ratio;
 }
 
-/** 回答者と同じ形の秘密（32バイトの base64url、43文字）。ボットのメモリにだけ持ち、ログにも画面にも出さない（ADR 0004） */
+/** 回答者と同じ形の秘密（32バイトの base64url、43文字）。ボットのメモリにだけ持ち、ログにも画面にも出さない */
 function newToken(): string {
   return randomBytes(32).toString('base64url');
 }

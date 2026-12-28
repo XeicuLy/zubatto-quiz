@@ -7,14 +7,8 @@ import { fakeLimiter, fetchWithBindings } from './fake-limiter';
 import { loginAs, ORIGIN, resetHosts } from './host-request';
 import { closeOf, openSocket } from './room-socket';
 
-/**
- * 要求の絞り込み（src/http/throttle.ts、ADR 0017）が、数えるべき経路のすべてにかかっていることを確かめる。
- *
- * 経路は app.routes から拾うので、ルートを足すと、ここで自動的に確かめられる。
- * - ホストの書き込み: /api/auth/* を除く、すべての非 GET の経路。セッションの user.id で数える
- * - 部屋への接続: /ws/ の下の GET。IP で数える
- * 絞り込みは本文の検査より前で働くので、経路ごとの要求の例は要らない。ちょうどの回数と鍵の形は src/http/throttle.test.ts で確かめる
- */
+// 要求の絞り込み（src/http/throttle.ts）が、数えるべき経路のすべてにかかっていることを確かめる。
+// 経路は app.routes から拾うので、足したルートも自動で確かめられる。ちょうどの回数と鍵の形は src/http/throttle.test.ts で確かめる
 
 const SAFE_METHODS = ['GET', 'HEAD'];
 

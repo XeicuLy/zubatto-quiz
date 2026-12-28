@@ -5,13 +5,7 @@ import app from '@/index';
 import { stubGithubUsers } from './github-stub';
 import { apiRequest, apiRequestAs, ORIGIN, resetHosts } from './host-request';
 
-/**
- * 管理者だけの経路（/api/admin/*）の守りを、すべての経路で確かめる（ADR 0013）。
- *
- * 経路は app.routes から拾うので、/api/admin/ の下にルートを足すと、ここに要求の例を書くまでテストが落ちる。
- * 例を書けば、匿名は 401、一般のホストは 403、管理者は通ることを確かめる。守り（requireAdmin）を付け忘れると、一般のホストが通って落ちる。
- * 要求の例は、管理者なら成功する形にする。成功の中身は、経路ごとのテスト（src/routes/admin-hosts.test.ts）で確かめる
- */
+/** 管理者なら成功する要求の例。/api/admin/ の下にルートを足したら、ここに例を足す（足すまでテストが落ちる） */
 const EXAMPLES: Record<string, { path: string; body?: unknown }> = {
   'GET /api/admin/hosts': { path: '/admin/hosts' },
   'POST /api/admin/hosts': { path: '/admin/hosts', body: { login: 'octocat' } },
@@ -33,7 +27,7 @@ beforeEach(async () => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe('管理者だけの経路の守り（ADR 0013）', () => {
+describe('管理者だけの経路の守り', () => {
   it('/api/admin/ の下のすべての経路に、要求の例がある', () => {
     expect(adminOperations.length).toBeGreaterThan(0);
     expect(
