@@ -15,18 +15,18 @@ import {
 // 表の行は fixtures/score.json にあり、Go で書き直すときも同じ JSON を読む。
 // 期待値の config は名前で引く。default は config.ts の defaultScoring と同じ値で、下のテストがずれを見つける
 
-/** F12 の早押しボーナスを入れない設定。要件定義書の表の「得点」の列は、この設定での値 */
+/** 早押しボーナスを入れない設定。要件定義書の表の「得点」の列は、この設定での値 */
 const { withoutQuickBonus } = fixture.configs satisfies Record<string, ScoringConfig>;
 
 describe('defaultScoring', () => {
-  it('要件定義書の「設定値」の初期値どおりで、F12 の早押しボーナスは1.00秒以内の正解に200点', () => {
-    // config.ts を変えたら（M2）、fixtures/score.json の configs.default と期待値も直す
+  it('要件定義書の「設定値」の初期値どおりで、早押しボーナスは1.00秒以内の正解に200点', () => {
+    // config.ts を変えたら、fixtures/score.json の configs.default と期待値も直す
     expect(defaultScoring).toEqual(fixture.configs.default);
   });
 });
 
 describe('scoreAnswer', () => {
-  // 要件定義書「スコアの計算」の「1問の得点の例」の表（M2）。input.elapsedMs は端末で計った時間で、expected は config の名前ごとの得点
+  // 要件定義書「スコアの計算」の「1問の得点の例」の表。input.elapsedMs は端末で計った時間で、expected は config の名前ごとの得点
   for (const { input, expected } of fixture.scoreAnswer) {
     it(`正解で ${input.elapsedMs} ミリ秒（制限 ${input.limitMs} ミリ秒）なら ${expected.withoutQuickBonus} 点、ボーナスを足すと ${expected.default} 点`, () => {
       expect(scoreAnswer(input, withoutQuickBonus)).toBe(expected.withoutQuickBonus);
@@ -41,7 +41,7 @@ describe('scoreAnswer', () => {
 });
 
 describe('quickBonusPoints', () => {
-  // 境目は「以内」（ちょうど1.00秒を含む）。切り捨てたあとの経過時間で比べる（P2）。expected は初期値の設定でのボーナス
+  // 境目は「以内」（ちょうど1.00秒を含む）。切り捨てたあとの経過時間で比べる。expected は初期値の設定でのボーナス
   for (const { input, expected } of fixture.quickBonusPoints) {
     it(`${input.elapsedMs} ミリ秒で正解=${input.correct} なら、ボーナスは ${expected} 点`, () => {
       expect(quickBonusPoints(input)).toBe(expected);
@@ -69,7 +69,7 @@ describe('normalizeElapsedMs', () => {
 
 describe('ANSWER_TIME_ALLOWANCE_MS', () => {
   it('通信の余裕は1.00秒で、fixtures/score.json の answerTimeAllowanceMs と同じ', () => {
-    // config.ts を変えたら（M2）、fixtures/score.json の answerTimeAllowanceMs と flooredElapsedMs の期待値も直す
+    // config.ts を変えたら、fixtures/score.json の answerTimeAllowanceMs と flooredElapsedMs の期待値も直す
     expect(ANSWER_TIME_ALLOWANCE_MS).toBe(fixture.answerTimeAllowanceMs);
   });
 });
@@ -106,7 +106,7 @@ describe('formatSeconds', () => {
   });
 });
 
-describe('配点を設定値だけで変えられる（M2）', () => {
+describe('配点を設定値だけで変えられる', () => {
   const custom: ScoringConfig = { basePoints: 100, maxSpeedPoints: 900, quickBonus: { withinMs: 2000, points: 50 } };
 
   it('基本点・速さの点の上限・ボーナスの条件と点が、渡した設定のとおりになる', () => {
@@ -122,7 +122,7 @@ describe('配点を設定値だけで変えられる（M2）', () => {
     expect(maxPointsPerQuestion(custom)).toBe(1050);
   });
 
-  it('残りの問題で取れる最大の点は、残りの問題数 × 1問の最大の点で、初期値ではボーナスも含む（F15）', () => {
+  it('残りの問題で取れる最大の点は、残りの問題数 × 1問の最大の点で、初期値ではボーナスも含む', () => {
     expect(remainingMaxPoints(7)).toBe(8400);
     expect(remainingMaxPoints(3, withoutQuickBonus)).toBe(3000);
     expect(remainingMaxPoints(0)).toBe(0);

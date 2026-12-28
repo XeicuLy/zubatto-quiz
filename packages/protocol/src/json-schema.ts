@@ -4,10 +4,8 @@ import { clientMessageSchema } from './ws/client-messages.ts';
 import { closeCodeSchema } from './ws/close-codes.ts';
 import { serverMessageSchema } from './ws/server-messages.ts';
 
-/**
- * WebSocket のメッセージ仕様を JSON Schema にする。schema/ws.schema.json に置き、Go へ置き換えるときの正本にする（ADR 0001）。
- * .refine() で書いた条件（名前をコードポイントで数えることなど）は JSON Schema に出ないので、zod のコードも合わせて読む
- */
+/** WebSocket のメッセージ仕様を JSON Schema にする。schema/ws.schema.json に置き、Go 版の正本にする */
+// .refine() で書いた条件（名前をコードポイントで数えることなど）は JSON Schema に出ないので、zod のコードも合わせて読む
 export function buildWsJsonSchema() {
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -22,10 +20,7 @@ export function buildWsJsonSchema() {
   };
 }
 
-/**
- * 1つの文書の中に置く JSON Schema にする。受け付ける入力は input、送る形は output で作る。
- * openapi.json（openapi.ts）も同じ作り方にする
- */
+/** 1つの文書の中に置く JSON Schema にする。受け付ける入力は input、送る形は output で作る */
 export function toDef(schema: z.ZodType, io: 'input' | 'output') {
   // 1つのファイルにまとめるので、それぞれに付く $schema は外す
   const { $schema: _, ...def } = z.toJSONSchema(schema, { io });

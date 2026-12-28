@@ -77,7 +77,7 @@ contract: ## 契約テストをサーバーに向けて走らせる。先に別�
 types: ## エディタ用の Workers の型を作り直す。wrangler.jsonc を変えたら打つ
 	mise exec -- pnpm -r --if-present run types
 
-# 生成した SQL は手で直さない（docs/architecture/backend.md の「D1 のスキーマ」）
+# 生成した SQL は手で直さない（docs/architecture/backend.md の「データの置き場所」）
 db-generate: ## D1 のスキーマからマイグレーションを作る。NAME=<名前> が要る（例: make db-generate NAME=add_rooms）
 	@test -n "$(NAME)" || { echo 'NAME=<名前> を付ける（例: make db-generate NAME=add_rooms）' >&2; exit 1; }
 	mise exec -- pnpm --filter @zubatto-quiz/api run db:generate --name '$(NAME)'

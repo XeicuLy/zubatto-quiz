@@ -30,7 +30,7 @@ const question = (setId: string, choices: string[], correctIndex = 0) => ({
   correctIndex,
 });
 
-describe('マイグレーション（ADR 0005）', () => {
+describe('マイグレーション', () => {
   it('Better Auth・問題セット・許可リスト・部屋の表ができている', async () => {
     const { results } = await env.DB.prepare(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name != 'd1_migrations' ORDER BY name",
@@ -49,7 +49,7 @@ describe('マイグレーション（ADR 0005）', () => {
   });
 });
 
-describe('question_sets.owner_id（ADR 0003）', () => {
+describe('question_sets.owner_id', () => {
   beforeEach(async () => {
     await insertUser('alice');
   });
@@ -93,7 +93,7 @@ describe('questions', () => {
     setId = (await insertSet('alice')).id;
   });
 
-  it('選択肢を配列のまま読み戻せ、制限時間は10,000ミリ秒になる（F9）', async () => {
+  it('選択肢を配列のまま読み戻せ、制限時間は10,000ミリ秒になる', async () => {
     await db.insert(questions).values(question(setId, ['赤', '青', '黄'], 2));
 
     const [row] = await db.select().from(questions);
@@ -110,7 +110,7 @@ describe('questions', () => {
     );
   });
 
-  describe('選択肢が2〜4（F4）', () => {
+  describe('選択肢が2〜4', () => {
     it.each([[['赤', '青']], [['赤', '青', '黄', '緑']]])('%j は入る', async (choices) => {
       await db.insert(questions).values(question(setId, choices));
 
@@ -145,7 +145,7 @@ describe('questions', () => {
     });
   });
 
-  it.each([4_000, 61_000, 10_500])('制限時間 %i ミリ秒は入らない（F9）', async (limitMs) => {
+  it.each([4_000, 61_000, 10_500])('制限時間 %i ミリ秒は入らない', async (limitMs) => {
     await expect(db.insert(questions).values({ ...question(setId, ['赤', '青']), limitMs })).rejects.toHaveProperty(
       'cause.message',
       expect.stringMatching(/CHECK constraint failed: questions_limit_ms_range/),
@@ -185,7 +185,7 @@ describe('account（Better Auth）', () => {
   });
 });
 
-describe('host_allowlist（ADR 0003）', () => {
+describe('host_allowlist', () => {
   it('GitHub のユーザー ID を文字列で持てる', async () => {
     await db.insert(hostAllowlist).values({ githubUserId: '1234567', note: '幹事' });
 
@@ -195,7 +195,7 @@ describe('host_allowlist（ADR 0003）', () => {
     expect(row!.createdAt).toBeInstanceOf(Date);
   });
 
-  // 今ある行も、コマンドで足した行も、管理者にしない。管理者にするのは runbook のコマンドだけ（ADR 0013）
+  // 今ある行も、コマンドで足した行も、管理者にしない。管理者にするのは runbook のコマンドだけ
   it('足した行は管理者でない', async () => {
     await env.DB.prepare("INSERT INTO host_allowlist (github_user_id) VALUES ('1234567')").run();
 
@@ -222,7 +222,7 @@ describe('host_allowlist（ADR 0003）', () => {
   });
 });
 
-describe('rooms（ADR 0018）', () => {
+describe('rooms', () => {
   const ROOM_ID = 'a'.repeat(64);
 
   beforeEach(async () => {
@@ -244,7 +244,7 @@ describe('rooms（ADR 0018）', () => {
     );
   });
 
-  it('user を消すと、その人の部屋の行も消える（ADR 0016）', async () => {
+  it('user を消すと、その人の部屋の行も消える', async () => {
     await db.insert(rooms).values({ id: ROOM_ID, ownerId: 'alice' });
 
     await db.delete(user).where(eq(user.id, 'alice'));

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { addHostRequestSchema, githubLoginSchema } from './hosts.ts';
 
-describe('githubLoginSchema（ADR 0013）', () => {
+describe('githubLoginSchema', () => {
   it.each(['octocat', 'a', 'Alice-Bob', 'x'.repeat(39), 'user-1', '-legacy-'])('%s を通す', (login) => {
     expect(githubLoginSchema.parse(login)).toBe(login);
   });

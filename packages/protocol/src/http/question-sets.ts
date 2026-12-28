@@ -3,7 +3,7 @@ import * as z from 'zod';
 import { questionSetSchema, questionSetTitleSchema } from '../question-set.ts';
 
 /**
- * 問題セットを管理する HTTP API（/api/question-sets）の要求と応答の形（F4・F7）。ホストだけが使える（S1）。
+ * 問題セットを管理する HTTP API（/api/question-sets）の要求と応答の形。ホストだけが使える。
  *
  * - GET    /api/question-sets      → 200 ListQuestionSetsResponse
  * - POST   /api/question-sets      QuestionSetInput → 201 CreateQuestionSetResponse
@@ -14,7 +14,7 @@ import { questionSetSchema, questionSetTitleSchema } from '../question-set.ts';
  * エラーは http/errors.ts の形で返す。他人のセットは、ないセットと同じ 404 にする
  */
 
-/** 作成と更新の本文。questionSetSchema で確かめる。limitMs は省けて、省くと10秒になる（F9） */
+/** 作成と更新の本文。limitMs は省けて、省くと10秒になる */
 export type QuestionSetInput = z.input<typeof questionSetSchema>;
 
 /** 一覧の1行。問題の中身（正解を含む）は持たない */
@@ -33,6 +33,6 @@ export type ListQuestionSetsResponse = z.infer<typeof listQuestionSetsResponseSc
 export const createQuestionSetResponseSchema = z.object({ id: z.uuid() });
 export type CreateQuestionSetResponse = z.infer<typeof createQuestionSetResponseSchema>;
 
-/** 正解を含むセットの全体。ホストの編集画面だけが受け取る（S2） */
+/** 正解を含むセットの全体。ホストの編集画面だけが受け取る */
 export const questionSetDetailSchema = questionSetSchema.extend({ id: z.uuid() });
 export type QuestionSetDetail = z.output<typeof questionSetDetailSchema>;

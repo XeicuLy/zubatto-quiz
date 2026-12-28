@@ -10,5 +10,5 @@ export const jsonBody = <T extends z.ZodType>(schema: T) =>
     }
   });
 
-/** 他人のものとないものに返す本文。403 にすると、それがあることが漏れるので、どちらも 404 にする（S1） */
+/** 他人のものとないものに返す本文。403 にすると、それがあることが漏れるので、どちらも 404 にする */
 export const notFound = { error: 'not_found' } satisfies HttpError;

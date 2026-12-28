@@ -9,6 +9,7 @@ import {
 
 // 部屋の DO の SQLite の表。部屋の状態・回答・得点の正本になる。時刻はどれも Unix のミリ秒。
 // drizzle を使わず SQL をそのまま流すのは、sql.exec が同期で動くため。join の確認と挿入を await なしで行える。
+// 読み書きする SQL には値を ? で渡し、文字列に埋め込まない。入力がそのまま SQL として動いてしまうため
 //
 // 一度デプロイした版の SQL は書き換えず、変えるときは ROOM_MIGRATIONS の末尾に新しい版を足す（直してよいのはコメントだけ）。
 // デプロイの前に作った部屋も、次に起きたときに新しい版を当てる
@@ -39,7 +40,7 @@ CREATE TABLE questions (
   id TEXT PRIMARY KEY,
   -- 何問目か（0始まり）
   position INTEGER NOT NULL UNIQUE CHECK (position BETWEEN 0 AND ${MAX_QUESTIONS - 1}),
-  -- Markdown
+  -- 問題文
   text TEXT NOT NULL,
   -- 選択肢の文字列の JSON の配列。D1 の CHECK を通ったものだけが来るので、数だけを確かめる
   choices TEXT NOT NULL CHECK (json_array_length(choices) BETWEEN ${MIN_CHOICES} AND ${MAX_CHOICES}),

@@ -2,11 +2,8 @@
 export const REDACTED = '[REDACTED]';
 
 /**
- * ログに出す前に、再接続用の秘密（token）を伏せる（ADR 0004）。
- *
- * - 検査に通らなかったメッセージもログに出すので、形を決めつけずに、入れ子の中の token も伏せる
- * - 渡した値は書き換えず、伏せた写しを返す
- * - JSON として読めなかった文字列は、ここを通さずに、長さだけをログに出す
+ * ログに出す前に、再接続用の秘密（token）を伏せた写しを返す。入れ子の中の token も伏せる。
+ * 文字列はそのまま返す。JSON として読めなかったメッセージは渡さず、長さだけをログに出す
  */
 export function redactToken(value: unknown): unknown {
   if (Array.isArray(value)) {

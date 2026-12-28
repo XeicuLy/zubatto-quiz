@@ -65,7 +65,7 @@ describe('fixtures/room-flow.json', () => {
   });
 });
 
-describe('transition: 進行の状態の移り変わり（F8・F14・F15）', () => {
+describe('transition: 進行の状態の移り変わり', () => {
   for (const { name, input, expected } of fixture.transitionAccepted) {
     it(`${name}`, () => {
       expect(transition(input.state, input.command, input.questionCount)).toEqual(expected);
@@ -79,7 +79,7 @@ describe('transition: 進行の状態の移り変わり（F8・F14・F15）', ()
   }
 });
 
-describe('canShowStandings: ③ 途中経過を出せるか（F15）', () => {
+describe('canShowStandings: ③ 途中経過を出せるか', () => {
   for (const { input, expected } of fixture.canShowStandings) {
     it(`${input.questionIndex} 問目（0始まり）・全 ${input.questionCount} 問 → ${expected}`, () => {
       expect(canShowStandings(input.questionIndex, input.questionCount)).toBe(expected);
@@ -87,7 +87,7 @@ describe('canShowStandings: ③ 途中経過を出せるか（F15）', () => {
   }
 });
 
-describe('canSend: 進行画面のボタンを押せるか（T32）', () => {
+describe('canSend: 進行画面のボタンを押せるか', () => {
   for (const { name, input, expected } of fixture.canSend) {
     it(`${name} → ${expected}`, () => {
       expect(canSend(input.room, input.command)).toBe(expected);

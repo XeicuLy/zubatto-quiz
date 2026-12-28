@@ -10,22 +10,17 @@ import {
 } from '../question-set.ts';
 import { questionIdSchema } from './client-messages.ts';
 
-/**
- * サーバーから端末へ送るメッセージ。部屋の DO は、必ず encodeServerMessage を通して送る。
- * z.object は知らない項目を取り除くので、うっかり正解や順位を入れても端末には届かない（S2・F15）。
- *
- * 1問の流れ（docs/design/README.md）に合わせて、メッセージを分ける。
- * 出題 → 受付開始 → ① 正解と回答の分布（締切） → ② 最速正解の発表 → ③ 途中経過（ホストが出したいときだけ） → 次の問題
- */
+// サーバーから端末へ送るメッセージ。部屋の DO は、必ず encodeServerMessage を通して送る。
+// z.object は知らない項目を取り除くので、うっかり正解や順位を入れても端末には届かない
 
-/** 部屋の DO が crypto.randomUUID() で発行する（ADR 0004）。参加者一覧やランキングで全員に配られる */
+/** 部屋の DO が crypto.randomUUID() で発行する。参加者一覧やランキングで全員に配られる */
 export const participantIdSchema = z.uuid();
 
 /** 表示名。join で検査済みのものだけが入る */
 const displayNameSchema = z.string();
 const countSchema = z.int().min(0);
 const pointsSchema = z.int().min(0);
-/** 0.01秒単位に切り捨てた経過時間（P2） */
+/** 0.01秒単位に切り捨てた経過時間 */
 const elapsedMsSchema = z.int().min(0);
 /** 順位が上がった幅。下がったときは送らず0にする（順位の見せ方） */
 const rankUpSchema = z.int().min(0);
@@ -43,11 +38,7 @@ const rankUpSchema = z.int().min(0);
 export const roomPhaseSchema = z.enum(['lobby', 'question', 'accepting', 'revealed', 'fastest', 'standings', 'final']);
 export type RoomPhase = z.infer<typeof roomPhaseSchema>;
 
-/**
- * 部屋の今の状態の要約。joined・resumed・hostReady に入れる。
- * 部屋の DO は、これに続けて今の段階のメッセージ（出題・受付開始・① ② ③ など）を送り直す。
- * 端末は、ふだんの進行と同じ処理で今の画面に戻れる
- */
+/** 部屋の今の状態の要約。joined・resumed・hostReady に入れ、部屋の DO はこれに続けて今の段階のメッセージを送り直す */
 export const roomSnapshotSchema = z.object({
   title: z.string(),
   questionCount: z.int().min(1),
@@ -57,7 +48,7 @@ export const roomSnapshotSchema = z.object({
 });
 export type RoomSnapshot = z.infer<typeof roomSnapshotSchema>;
 
-/** 1部屋の回答者の上限（SC1）。部屋の DO は51人目を room_full で断り、ホストの待機画面は「/ 50 人」と出す */
+/** 1部屋の回答者の上限。部屋の DO は51人目を room_full で断り、ホストの待機画面は「/ 50 人」と出す */
 export const MAX_PARTICIPANTS = 50;
 
 export const participantSummarySchema = z.object({
@@ -85,14 +76,14 @@ export const resumedSchema = z.object({
 });
 export type Resumed = z.infer<typeof resumedSchema>;
 
-/** ホスト用の接続を、部屋の持ち主として受け付けた（ADR 0003） */
+/** ホスト用の接続を、部屋の持ち主として受け付けた */
 export const hostReadySchema = z.object({
   type: z.literal('hostReady'),
   room: roomSnapshotSchema,
 });
 export type HostReady = z.infer<typeof hostReadySchema>;
 
-/** 参加者一覧。入室のたびに全員へ送る（F3） */
+/** 参加者一覧。入室のたびに全員へ送る */
 export const participantsSchema = z.object({
   type: z.literal('participants'),
   participants: z.array(participantSummarySchema),
@@ -101,22 +92,20 @@ export type Participants = z.infer<typeof participantsSchema>;
 
 // ---- 出題から締切まで ----
 
-/**
- * 出題。読み上げのあいだは問題文だけを出すので、選択肢はまだ送らない。
- * 開発者ツールで選択肢を先に見て、考える時間を稼げないようにする（P2）。正解は持たない（S2）
- */
+/** 出題。問題文だけで、選択肢と正解は持たない */
+// 選択肢を一緒に送ると、開発者ツールで先に見て、考える時間を稼げてしまう
 export const questionShownSchema = z.object({
   type: z.literal('questionShown'),
   questionId: questionIdSchema,
   questionIndex: questionIndexSchema,
   questionCount: z.int().min(1),
-  /** Markdown（F5）。生の HTML を許さずに描画する */
+  /** 問題文。HTML や Markdown としては描画しない */
   text: z.string(),
   limitMs: limitMsSchema,
 });
 export type QuestionShown = z.infer<typeof questionShownSchema>;
 
-/** 受付開始。ここで初めて選択肢を送る。正解は持たない（S2） */
+/** 受付開始。ここで初めて選択肢を送る。正解は持たない */
 export const answeringStartedSchema = z.object({
   type: z.literal('answeringStarted'),
   questionId: questionIdSchema,
@@ -136,11 +125,7 @@ export const answerAcceptedSchema = z.object({
 });
 export type AnswerAccepted = z.infer<typeof answerAcceptedSchema>;
 
-/**
- * 回答した人数（「回答 12 / 18 人」）。受付中に、回答を受け付けるたびと、参加者が増えるたびに、ホストへだけ送る。
- * participantCount は参加者の全員（抜けた人も含む）で、受付中に入った人も数える。
- * 回答者の画面には出さないので、締切の直前に50人が一斉に答えても、送るのは回答1件につきホストの接続の数だけで済む
- */
+/** 回答した人数。受付中に、回答を受け付けるたびと参加者が増えるたびに、ホストへだけ送る。participantCount は抜けた人も含む */
 export const answerProgressSchema = z.object({
   type: z.literal('answerProgress'),
   questionId: questionIdSchema,
@@ -151,7 +136,7 @@ export type AnswerProgress = z.infer<typeof answerProgressSchema>;
 
 // ---- ① 正解と回答の分布 ----
 
-/** ① ホストへ: 正解と、選択肢ごとの人数（F13） */
+/** ① ホストへ: 正解と、選択肢ごとの人数 */
 export const revealedSchema = z.object({
   type: z.literal('revealed'),
   questionId: questionIdSchema,
@@ -160,18 +145,13 @@ export const revealedSchema = z.object({
   choiceCounts: z.array(countSchema).min(MIN_CHOICES).max(MAX_CHOICES),
   answeredCount: countSchema,
   participantCount: countSchema,
-  /**
-   * 選択肢のコメント（F20）。choices と同じ並びで、空文字はその選択肢にコメントなし。問題にコメントがなければ空の配列。
-   * どれが正解かの手がかりになるので、締切のあとのここでだけ送る（S2）。投影にだけ出すので、回答者への myResult には持たせない
-   */
+  /** 選択肢のコメント。choices と同じ並びで、空文字はその選択肢にコメントなし。問題にコメントがなければ空の配列 */
+  // 正解の手がかりになるので、締切のあとのここでだけ送る。投影にだけ出すので、回答者への myResult には持たせない
   choiceComments: z.array(z.string()).max(MAX_CHOICES).default([]),
 });
 export type Revealed = z.infer<typeof revealedSchema>;
 
-/**
- * 回答者ごとの自分の位置（F15）。順位の数字を持つのは1〜3位だけ。
- * 「1つ上の人」は、自分より点の高い人のうち一番点の低い人。差の計算は packages/scoring（T14・T23）
- */
+/** 回答者ごとの自分の位置。順位の数字を持つのは1〜3位だけ。「1つ上の人」は、自分より点の高い人のうち一番点の低い人 */
 export const playerPositionSchema = z.discriminatedUnion('kind', [
   /** 1位。2位との差を出す。ほかに回答者がいなければ null */
   z.object({ kind: z.literal('leader'), rankUp: rankUpSchema, leadOverNext: pointsSchema.nullable() }),
@@ -194,10 +174,9 @@ export const myResultSchema = z.object({
   correct: z.boolean(),
   /** この問題の得点 */
   points: pointsSchema,
-  /**
-   * points のうちの早押しボーナス（F12）。もらえなかったら0。画面は設定値を持たず、この点をそのまま出す。
-   * 送る形では必須。画面の Worker だけを先にデプロイしても前の API の結果を捨てないよう、ないときは0として受け取る
-   */
+  /** points のうちの早押しボーナス。もらえなかったら0 */
+  // あとから足した項目なので、古い API のメッセージを捨てないよう、ないときは0として受け取る。
+  // 部屋の DO は結果を MyResult（出力の型）で作るので、入れ忘れは型の誤りになる
   bonusPoints: pointsSchema.default(0),
   totalScore: pointsSchema,
   /** 残りの問題で取れる最大の点（残りの問題数 × 1問の最大の点）。順位にかかわらないので最後の2問でも送る */
@@ -231,7 +210,7 @@ const fastestBaseShape = {
   answeredCount: countSchema,
 };
 
-/** ② 全員へ: 最速の3人と秒数・正解した人数・その問題で一番順位を上げた人（F14） */
+/** ② 全員へ: 最速の3人と秒数・正解した人数・その問題で一番順位を上げた人 */
 export const fastestRevealedSchema = z.discriminatedUnion('ranksHidden', [
   z.object({
     ...fastestBaseShape,
@@ -254,10 +233,7 @@ const rankedEntrySchema = z.object({
   totalScore: pointsSchema,
 });
 
-/**
- * 途中経過の1行の、前の問題の締切からの順位の変化（F15）。どの印を出すかはサーバーが決め、画面は順位を数えない。
- * 下がった幅は持たない（▼ に幅を付けない）。比べ方は packages/scoring の rankChanges
- */
+/** 途中経過の1行の、前の問題の締切からの順位の変化。どの印を出すかはサーバーが決める。下がった幅は持たない */
 export const rankChangeSchema = z.discriminatedUnion('kind', [
   /** 上がった。上げた幅 */
   z.object({ kind: z.literal('up'), by: z.int().min(1) }),
@@ -278,10 +254,8 @@ export const standingsSchema = z.object({
     .array(
       rankedEntrySchema.extend({
         points: pointsSchema,
-        /**
-         * 何も出さないときは null（第1問は前のランキングがないので全員）。
-         * 送る形では必須。画面の Worker だけを先にデプロイしても前の API の途中経過を捨てないよう、ないときは null として受け取る
-         */
+        /** 何も出さないときは null（第1問は前のランキングがないので全員） */
+        // あとから足した項目なので、古い API のメッセージを捨てないよう、ないときは null として受け取る
         rankChange: rankChangeSchema.nullable().default(null),
       }),
     )
@@ -305,7 +279,7 @@ export type FinalRanking = z.infer<typeof finalRankingSchema>;
  * - not_host: ホスト用でない接続から、進行操作を送った
  * - invalid_state: 今の状態ではできない進行操作（questionIndex が合わないなど）
  * - not_accepting: 受付中でない問題への回答
- * - already_answered: 同じ問題への2回目の回答（S4）
+ * - already_answered: 同じ問題への2回目の回答
  * - invalid_choice: その問題の選択肢の数を超える choiceIndex
  */
 export const errorCodeSchema = z.enum([
@@ -344,10 +318,7 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
 ]);
 export type ServerMessage = z.infer<typeof serverMessageSchema>;
 
-/**
- * 送る前に検査して、仕様にない項目を落としてから JSON にする。
- * 仕様に合わないメッセージは送らずに例外にする（部屋の DO の誤りなので、握りつぶさない）
- */
+/** 送る前に検査して、仕様にない項目を落としてから JSON にする。仕様に合わなければ例外にする（部屋の DO の誤り） */
 export function encodeServerMessage(message: z.input<typeof serverMessageSchema>): string {
   return JSON.stringify(serverMessageSchema.parse(message));
 }

@@ -4,7 +4,7 @@ import { REDACTED, redactToken } from './redact.ts';
 
 const token = 'q0Zt8m3yH1bQ9wXcV2nL5kR7pJ4sD6fG0aU1eI3oY2E';
 
-describe('redactToken（ADR 0004: 秘密をログに出さない）', () => {
+describe('redactToken: 秘密をログに出さない', () => {
   it('join の token を伏せ、名前は残す', () => {
     expect(redactToken({ type: 'join', name: 'たろう', token })).toEqual({
       type: 'join',
