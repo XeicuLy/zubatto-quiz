@@ -38,7 +38,7 @@ const acceptedCount = (roomId: string) =>
 
 const connectionLimit = { code: CLOSE_CODES.connection_limit, reason: 'connection_limit' };
 
-describe('部屋への接続の絞り込み（ADR 0017）', () => {
+describe('部屋への接続の絞り込み', () => {
   it('同じ IP から上限を超えて接続すると、DO を呼ぶ前に、受け入れてから connection_limit で閉じる', async () => {
     const roomId = (await newRoom('alice')).id.toString();
     const { limiter } = fakeLimiter(2);
@@ -102,7 +102,7 @@ describe('部屋への接続の絞り込み（ADR 0017）', () => {
     expect(keys).toEqual([]);
   });
 
-  it('本物の binding で、1つの会場の NAT（同じ IP）から5部屋 × 50名が一度に入っても断られない（DD2）', async () => {
+  it('本物の binding で、1つの会場の NAT（同じ IP）から5部屋 × 50名が一度に入っても断られない', async () => {
     // 窓の境目をまたいでも数が戻るだけなので、通ることは本物の binding で確かめられる。ほかのテストと混ざらない IP にする
     const ip = `198.51.100.${Math.floor(Math.random() * 250) + 1}`;
     const roomIds = await Promise.all(Array.from({ length: 5 }, async () => (await newRoom('alice')).id.toString()));
@@ -121,7 +121,7 @@ describe('部屋への接続の絞り込み（ADR 0017）', () => {
   }, 30_000);
 });
 
-describe('ログインの開始の絞り込み（ADR 0017）', () => {
+describe('ログインの開始の絞り込み', () => {
   const signIn = (overrides: Partial<Env>, ip?: string) =>
     fetchWithBindings(overrides, '/auth/sign-in/social', {
       method: 'POST',
@@ -156,7 +156,7 @@ describe('ログインの開始の絞り込み（ADR 0017）', () => {
   });
 });
 
-describe('ホストの書き込みの絞り込み（ADR 0017）', () => {
+describe('ホストの書き込みの絞り込み', () => {
   /** userId のホストとして、同じオリジンの画面から要求を送る */
   async function hostFetch(overrides: Partial<Env>, userId: string, method: string, path: string, body?: unknown) {
     const headers = await loginAs(userId);

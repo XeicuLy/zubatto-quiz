@@ -82,7 +82,7 @@ describe('isAllowedUser（セッションを作るとき）', () => {
   });
 });
 
-describe('isAdminUser（管理者だけの経路・ADR 0013）', () => {
+describe('isAdminUser（管理者だけの経路）', () => {
   it('GitHub の account が、管理者の印のある許可リストの行にある user なら true', async () => {
     await insertUserWithAccount('alice', 'github', '1001');
     await allow('1001', true);

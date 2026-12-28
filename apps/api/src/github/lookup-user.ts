@@ -23,29 +23,23 @@ const githubUserSchema = z.object({
   type: z.string(),
 });
 
-/**
- * GitHub の名前から数値の ID を引く（ADR 0013）。Worker が外へ fetch する唯一の経路。
- *
- * 未認証の GET /users/{username} を使う。上限は送り元の IP ごとに60回/時で、Workers の出口の IP は共有なので、
- * こちらが使っていなくても尽きていることがある。そのときは unavailable を返し、管理者が時間をおいて入れ直す。
- * 名前は先に githubLoginSchema で形を確かめ、合わなければ送らない。そのうえで encodeURIComponent で経路に入れる。リダイレクトには従わない。
- * 名前も ID もログに出さない
- */
+/** GitHub の名前から数値の ID を引く。Worker が外へ fetch する唯一の経路で、名前も ID もログに出さない */
 export async function lookupGithubUser(login: string): Promise<GithubUserLookup> {
+  // 送る前に名前の形を確かめる。`/` や `?` で、別の経路へ向けられないようにするため
   const parsedLogin = githubLoginSchema.safeParse(login);
   if (!parsedLogin.success) {
     return { kind: 'notFound' };
   }
 
+  // 未認証で呼ぶ。上限は送り元の IP ごとに60回/時で、Workers の出口の IP は共有なので、こちらが使っていなくても尽きていることがある
   let response: Response;
   try {
     response = await fetch(`${USERS_URL}${encodeURIComponent(parsedLogin.data)}`, {
       // GitHub の API は User-Agent のない要求を断る
       headers: { 'User-Agent': 'zubakui-api', Accept: 'application/vnd.github+json' },
       signal: AbortSignal.timeout(TIMEOUT_MS),
-      // リダイレクトに従わない。従うと、送り先を固定していても別のホストへ要求が出る（所見 A12）。
-      // Workers の fetch は 'error' を受け付けず TypeError を投げる（workerd 1.20261117.1 で確かめた、2026-12-01）ので 'manual' にし、
-      // 3xx の応答は下の !response.ok で不調にする
+      // リダイレクトに従わない。従うと、送り先を固定していても別のホストへ要求が出る。
+      // Workers の fetch は 'error' を受け付けず TypeError を投げるので 'manual' にし、3xx の応答は下の !response.ok で不調にする
       redirect: 'manual',
     });
   } catch {

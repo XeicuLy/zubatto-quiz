@@ -23,7 +23,7 @@ const listAsAdmin = async () => listHostsResponseSchema.parse(await (await reque
 
 // 守り（匿名は 401、一般のホストは 403、管理者は通る）は、すべての経路を test/admin-routes.test.ts で確かめる
 
-describe('GET /api/admin/hosts（ADR 0013）', () => {
+describe('GET /api/admin/hosts', () => {
   it('許可リストを、足した順に返す', async () => {
     const response = await requestAs('admin', 'GET', '');
 
@@ -49,7 +49,7 @@ describe('GET /api/admin/hosts（ADR 0013）', () => {
   });
 });
 
-describe('POST /api/admin/hosts（ADR 0013）', () => {
+describe('POST /api/admin/hosts', () => {
   it('GitHub の名前を数値の ID に変えて許可リストに入れ、GitHub が返した名前を note に入れて 201 で返す', async () => {
     const github = stubGithubUsers({ Octocat: { id: 583231 } });
 
@@ -145,7 +145,7 @@ describe('POST /api/admin/hosts（ADR 0013）', () => {
   });
 });
 
-describe('DELETE /api/admin/hosts/:githubUserId（ADR 0013）', () => {
+describe('DELETE /api/admin/hosts/:githubUserId', () => {
   it('ホストを外して 204 を返す。その人の既存のセッションは、次の要求から 401 になる', async () => {
     const alice = await loginAs('alice');
     expect((await apiRequest('/question-sets', { headers: alice })).status).toBe(200);
@@ -193,7 +193,7 @@ describe('DELETE /api/admin/hosts/:githubUserId（ADR 0013）', () => {
   });
 
   it.each(['x1001', '1001x', '-1', '1e3', '１００１'])(
-    '数字だけでない ID（%s）は、許可リストにその行があっても外さず 404 を返す（所見 A11）',
+    '数字だけでない ID（%s）は、許可リストにその行があっても外さず 404 を返す',
     async (githubUserId) => {
       // 許可リストの ID は GitHub の数値の ID だけ。手で入れた形の違う行も、画面からは外せない（D1 にも問い合わせない）
       await allowGithubUser(createDb(env.DB), githubUserId);
@@ -216,7 +216,7 @@ describe('DELETE /api/admin/hosts/:githubUserId（ADR 0013）', () => {
   });
 });
 
-describe('ホストを外したとき、開いている進行の接続（所見 Z5、ADR 0018）', () => {
+describe('ホストを外したとき、開いている進行の接続', () => {
   /** ownerId の部屋を作り、D1 にも持ち主の行を入れる。POST /api/rooms が残すものと同じ形 */
   async function openRoom(ownerId: string) {
     const stub = await newRoom(ownerId);

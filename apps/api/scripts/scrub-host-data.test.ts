@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 /**
- * #345 より前のログインが残した形の行を入れる。Better Auth の既定のまま、GitHub とブラウザから届いた値が入っている。
+ * 個人情報を保存していたころのログインが残した形の行を入れる。Better Auth の既定のまま、GitHub とブラウザから届いた値が入っている。
  * セッションは2つ（2回ログインした）にして、どの行も書き換わることを確かめる
  */
 async function insertOldHost({ userId, githubUserId }: { userId: string; githubUserId: string }) {
@@ -70,7 +70,7 @@ const snapshot = async () => ({
   sessions: await db.select().from(session).orderBy(session.id),
 });
 
-describe('前からあるホストの行の書き換え（ADR 0016 の W1）', () => {
+describe('前からあるホストの行の書き換え', () => {
   it('確かめの SELECT は、規則と違う行の数を表ごとに数え、新しい形の行は数えない', async () => {
     await insertOldHost({ userId: 'old', githubUserId: '1001' });
     await insertGithubUser(db, { userId: 'new', githubUserId: '1002' });

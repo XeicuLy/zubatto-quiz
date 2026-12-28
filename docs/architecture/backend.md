@@ -15,48 +15,36 @@
 
 ## HTTP の守り
 
-API の全体にかける守りは、`http/guards.ts` の `apiGuards` の1か所に置く（[ADR 0017](../adr/0017-throttle-in-api-worker.md) の H1）。`index.ts` で、どのルートよりも先に `app.use(...apiGuards)` で登録する。ルートごとに書くと、ルートを足したときの付け忘れが黙って通るためである。3つの middleware を、次の順に通す。
+API への要求は、どのルートでも、着く前に同じ確認を通る。ルートごとに書くと付け忘れるので、`http/guards.ts` の1か所にまとめている（[ADR 0017](../adr/0017-throttle-in-api-worker.md)）。
 
-| 順  | middleware                | すること                                                                                                                                                                                                                      |
-| --- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `responseHeaders`         | `await next()` のあとで、全応答に `X-Content-Type-Options: nosniff` と `Cache-Control: no-store` を付ける。いちばん外なので、下の 403・413 とない経路の 404 にも付く。WebSocket の握手の 101 は DO が作った応答なので触らない |
-| 2   | `requireSameOriginWrites` | GET・HEAD でない要求は、`Origin` が `new URL(c.req.url).origin` と同じでなければ、テキストの 403 で断る。`Origin` がない要求も断る                                                                                            |
-| 3   | `limitBody`               | 本文を `maxBodyBytes(path)` までにし、超えたら Hono の `bodyLimit` のテキストの 413 で断る。`/api/question-sets` の下は 256 KiB、ほかは 4 KiB                                                                                 |
+```mermaid
+flowchart TB
+  A["要求"] --> B{"自分の画面から<br/>送られたか"}
+  B -->|はい| C{"本文の大きさは<br/>上限の中か"}
+  C -->|はい| D["ルート"]
+  B -->|いいえ| E["403 で断る"]
+  C -->|いいえ| F["413 で断る"]
+```
 
-- Origin の確認は、本文の形を問わない。Hono の `csrf()` はフォームの形の本文（と Content-Type のない要求）しか見ないので、JSON の書き込みはここが守る（所見 A13）。前は、SameSite=Lax と、CORS を返さないので preflight で止まることに頼っていた
-- `/api/auth/*` にもかける。非 GET はどれも画面から送る（ログインの開始とログアウト）ので、Better Auth 自身の確認と二重になるが、Better Auth が確かめる条件に頼らずに済む。GitHub からの callback は GET なので当たらない
-- WebSocket の入口は GET なので、ここでは Origin を見ない。`routes/ws.ts` の `requireSameOrigin` が、同じ `isSameOrigin` で確かめる
-- 本文の上限は、zod も Better Auth も本文を丸ごと読んでから検査するので、その前に止めるためにある。Better Auth の `scopes` は `z.array(z.string())` と長さの上限がなく、zod は不正な要素の数だけ誤りを作るので（4.6.7 でも同じ。2026-11-07 に確かめた）、ログインの前でも大きな本文で CPU とメモリを使わせられる。問題セットの正当な最大は約140 KB。`Content-Length` のない本文も、読みながら数えて止める。gzip の本文は展開しないので、数えるのは届いたバイト数
-- 403 と 413 の本文は、`csrf()` と同じテキストにする。JSON の 403 `forbidden` は「管理者でない」の意味に取っておく（[ADR 0014](../adr/0014-keep-api-contract-with-admin-routes.md)）。正しい画面の操作では起きないので、画面は状態コードで見分ける
-- Go 版（[ADR 0008](../adr/0008-go-migration-hosting.md)）にも同じ守りを求めるので、`openapi.json` の非 GET の操作に 403 と 413（`PayloadTooLarge`）と、本文の上限の `x-body-limit-bytes` を書き、ヘッダーは `info.description` に書く。`maxBodyBytes` と `x-body-limit-bytes` の一致は `test/route-guards.test.ts` が、Go 版を含むサーバーが同じ守りを持つことは契約テストの `security.contract.test.ts` が確かめる
-- `test/route-guards.test.ts` は `app.routes` の非 GET の操作をすべてたどり、よそのオリジンと `Origin` のない要求が 403、上限を1バイト超える本文が 413、同じオリジンの小さな本文が守りを通ることと、`apiGuards` が最初の3つの `ALL /api/*` として登録されていることを確かめる。境目の値と応答のヘッダーは `src/http/guards.test.ts` が確かめる
-- 非 GET の `Origin` を求めるので、curl などで手で書き込みを試すときは `Origin` を付ける。テストも、ログインしていないことを確かめる要求に `Origin` を付ける
-- 静的ファイル（画面）のヘッダーは `apps/web/public/_headers` が付ける（[frontend.md](frontend.md#静的ファイルのヘッダー)）。`_headers` は Worker の応答に効かないので、API の応答のヘッダーはここで付ける
+- **送り元の確認**は、よそのサイトが、ログイン中のホストになりすまして書き込むのを防ぐ。送り元は `Origin` ヘッダーで見分ける。読むだけの GET は確かめない
+- **大きさの確認**は、とても大きな本文を読ませて、サーバーを忙しくさせる攻撃を防ぐ
+- どの応答にも、中身の型の推測とキャッシュを止めるヘッダー（`nosniff`・`no-store`）を付ける
+- 手元から curl などで書き込みを試すときは、`Origin` ヘッダーを付ける
 
 ## 要求の絞り込み
 
-DO を呼ぶ前と D1 に書く前に、短い時間に多すぎる要求を API の Worker で断る（[ADR 0017](../adr/0017-throttle-in-api-worker.md) の G1・K1）。数えるのは Workers の Rate Limiting binding で、`http/throttle.ts` が3つの middleware を持つ。上限の値は `wrangler.jsonc` の `ratelimits` にだけ書く（コードには書かない）。
+短い時間に多すぎる要求を断り、無料枠が速く尽きるのを防ぐ（[ADR 0017](../adr/0017-throttle-in-api-worker.md)）。数えるのは次の3つ。
 
-| middleware            | 置き場所                                                                                                 | 鍵                | 上限（60秒） | 断ったら                                       |
-| --------------------- | -------------------------------------------------------------------------------------------------------- | ----------------- | ------------ | ---------------------------------------------- |
-| `throttleConnections` | `routes/ws.ts` の `requireSameOrigin`・`requireUpgrade` のあと、`requireRoom` の前                       | `connect:<IP>`    | 600          | `refuseConnection('connection_limit')` で 4503 |
-| `throttleLogin`       | `index.ts` の `app.use('/auth/sign-in/*')`。`apiGuards` のあと、Better Auth の手前                       | `login:<IP>`      | 20           | JSON の 429 `too_many_requests`                |
-| `throttleHostWrites`  | `question-sets`・`rooms`・`admin-hosts` の `.use()` の最後（`requireHost` のあと）。GET・HEAD は数えない | `write:<user.id>` | 30           | JSON の 429 `too_many_requests`                |
+| 数えるもの       | 誰ごとに数えるか   | 断り方                   |
+| ---------------- | ------------------ | ------------------------ |
+| 部屋への接続     | IP アドレス        | 理由を付けて接続を閉じる |
+| ログインの開始   | IP アドレス        | 429 を返す               |
+| ホストの書き込み | ログイン中のホスト | 429 を返す               |
 
-- IP は `cf-connecting-ip` だけを読む。ブラウザが自分で付けると Cloudflare の入口が断るので偽れないが、`x-forwarded-for` は偽の値がそのまま届く（#342）。無い要求（テストと、`vite dev`）は `unknown` の1つの鍵でまとめて数え、絞り込みを外さない。`e2e:serve` では miniflare が `127.0.0.1` を付ける
-- 部屋への接続は、Cookie を読む前、DO の stub を作る前に数える。断った接続は DO に届かないので、DO の要求も alarm の書き込みも使わない。HTTP の 429 で断るとブラウザには 1006 にしか見えないので、受け入れてから閉じる（[WebSocket の入口](#websocket-の入口)）。`connection_limit` は部屋の本数の上限と同じ code で、端末は一時的な断りとしてつなぎ直す
-- 部屋への接続の 600 は、1つの会場の NAT から5部屋の回答者とホストが入り、全員が1回つなぎ直しても通る値。`tools/docs-check/test/ratelimits.test.ts` が、これと `env.e2e` の値が本番と同じことを確かめる
-- ホストの書き込みは IP より狭いホストごとに数え、同じ会場のほかのホストを巻き込まない。断る要求も `requireHost` で D1 を数行読むが、書く前に止まる。`.use()` の最後に足したので、`.use(csrf(), requireHost)` と `requireAdmin` の順は変わらない
-- 本番の数は拠点ごとの概算で、上限よりかなり多く通る（#342）。上限は「桁を抑える値」で、ちょうどの回数はあてにしない。抑えるのは枠が尽きる速さで、1日の枠そのものと Workers のリクエストの枠は守れない（[脅威モデル](../security/threat-model.md#workers-free-の1日10万リクエストの枠)）。気付いたときの手順は [event-abuse.md](../runbooks/event-abuse.md)
-- 鍵（IP と user.id）はログに出さない
-- `RateLimiter`（`limit({ key })`）は binding の `RateLimit` に合う形で、middleware は要求のたびに `c.env` から読む。binding が無料プランで使えなくなったら、isolate の中で数える部品を同じ形で作って差し替える（今は作らない）
-- 429 の JSON は `httpErrorSchema` の `too_many_requests` で、`openapi.json` の非 GET の操作に `TooManyRequests` として書く（Go 版との約束。上限の値は約束に含めない）。画面は `describeApiError` で `unavailable`（やり直せば通る）に分ける
+- 会場の人はみんな同じ IP アドレスに見えるので、部屋への接続の上限は、会場の全員が一度に入っても通る数にしている
+- Cloudflare が数えるのは、だいたいの数。上限を超えても、しばらく通ることがある。1日の無料枠そのものは守れない（[脅威モデル](../security/threat-model.md)）
 
-テストは次のように分ける（[testing.md](testing.md#workers-のテスト)）。
-
-- `src/http/throttle.test.ts`: 偽の limiter（`test/fake-limiter.ts` の `fakeLimiter`）を `fetchWithBindings` で env に差し替え、ちょうどの回数で断ること、DO の stub を作る前に断ること、鍵の形、数えない要求を確かめる。1つの IP から5部屋 × 50名が入っても断られないことは、本物の binding で確かめる（通ることは、窓の境目をまたいでも揺れない）
-- `test/throttle-routes.test.ts`: `app.routes` の `/api/auth/*` を除く非 GET の操作がすべて 429 を返し、`/ws/` の入口がすべて 4503 で閉じることを確かめる。ルートを足しても付け忘れない
-- vitest-plugin の binding は miniflare が時計に合わせた窓で厳密に数える（1.10.2 で、同じ鍵の22回のうちちょうど20回が通った。2026-12-06 に確かめた）。テストは同じ3人のホストで1分に何十回も書き込むので、`vitest.config.ts` で `WRITE_LIMITER` の上限だけを上げる。部屋への接続とログインの開始は `wrangler.jsonc` の値のまま動く
+上限の値は `apps/api/wrangler.jsonc` に、コードは `http/throttle.ts` にある。
 
 ## 問題セットと部屋を作る
 
@@ -84,48 +72,27 @@ sequenceDiagram
 
 ## ホストの認証
 
-- Better Auth の GitHub ログインを使う（[ADR 0003](../adr/0003-host-identification-and-host-connection.md)）。`owner_id` は Better Auth の `user.id`
-- GitHub のユーザー ID の許可リストは、新規登録のときに `user.validateUserInfo` で、行を書く前に確かめる。D1 にはトランザクションがないので、`account.create.before` で断ると `user` の行が残ってしまう。セッションを作るたびに、`databaseHooks.session.create.before` でもう一度確かめる
-- ホストの個人情報は D1 に持たない（[ADR 0016](../adr/0016-do-not-keep-host-personal-data.md)、S5）。何をどう保存するかは `auth/host-data-policy.ts` の1か所に置き、ログインの設定と hook も、既にある行の書き換え（`scripts/scrub-host-data.ts`）もそこから値を引く
+ホストは GitHub でログインする。ただし、ホストになれるのは、許可リストに載っている人だけ（[ADR 0003](../adr/0003-host-identification-and-host-connection.md)）。ログインの処理は、Better Auth というライブラリに任せている。
 
-  | 表        | 保存するもの                                                                 | 保存しないもの                                                                            |
-  | --------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-  | `user`    | `name` は GitHub の login。`email` は `<GitHub の ID>@users.zubakui.invalid` | 本名、本物の email、アバター（`image` は null、`email_verified` は false）                |
-  | `account` | `account_id`（GitHub の ID）                                                 | GitHub のトークンと scope（`access_token`・`refresh_token`・`id_token`・`scope` は null） |
-  | `session` | `token`、有効期限                                                            | ログインしたときの IP と User-Agent（どちらも null）                                      |
-  - github の provider の `mapProfileToUser` が、本名・email・アバターの代わりに `hostUserFromGithub` の値を入れる。Better Auth は既定の値の上に重ねるので、4つの項目を全部書く。`emailVerified: false` は、email の一致による別のアカウントとの暗黙の連携も止める
-  - `disableDefaultScope: true` で GitHub に scope を求めない。`/user/emails` は scope が無いと失敗するが、Better Auth はその応答を捨て、ログインは通る
-  - `databaseHooks.account` は、`create.before`（1回目のログイン）と `update.before`（2回目から）の両方でトークンと scope を空にする。`update.before` に渡る値には `scope` が無いが、空にした値を重ねるので、前に入った scope も消える。`encryptOAuthTokens` は、空にできなかったときに平文で残さないための守りとして残す
-  - `advanced.ipAddress.disableIpTracking` で、Better Auth は要求から IP を読まない。`session.create.before` は、許可リストを確かめたあと、IP と User-Agent を空にした値を返す
-  - Better Auth は hook の返す値を保存の値に重ねるだけなので、版を上げて効かなくなっても、型やビルドでは気付けない。`create-auth.test.ts` が、実際にログインして1回目と2回目の行を確かめ、CI で止める（ADR 0016）
-  - 規則が入る前に保存された行は、`apps/api/scripts/scrub-host-data.ts` が同じ定数から作った SQL を、`host-data:check`・`host-data:scrub` で `wrangler d1 execute` に渡して1回そろえる（[host-data.md](../runbooks/host-data.md)）。D1 には bind の無い1本の SQL で渡るので、値はコードの定数だけを文字列にし、D1 の中身や引数は入れない。確かめの SELECT と UPDATE は同じ「規則と違う」の条件から作り、UPDATE はその行だけを書き換えるので、2回目は1行も変えない。`user.name` は、login が D1 に無く SQL で作り直せないので、手順書で1人ずつ直す。`scrub-host-data.test.ts` は、古い形の行を書き換えると `create-auth.test.ts` と同じ確かめ（`test/auth/github-login.ts` の `expectStoredByPolicy`）を通り、そのあとも同じ `user` でログインできることを確かめる
+ログインしたあとも、ホスト用の API は、要求のたびに次の順で確かめる。
 
-- `requireHost` は、セッションを読んだあと、要求のたびに `isAllowedSession` で許可リストを確かめ直す（[ADR 0013](../adr/0013-host-admin-role.md)）。許可リストに行があり、セッションの `created_at` がその行の `created_at` 以後なら通し、そうでなければセッションがないときと同じ 401 にする。画面から外しても、コマンドで行だけを外しても、次の要求から通らない。行があるかだけを見ると、行だけを外して足し直したときに外す前のセッションがまた通るので、時刻も比べる。そのため、`host_allowlist.created_at` は足した時刻のまま書き換えない。ホスト用の WebSocket は、つなぐときにだけ `requireHost` を通る。開いたままの接続は、画面から外したときに部屋の DO が閉じる（下の「外したホストの接続」）
-- 管理者の印は `host_allowlist.is_admin` に持つ（[ADR 0013](../adr/0013-host-admin-role.md)）。許可リストの行にあるので、管理者は必ずホストになる。印はコマンドでだけ付け外しする（[host-allowlist.md](../runbooks/host-allowlist.md#管理者)）。`auth/allowlist.ts` の `isAllowedUser`・`isAllowedSession`・`isAdminUser` は、同じ `account` と `host_allowlist` の join（`provider_id = 'github'` で絞る）を使い、`isAllowedSession` は時刻の、`isAdminUser` は `is_admin` の条件を足すだけにしている
-- 管理者だけの経路は `.use(csrf(), requireHost, requireAdmin)` を使う。`auth/require-admin.ts` の `requireAdmin` は、`requireHost` が決めた `ownerId` で、要求のたびに `isAdminUser` を D1 に問い合わせる。キャッシュしないので、印を外せば同じセッションでも次の要求から断る。管理者でないホストには 403 `{ "error": "forbidden" }` を返す。経路は `GET /api/me` と画面から分かるので、S1 の 404 では隠さない
-- `/api/admin/hosts`（`routes/admin-hosts.ts`）で、管理者がホストの一覧・追加・外すを行う。D1 には `hosts/repository.ts` だけを通して触る
-  - 一覧: `listHosts` が、要求したホストの `ownerId` の GitHub の `account` を許可リストに LEFT JOIN し、結べた行に `isYou: true` を付ける（#383）。結び方は `isAdminUser` と同じ（`account_id = github_user_id`、`provider_id = 'github'`）で、クエリは1本のまま。画面の持つ値（名前やメモ）では自分の行を確かに見分けられないので、比べるのはサーバーにする。`isYou` は一覧の行（protocol の `HostListItem`）にだけあり、追加の応答（`Host`）には無い。足す相手が自分になることは無い（自分はもう許可リストにいて 409）ため。`/api/me` に自分の GitHub ID を足す案は、全ホストに要らない値を返すので取らなかった
-  - 追加: 本文の `login` を protocol の `githubLoginSchema`（英数字とハイフン、1〜39文字）で確かめ、`github/lookup-user.ts` の `lookupGithubUser` で数値の ID に変える。これが Worker から外へ `fetch` する唯一の経路で、送り先は `https://api.github.com/users/` に固定し、名前は形を確かめ直してから `encodeURIComponent` で入れる。未認証で呼び、`User-Agent` を付け、`AbortSignal.timeout` で5秒に区切る。リダイレクトには `redirect: 'manual'` で従わない（所見 A12）。Workers の `fetch` は `'error'` を受け付けず TypeError を投げる（workerd 1.20261117.1 で 2026-12-01 に確かめた）。404 と `type` が `User` でない応答は 404 `not_found`、3xx・403・429・5xx・時間切れ・形の違う応答は 502 `github_unavailable` にする。許可リストへは `onConflictDoNothing().returning()` で入れ、返った行がなければ 409 `already_exists`。GitHub が返した名前は `note` にメモとして入れるだけで、照らすのは数値の ID
-  - 外す: 経路の `githubUserId` が数字だけでなければ、D1 に問い合わせずに 404 `not_found` を返す（所見 A11、`openapi.json` の `pattern`）。許可リストの ID は GitHub の数値の ID だけなので、テスト用のログイン（`test/e2e-entry.ts`）も数字だけの ID を作る。そのうえで `removeHost` が、その人の `user` の行と許可リストの行を、どちらも `is_admin = false` を条件にした `db.batch`（1つのトランザクション）で消す（[ADR 0016](../adr/0016-do-not-keep-host-personal-data.md)）。`user` を消すと、外部キーの `ON DELETE cascade`（`0000_init.sql`）で `account`・`session`・`question_sets`・`questions` と `rooms`（`0002_rooms.sql`）も消える。D1 は外部キーを常に守らせるので、セッションを消す文は置かない。`user` の文は、GitHub の ID から `account` と許可リストの行を join して引くので、許可リストの行を消す文より前に置く。一度もログインしていないホストは `user` の行が無く、許可リストの行だけが消える。先に確かめずに消し、消えた行がなかったときだけ行を読んで、管理者なら 409 `admin_host`、なければ 404 にする。確かめてから消すまでの間に管理者の印が付いても消さない。元に戻せず、部屋の DO に写した問題セットには cascade が届かない
-  - 外したホストの接続（所見 Z5、#359）: 外したあと、その人の部屋の DO ごとに RPC `closeHostConnections(ownerId)` を呼び、開いたままの進行の接続を閉じる。部屋の DO は、ホストかどうかを接続を開くときにしか確かめない（P1）ので、D1 から消すだけでは `endRoom` などを使い続けられる
-    - 呼ぶ部屋は、`removeHost` の `db.batch` の先頭の SELECT が `rooms` から読む。同じ batch の `user` の DELETE の cascade で行が消えるため、消える前に読む。batch の外で先に読むと、読んだあとに作られた部屋を見落とす
-    - DO を呼ぶのは batch が成功したあと。先に閉じると、外し終わるまでの間につなぎ直せる。管理者のタブが閉じても最後まで呼ぶよう、`waitUntil` にも渡す
-    - DO は、持ち主を確かめてから（S1）、アタッチメントの役割が `host` の接続だけを 4404 `room_not_found` で閉じる。持ち主でないホストに返すものと同じ code で、画面はつなぎ直さない。code を付けずに切ると、画面がつなぎ直し、`requireHost` の 401 が 1006 に見えて止まらない
-    - 外されたホストがその接続でまだ1通も送っていない（待機画面のまま）と、画面が閉じたことに気付くのが遅れる。DO の側ではすぐに閉じ、届いた操作も捨てるので、遅れるのは表示だけ。workerd の不具合（[workerd#7566](https://github.com/cloudflare/workerd/issues/7566)、2026-12-25 の時点で未修正）で、データを1通も受け取っていない休止できる接続は、DO が休止するまで TCP が切れない。`e2e:serve`（`vite preview`）で 2026-12-25 に測ると、操作したあとのホストには33ミリ秒、待機画面のままのホストには約10秒、回答者もいる部屋では約20秒で届いた（回答者の接続の alarm で DO が起き、休止が延びる）。Issue の報告では、Chromium に直接つなぐと約2秒で閉じる。本番では測っていない。Workers のテストは TCP を通らないので、この遅れは出ない
-    - `requireHost` を通った直後の接続が、外す処理とすれ違って後から届くことがある。DO は断る期限をメモリに覚え（`#refuseHostUntil`）、閉じてから1分（`REFUSE_REMOVED_HOST_MS`）の間は、ホスト用の接続も 4404 で断る。そのあとは、`requireHost` が D1 を見て断る。期限が無いと、回答者の出入りで DO が休止しない間は、D1 を Time Travel で戻したホストまで断り続ける。すれ違いはふつう一瞬で、DO が休止するのは10秒なにも届かないとき（2026-12-25 に Cloudflare の文書で確かめた）なので、SQLite には書かない。その一瞬に DO が再起動したときだけは、断れない
-    - 回答者の接続は切らず、部屋も終わらせない。誤って外したときに、D1 を Time Travel で戻せば、部屋が終わっていないうちは、同じ部屋に戻って続けられるようにするため。戻さなければ進められる人はいないので、回答者は待ったままになり、部屋は[寿命](#部屋の寿命と片づけ)で終わり、片づく
-    - 届かなかった RPC は、Workers のランタイムが既定で4回まで送り直す（2026-12-25 に Cloudflare の文書で確かめた）ので、自分では送り直さない。それでも失敗したら、外すことは済んでいるので 204 のまま返し、`host_connections_not_closed` と部屋の数だけをログに残す（[logs.md](../runbooks/logs.md#ログに残るもの残らないもの)）
-    - コマンドで許可リストの行だけを消したとき（締め出し）は、DO を呼ばないので切れない（[incident.md](../runbooks/incident.md#1人のホストを締め出す)）
-  - 名前も ID もログに出さない
-- `GET /api/me`（`routes/me.ts`）は `requireHost` だけを通り、`{ isAdmin }` を返す。画面が管理者向けのリンクを出すかを決めるためのもので、守りの本体は `requireAdmin`。状態を変えないので `csrf()` は置かない
-- `apps/api/src/auth` の `createAuthOptions(env)` を、本番の `createAuth` と、テスト専用の `test/auth/create-test-auth.ts` で共有する。テスト用のほうは `testUtils` を足すだけ。oxlint は、テストのコードの外で `testUtils` と `better-auth/test` を import すると落とす。`testUtils.saveUser` は `validateUserInfo` を通って断られるので、テストでは drizzle で `user` と `account` の行を入れる
-- Better Auth の既定に頼らず、次の4つを `createAuthOptions` に書く（#350）。既定は版を上げたときに黙って変わり、`rateLimit` のように `NODE_ENV` で決まるものもある。Worker の実行時には `NODE_ENV` が無いので、本番でも開発の側の既定で動く（#341 のコメントで 2026-11-20 に確かめた）。`create-auth.test.ts` が、書いた値を `toMatchObject` で固定し、振る舞いも確かめる
-  - `account.storeStateStrategy: 'cookie'`: ログインの state を、D1 の `verification` ではなく、暗号化した Cookie（`better-auth.oauth_state`、10分）に入れる。既定では、ログインを始めるたびに D1 へ1行書くので、ログイン前の誰でも D1 の枠を使えた。テストは、ログインを始めても D1 に行が増えないことを確かめる
-  - `onAPIError.errorURL: '/login'`: state の Cookie が無い・壊れているなど、画面が頼んだ戻り先（`errorCallbackURL`）を読めない失敗も、ログイン画面へ `?error=` を付けて戻す。書かないと、Better Auth の HTML のエラーの画面（`/api/auth/error`）をアプリのオリジンで返す。`/api/auth/error` を開いたときも、ここへ 302 する。ログイン画面は、知らない `error` の値も「ログインできなかった」として出す
-  - `account.accountLinking.enabled: false`: ホストは GitHub の1つのアカウントでだけログインするので、ほかのアカウントを同じ `user` に結ぶ経路を切る
-  - `rateLimit.enabled: false`: Better Auth の絞り込みは使わない。`disableIpTracking` のもとでは IP を読めず、`true` にしてもどの要求も数えずに通す（better-auth 1.7.28 の `resolveRateLimitConfig`）。効かない `true` を書いて守っているように見せない。ログインの開始は、API の Worker の絞り込み（#356）で数える（[ADR 0017](../adr/0017-throttle-in-api-worker.md)）
-- `/api/auth/*` の本文は、全体の守りで4KiBまでにする（[HTTP の守り](#http-の守り)）。ログイン前に届く経路なので、Better Auth が本文を検査する前に止める。`auth/body-limit.test.ts` が、ログインの開始で境目と `Content-Length` のない本文を確かめる
-- `BETTER_AUTH_URL`（画面の Worker の URL）と秘密の値は、`apps/api/wrangler.jsonc` の `secrets.required` に並べている。こうすると `wrangler types` が `.dev.vars` に頼らず、どれかを入れ忘れると `wrangler deploy` が失敗する。URL は秘密ではないが、`vars` の値はデプロイのたびにファイルの値へ戻るので、上書きを忘れると GitHub のコールバックが黙って localhost へ飛んでしまう。手元では `apps/api/.dev.vars` に、テストでは `vitest.config.ts` で値を渡す
+```mermaid
+flowchart TB
+  A["ホスト用の API への要求"] --> B{"ログインしていて<br/>許可リストにいるか"}
+  B -->|いいえ| X["401 で断る"]
+  B -->|はい| C{"管理者だけの<br/>ルートか"}
+  C -->|いいえ| R["ルート"]
+  C -->|はい| D{"管理者か"}
+  D -->|はい| R
+  D -->|いいえ| Y["403 で断る"]
+```
+
+- **毎回確かめる**ので、許可リストから外した人は、次の要求から通らない
+- **管理者**は、許可リストに印の付いたホスト。画面からホストを足したり外したりできる。印はコマンドでだけ付け外しする（[ADR 0013](../adr/0013-host-admin-role.md)）
+- **個人情報は持たない。** D1 に残すのは GitHub の ID と名前だけで、email、アバター、GitHub のトークン、IP アドレスは捨てる（[ADR 0016](../adr/0016-do-not-keep-host-personal-data.md)）
+- **画面からホストを外す**と、その人の問題セットもまとめて消え、開いたままの進行の画面も閉じる。元には戻せない。コマンドで外したときの違いは[手順書](../runbooks/host-allowlist.md#外したあとも続くもの)にある
+
+ログインの設定は `auth/create-auth.ts`、確認は `auth/require-host.ts` と `auth/require-admin.ts`、保存するものの決まりは `auth/host-data-policy.ts`、ホストの足し外しは `routes/admin-hosts.ts` と `hosts/repository.ts` にある。
 
 ## WebSocket の入口
 

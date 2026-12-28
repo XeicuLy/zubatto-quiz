@@ -6,21 +6,17 @@ import { createDb } from '@/db';
 import { isAllowedSession } from './allowlist';
 import { createAuth } from './create-auth';
 
-/** requireHost を通った経路で使える値。ownerId は問題セットと部屋を絞るのに使う（ADR 0002・0003） */
+/** requireHost を通った経路で使える値。ownerId は問題セットと部屋を絞るのに使う */
 export type HostEnv = { Bindings: Env; Variables: { ownerId: string } };
 
 /**
- * ホスト用の API の入口で、ログイン Cookie のセッションから ownerId を決める（S1・ADR 0003）。
- *
- * ownerId は Better Auth の user.id にする（GitHub のユーザー ID ではない。ADR 0003 の I1）。
- *
- * セッションがあっても、許可リストにあることと、セッションがその行より後に作られたことを、要求のたびに確かめ直す（ADR 0013）。
- * 画面から外しても、コマンドで許可リストの行だけを外しても、次の要求から通らない。足し直しても、外す前のセッションは通らない。
- * 通らなければ、セッションがないときと同じ 401 にする。getSession も D1 を読むので、増えるクエリは1つ。
- * ホスト用の WebSocket は、つなぐときにだけここを通る（進行中の操作では確かめない。P1）
+ * ホスト用の API の入口。ログイン Cookie のセッションから ownerId を決め、通れなければ 401 を返す。
+ * ownerId は Better Auth の user.id で、GitHub のユーザー ID ではない
  */
 export const requireHost = createMiddleware<HostEnv>(async (c, next) => {
   const result = await createAuth(c.env).api.getSession({ headers: c.req.raw.headers });
+  // 許可リストを要求のたびに確かめ直すので、外したホストは次の要求から通らない。
+  // ホスト用の WebSocket は、つなぐときにだけここを通る。操作のたびに D1 を読むと、画面に届くのが遅れるため
   if (!result || !(await isAllowedSession(createDb(c.env.DB), result.user.id, result.session.createdAt))) {
     return c.json({ error: 'unauthorized' } satisfies HttpError, 401);
   }

@@ -5,7 +5,7 @@ import { apiRequest, apiRequestAs, resetHosts } from '../../test/host-request';
 
 beforeEach(resetHosts);
 
-describe('GET /api/me（ADR 0013）', () => {
+describe('GET /api/me', () => {
   it('ログインしていなければ 401 を返す', async () => {
     const response = await apiRequest('/me');
 

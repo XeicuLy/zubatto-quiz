@@ -9,7 +9,7 @@ import { apiRequest, loginAs, ORIGIN, resetHosts } from '../../test/host-request
 import { newRoom } from '../../test/room-socket';
 
 /**
- * API の全体の守り（ADR 0017 の H1）を、実際の app に要求を送って確かめる。
+ * API の全体の守りを、実際の app に要求を送って確かめる。
  * すべての非 GET の経路にかかっていることは test/route-guards.test.ts が app.routes をたどって確かめるので、
  * ここでは代表の経路で、応答のヘッダー・Origin の比べ方・本文の上限の境目を見る
  */

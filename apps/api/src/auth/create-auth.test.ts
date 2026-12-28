@@ -33,7 +33,7 @@ afterEach(() => {
 const countSessions = async () => (await db.select({ n: count() }).from(session).get())?.n;
 const countVerifications = async () => (await db.select({ n: count() }).from(verification).get())?.n;
 
-describe('GitHub のログイン（S1・ADR 0003）', () => {
+describe('GitHub のログイン', () => {
   it('許可リストの外の GitHub ユーザーは登録できず、user の行も残らない', async () => {
     mockGithub(2001);
 
@@ -78,7 +78,7 @@ describe('GitHub のログイン（S1・ADR 0003）', () => {
   });
 });
 
-describe('ホストの個人情報を保存しない（ADR 0016）', () => {
+describe('ホストの個人情報を保存しない', () => {
   /** user・account・session の行に、GitHub やブラウザから届いた本物の値が残っておらず、name が login になっていることを確かめる */
   async function expectNoPersonalData(githubUserId: number) {
     expect(await db.select({ name: user.name }).from(user)).toEqual([{ name: `user${githubUserId}` }]);
@@ -165,7 +165,7 @@ describe('セッションの作成（databaseHooks の session.create.before）'
   });
 });
 
-describe('ログインの有効期限（ADR 0003）', () => {
+describe('ログインの有効期限', () => {
   it('セッションは7日で切れ、使っていれば1日ごとに延びる', async () => {
     await allowGithubUser(db, '1001');
     mockGithub(1001);
@@ -181,7 +181,7 @@ describe('ログインの有効期限（ADR 0003）', () => {
   });
 });
 
-describe('Cookie の属性（ADR 0003）', () => {
+describe('Cookie の属性', () => {
   it('state の Cookie とログイン Cookie は HttpOnly・SameSite=Lax で、http の baseURL では Secure が付かない', async () => {
     await allowGithubUser(db, '1001');
     mockGithub(1001);
@@ -200,7 +200,7 @@ describe('Cookie の属性（ADR 0003）', () => {
   });
 });
 
-describe('Better Auth の設定を、実行環境の既定値に頼らず明示する（#350・ADR 0017）', () => {
+describe('Better Auth の設定を、実行環境の既定値に頼らず明示する', () => {
   it('絞り込み・state の置き場所・エラーの戻り先・アカウントの連携を明示している', () => {
     // Better Auth の既定は、版を上げたときや NODE_ENV で黙って変わる。書いた値が消えたら、ここで落とす
     expect(createAuthOptions(env)).toMatchObject({
