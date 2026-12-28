@@ -1,5 +1,5 @@
 export function ErrorScreen() {
-  // エラーの中身は出さない。英語のメッセージや内部の情報が画面に出ないようにする（SC3）
+  // エラーの中身は出さない。英語のメッセージや内部の情報が画面に出ないようにする
   return (
     <main className="mx-auto max-w-md px-6 py-16 text-center">
       <h1 tabIndex={-1} className="text-title font-bold focus-target">

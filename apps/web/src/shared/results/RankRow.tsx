@@ -16,6 +16,7 @@ export const numeralVariants = cva('', {
   },
 });
 
+// 行の見た目は variant・emphasis・isMe から、ここで決める。呼ぶ側にクラスの文字列は渡させない
 /** 文字の大きさは並べる側（ol）が決めるので、行は形と色だけを持つ */
 const rowVariants = cva('flex items-center gap-4', {
   variants: {

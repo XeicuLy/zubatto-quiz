@@ -18,7 +18,7 @@ const RANKING: FinalRanking = {
 };
 const ended = { connection: 'closed', closeReason: 'room_ended' } as const;
 
-describe('部屋が終わったときの段階（#97）', () => {
+describe('部屋が終わったときの段階', () => {
   it.each([
     ['最終ランキングのあとに終えた', 'after_final', roomAt('final'), RANKING],
     ['待機中に終えた', 'midway', roomAt('lobby'), null],

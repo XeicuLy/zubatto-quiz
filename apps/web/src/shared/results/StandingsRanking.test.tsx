@@ -29,7 +29,7 @@ function rowTexts(element: HTMLElement, role: 'row' | 'listitem') {
     .map((row) => row.textContent);
 }
 
-describe.each(variants)('③ 途中経過（F15・%s）', (variant) => {
+describe.each(variants)('③ 途中経過（%s）', (variant) => {
   it('上位の人を順位・名前・この問題の点・合計で出し、同点は同じ順位にする', () => {
     render(<StandingsRanking standings={standings} variant={variant} />);
 
@@ -120,7 +120,7 @@ function spokenText(element: Element) {
   return copy.textContent;
 }
 
-describe.each(variants)('③ 途中経過の順位の変化（F15・%s）', (variant) => {
+describe.each(variants)('③ 途中経過の順位の変化（%s）', (variant) => {
   it('順位の数字の右に、▲幅・―・▼・NEW を出し、null の行には何も出さない', () => {
     render(<StandingsRanking standings={changed} variant={variant} />);
 

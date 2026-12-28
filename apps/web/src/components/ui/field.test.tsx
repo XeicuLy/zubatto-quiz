@@ -89,7 +89,7 @@ describe('Input', () => {
     expect(input).not.toHaveAttribute('aria-describedby');
   });
 
-  // フォーカスリングは styles.css の :focus-visible が全体に出す（#125）。部品が上書きすると、面ごとの二重の枠が崩れる
+  // フォーカスリングは styles.css の :focus-visible が全体に出す。部品が上書きすると、面ごとの二重の枠が崩れる
   it('フォーカスの見た目を自分で決めない', () => {
     render(<Input aria-label="名前" />);
 

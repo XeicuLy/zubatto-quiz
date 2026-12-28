@@ -6,6 +6,7 @@ import { createCn } from 'cn/config';
  * text-foreground と重ねると文字の大きさが消える）。@theme に名前を足したら、ここにも足す（test/cn-theme.test.ts が確かめる）。
  * 色と字体の名前は、教えなくても正しく扱われる
  */
+// shadcn の add をそのまま動かすと、部品が cn を npm の cn から直接 import する。それでは @theme の名前が効かないので、ここから読むように直す
 export const cn = createCn({
   extend: {
     theme: {

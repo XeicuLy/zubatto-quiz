@@ -19,7 +19,7 @@ function ToastStory({ message }: { message: string }) {
 
 /**
  * 成功を知らせる toast。スマホの幅では上に幅いっぱいで、広い画面（sm 以上）では右に寄せる。管理画面では、上の帯（--header-height）の下に出る。
- * 読み上げは「通知」の live region が受け持つ。失敗には使わない。
+ * 失敗には使わない。
  * 画面に fixed で出るので、docs のページではストーリーごとに iframe で描き、重ならないようにする
  */
 const meta = {
@@ -49,7 +49,7 @@ export const Stage: Story = {
   globals: { surface: 'stage' },
 };
 
-/** スマホの幅では、下に幅いっぱいで出る */
+/** スマホの幅では、上に幅いっぱいで出る */
 export const Mobile: Story = {
   globals: { viewport: { value: 'mobile', isRotated: false } },
 };

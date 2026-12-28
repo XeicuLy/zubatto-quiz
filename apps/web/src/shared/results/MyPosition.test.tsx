@@ -45,7 +45,7 @@ describe('次の目標（goalOf）', () => {
   });
 });
 
-describe('回答者画面の自分の位置（F15）', () => {
+describe('回答者画面の自分の位置', () => {
   describe('1〜3位', () => {
     it('1位なら、順位と2位との差と合計を出す', () => {
       const container = renderPosition({ kind: 'leader', rankUp: 0, leadOverNext: 120 });

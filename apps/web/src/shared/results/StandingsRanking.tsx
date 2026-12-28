@@ -36,11 +36,9 @@ const subVariants = cva('text-muted-foreground', {
   },
 });
 
-/**
- * 名前は1行で省略し（name-clip）、行の高さをそろえる。
- * 投影では、人数が少なくても後ろの席から読めるよう、行を見出しと同じ大きさにする。10行でも 1440×900 の1画面に収まる。
- * 列の幅（col の em）はこの大きさで決まるので、表全体に付け、列の名前（thead）だけを小さく戻す
- */
+// 名前は1行で省略し（name-clip）、行の高さをそろえる。
+// 投影では、後ろの席から読めるよう、行を見出しと同じ大きさにする。10行でも 1440×900 の1画面に収まる。
+// 列の幅（col の em）はこの大きさで決まるので、表全体に付け、列の名前（thead）だけを小さく戻す
 const tableVariants = cva('w-full table-fixed border-separate border-spacing-y-1', {
   variants: {
     variant: {
@@ -59,11 +57,9 @@ const headVariants = cva('whitespace-nowrap text-muted-foreground', {
   },
 });
 
-/**
- * 順位の数字の右に置く、前の問題の締切からの順位の変化（#433）。
- * 投影では、▲・―・▼ を行の 0.7em に、NEW をさらに小さい text-stage-label にする。回答者画面は行と同じ大きさ（14px より小さい段は作らない）。
- * ▲ は正解の色、―・▼・NEW は補足の色にし、▼ を ▲ より控えめにする。自分の行（bg-primary）では色を付けず、形で見分ける
- */
+/** 順位の数字の右に置く、前の問題の締切からの順位の変化 */
+// ▲ は正解の色、―・▼・NEW は補足の色にし、▼ を ▲ より控えめにする。自分の行（bg-primary）では色を付けず、形で見分ける。
+// 投影では行より小さくし、回答者画面では行と同じ大きさにする（14px より小さい段は作らない）
 const rankChangeVariants = cva('ml-[0.25em]', {
   variants: {
     variant: { projector: '', mobile: '' },
@@ -129,11 +125,8 @@ export interface StandingsRankingProps {
   headingRef?: Ref<HTMLHeadingElement>;
 }
 
-/**
- * ③ 途中経過（F15）。上位10人を、この問題の点と合計で出し、順位の数字の右に前の問題の締切からの順位の変化を添える。
- * 順位はサーバーが付けたまま出す。同点は同じ順位（1位・2位・2位・4位）で、同じ順位の人は入室した順に並んで届く（要件定義書の「同点のとき」）。
- * 回答者画面では meId を渡し、自分の行だけを強調する。進行画面では渡さない
- */
+/** ③ 途中経過。上位10人を、この問題の点と合計、順位の変化で出す。回答者画面では meId を渡し、自分の行を強調する */
+// 順位はサーバーが付けたまま出す。同点は同じ順位（1位・2位・2位・4位）で、入室した順に並んで届く
 export function StandingsRanking({ standings, variant, meId, headingRef }: StandingsRankingProps) {
   const numeral = numeralVariants({ variant });
   return (
@@ -148,7 +141,7 @@ export function StandingsRanking({ standings, variant, meId, headingRef }: Stand
       </header>
       <table aria-label="途中経過" className={tableVariants({ variant })}>
         <colgroup>
-          {/* 順位と順位の変化。一番広い「10位 NEW」が、回答者画面の 14px でも入る幅（#433） */}
+          {/* 順位と順位の変化。一番広い「10位 NEW」が、回答者画面の 14px でも入る幅 */}
           <col className="w-[6.5em]" />
           <col />
           <col className="w-[5em]" />

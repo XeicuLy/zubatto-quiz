@@ -2,11 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import { MyPosition } from './MyPosition';
 
-/**
- * 回答者画面の自分の位置（F15・docs/design/README.md の「順位の見せ方」）。順位よりも「次の目標」を見せる。
- * 位置と差と残りの最大の点は、部屋の DO が myResult で送ったものを、そのまま固定の値で書く（ストーリーでは数えない）。
- * 回答者画面でだけ使うので、暗い面に置き、スマホの幅で見る
- */
+/** 回答者画面の自分の位置。順位よりも「次の目標」を見せる（docs/design/README.md の「順位の見せ方」） */
 const meta = {
   component: MyPosition,
   args: {

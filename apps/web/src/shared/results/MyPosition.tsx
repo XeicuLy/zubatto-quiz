@@ -17,10 +17,8 @@ export interface Goal {
   points: number;
 }
 
-/**
- * 次の目標の1行（F15・docs/design/README.md の「順位の見せ方」）。出さないときは null。
- * 4位以下では「8位まで」のように順位の数字を書くと自分の順位が分かるので、「1つ上の人」と書く
- */
+/** 次の目標の1行。出さないときは null */
+// 4位以下では「8位まで」のように順位の数字を書くと自分の順位が分かるので、「1つ上の人」と書く
 export function goalOf(position: PlayerPosition): Goal | null {
   switch (position.kind) {
     case 'leader':
@@ -37,11 +35,8 @@ export function goalOf(position: PlayerPosition): Goal | null {
 }
 
 /**
- * 回答者画面の自分の位置（F15）。順位よりも「次の目標」を見せる。回答者画面でだけ使う。
- * - 1〜3位: 順位の数字と、1つ上（1位は2位）との差
- * - 4位以下: 1つ上の人との差・トップとの差・残りで取れる最大の点
- * - 最後の2問: 伏せていることと、残りで取れる最大の点
- * 矢印は順位が上がったときだけ出す。下がったときは何も出さない
+ * 回答者画面の自分の位置。順位よりも「次の目標」を見せる（docs/design/README.md の「順位の見せ方」）。
+ * 1〜3位は順位の数字と1つ上（1位は2位）との差、4位以下は差だけ、最後の2問は順位を伏せて、残りで取れる最大の点だけを出す
  */
 export function MyPosition({ position, totalScore, remainingMaxPoints, remainingQuestions }: MyPositionProps) {
   const remaining = remainingQuestions > 0 && (

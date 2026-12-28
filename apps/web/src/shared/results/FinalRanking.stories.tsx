@@ -39,10 +39,7 @@ const tiedWinners: FinalRankingMessage = {
   ],
 };
 
-/**
- * 最終ランキング（F15）。優勝（1位が同点なら全員）だけを spotlight の色にし、全員の順位を出す。
- * 進行画面（投影）と回答者画面で使い、どちらも暗い面に置く。回答者画面では meId を渡し、どの順位にいても自分を強調する
- */
+/** 最終ランキング。優勝（1位が同点なら全員）だけを目立つ色にし、全員の順位を出す */
 const meta = {
   component: FinalRanking,
   args: { ranking, variant: 'projector' },

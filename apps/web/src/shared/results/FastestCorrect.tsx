@@ -18,11 +18,8 @@ export interface FastestCorrectProps {
 
 type FastAnswer = FastestRevealed['fastest'][number];
 
-/**
- * ② 最速正解の発表（F14）。最速の3人と秒数・正解した人数・この問題で一番順位を上げた人を出す。
- * 並びと秒数はサーバーが決めたまま出す（同じ秒数は入室した順。秒数は0.01秒単位に切り捨て済み）。
- * 投影では画面いっぱいの見せ場にし、回答者画面では ① の結果の下に小さく出す
- */
+/** ② 最速正解の発表。投影では画面いっぱいの見せ場にし、回答者画面では ① の結果の下に小さく出す */
+// 並びと秒数はサーバーが決めたまま出す（同じ秒数は入室した順。秒数は0.01秒単位に切り捨て済み）
 export function FastestCorrect({ fastest, questionIndex, choices, variant, headingRef }: FastestCorrectProps) {
   return variant === 'projector' ? (
     <FastestStage fastest={fastest} questionIndex={questionIndex} choices={choices} headingRef={headingRef} />

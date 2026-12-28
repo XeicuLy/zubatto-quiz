@@ -1,13 +1,10 @@
 import type { ComponentProps } from 'react';
 
-/**
- * GitHub のロゴ。Simple Icons 16.36.0 の github.svg（CC0-1.0。出典は https://github.com/logos）の path をそのまま使う。
- * CC0 なので著作権表示は要らない。ロゴは GitHub の商標なので、github.com/logos の決まりの中で使う（ログインの行き先を示すだけ）。
- * simpleicons.org から実行時に読むと、CSP の default-src 'self' で止まるので、path をここに写す。
- * lucide-react はブランドのロゴを 1.0 で消したので使わない（2026-10-31 に確かめた）。
- * ボタンの名前に GitHub と書くので、読み上げには入れない。色は文字と同じ（currentColor）にし、どちらの面でも使える。
- * 大きさは、Button の中では Button が決める（文字の 1.25 倍）
- */
+/** GitHub のロゴ。色は文字と同じで、大きさは Button の中では Button が決める。読み上げには入れない（ボタンの名前に GitHub と書く） */
+// Simple Icons 16.36.0 の github.svg（CC0-1.0。出典は https://github.com/logos）の path をそのまま写した。CC0 なので著作権表示は要らない。
+// MIT のロゴを写すときは、著作権表示と許諾文もファイルに入れる。
+// 商標なので、github.com/logos の決まりの中で使う（ログインの行き先を示すだけ）。
+// simpleicons.org から実行時に読むと CSP で止まる。lucide-react には、ブランドのロゴがない
 export function GitHubMark(props: ComponentProps<'svg'>) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" {...props}>

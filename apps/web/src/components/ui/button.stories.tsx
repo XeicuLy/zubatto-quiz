@@ -4,7 +4,7 @@ import { Button } from './button';
 
 /**
  * ボタン。variant は役割（いちばん押してほしい操作か、戻せない操作か）で選び、面では選ばない。
- * どの variant も、ツールバーの「面」で明るい面と暗い面を切り替えて見られる。決まりは docs/architecture/frontend.md の UI の部品
+ * どの variant も、ツールバーの「面」で明るい面と暗い面を切り替えて見られる。使い分けは docs/architecture/frontend.md の UI の部品
  */
 const meta = {
   component: Button,
