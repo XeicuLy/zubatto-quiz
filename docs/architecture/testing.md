@@ -16,7 +16,7 @@ TDD は進め方の1つで、目的ではない。文書と設定には、原則
 
 ## Workers のテスト
 
-- `@cloudflare/vitest-plugin`（前の名前は `@cloudflare/vitest-pool-workers`）を使い、DO と D1 をローカルの Workers の実行環境で動かす。眠り（Hibernation）や再起動を試すときは `evictDurableObject` を使う。接続を残すか切るかの違いは [backend.md の「回答者の参加とつなぎ直し」](backend.md#回答者の参加とつなぎ直し)にある
+- `@cloudflare/vitest-plugin`（前の名前は `@cloudflare/vitest-pool-workers`）を使い、DO と D1 をローカルの Workers の実行環境で動かす。眠り（Hibernation）や再起動を試すときは `evictDurableObject` を使う。そのまま呼ぶと接続は残り、`{ webSockets: 'close' }` を渡すと 1006 で切れる
 - `env` と `exports` は `cloudflare:workers` から import する。`cloudflare:test` の `env` と `SELF` は非推奨。`cloudflare:test` から取るのは `runInDurableObject` などのテストの道具だけで、テストでないコードで import すると oxlint が落とす
 - DO はテストと同じ isolate で動く。そのため `vi.useFakeTimers({ toFake: ['Date'] })` と `vi.setSystemTime` で、DO の中の `Date.now()` も進む。alarm は `runDurableObjectAlarm(stub)` で動かす
 - DO の stub の RPC が返す Promise を、`expect(...).rejects` にそのまま渡さない。テストは通るが、vitest が Unhandled Rejection を報告して、実行全体が落ちる。`then` だけを呼ぶふつうの Promise に包む（`room/initialize.test.ts` の `settle`）
@@ -45,9 +45,9 @@ TDD は進め方の1つで、目的ではない。文書と設定には、原則
   - `connect` は DO へ直につなぐ。`openSocket` は 101 が返ったかを確かめ、クライアントの側を受け入れる。ほかに `closeOf` と `newToken` がある
   - `messageReader` は、呼んだときからメッセージをためておくので、取りこぼさない
   - `nextOf(socket, type)` は、その種類のメッセージが届くまで、ほかのものを読み飛ばす
-  - `drain(socket)` は区切りに `resume` を送り、その `invalid_state` の返事より前に届いたものをすべて返す。確かめ済みの接続（ホストと、入室した回答者）は `resume` をいつも `invalid_state` で断り、状態を変えない。読めない文字列を区切りにすると、部屋の DO が違反として数え、5回で接続を閉じる（[backend.md の「送り続ける接続を切る」](backend.md#送り続ける接続を切る)）。`exchange(socket, message)` は、先にメッセージを送ってから同じことをする
+  - `drain(socket)` は区切りに `resume` を送り、その `invalid_state` の返事より前に届いたものをすべて返す。確かめ済みの接続（ホストと、入室した回答者）は `resume` をいつも `invalid_state` で断り、状態を変えない。読めない文字列を区切りにすると、部屋の DO が違反として数え、5回で接続を閉じる。`exchange(socket, message)` は、先にメッセージを送ってから同じことをする
   - `invalid_state` で断られる操作には `exchangeRefused(socket, message)` を使う。断りの返事までに届いたものを、断りも含めて返す。`exchange` では、その断りを区切りと見分けられない
-  - `joinPlayer`・`resumePlayer`・`connectHost` は、[backend.md の「回答者の参加とつなぎ直し」](backend.md#回答者の参加とつなぎ直し)にある
+  - `joinPlayer`・`resumePlayer`・`connectHost` は、つないで名乗るところまでを済ませる。`connectHost` は、最初に届く `hostReady` と `participants` も読み終えてから返す
 - アタッチメントは、`runInDurableObject` の中で `getWebSockets().map(getAttachment)` として読む
 - 1つの接続のメッセージは順に処理されるので、`drain` の区切りの返事が来たときには、その前に送った操作が終わっている。`host-commands.test.ts` はこれで、配信のない操作（何も変えなかった操作）のあとの状態を読む
 - await する処理（`join`・`resume`）は、最初の返事が届いた時点で終わっている。`drain` は、その返事を読んでから呼ぶ
