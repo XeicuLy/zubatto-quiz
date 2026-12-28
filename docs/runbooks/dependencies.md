@@ -41,7 +41,7 @@ PR のブランチに手で push すると、Dependabot は自動で rebase し�
 App はコードと workflow に書き込めるので、`ci` が通っていても、マージの前に差分を読む。乗っ取られた App は、中身を空にした `ci` を成功させることもできる（[ADR 0020](../adr/0020-update-pinned-tools-with-renovate.md)）。
 
 1. 差分が、バージョンの行だけであることを見る。`.github/workflows/` でほかの行が変わっていたら、マージしない
-2. コミットの作者が、すべて `renovate[bot]` であることを見る。自分の PR に、覚えのないコミットが足されていないかも見る
+2. コミットの作者が、`renovate[bot]` か、自分で足した覚えのあるものだけであることを見る。自分の PR に、覚えのないコミットが足されていないかも見る
 
    ```sh
    gh pr view <PR の番号> --json commits --jq '.commits[] | "\(.oid[0:7]) \(.authors[].login) \(.messageHeadline)"'
@@ -57,7 +57,10 @@ App はコードと workflow に書き込めるので、`ci` が通っていて�
    | node の major（LTS だけ）               | `@types/node` も同じ major にそろえる（Dependabot では止めてある）。同じ PR のブランチで上げる                                                                                                |
    | pnpm の major                           | Dependabot が、その major の `pnpm-lock.yaml` を書けるか。書けないと、npm の更新の PR が届かなくなる                                                                                          |
 
-次の月曜を待たずに作り直したいときは、PR の本文か、Issue の一覧にある Dependency Dashboard のチェックを入れる。3日待っているバージョンも、Dashboard に出る。
+次の月曜を待たずに作り直したいときは、PR の本文か、Issue の一覧にある Dependency Dashboard のチェックを入れる。
+
+- **手で足したコミットは、作り直すと消える。** node の major の PR なら、`@types/node` のコミットを足し直す
+- **Dashboard の「Pending Status Checks」の欄は、チェックを入れない。** 公開から日が浅く、待っているバージョンが並ぶ欄で、入れると待たずに PR になる
 
 ## 手で上げる
 

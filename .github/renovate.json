@@ -37,6 +37,12 @@
       "groupName": "mise tools"
     },
     {
+      "description": "node の公開日には時刻がなく、その日の0時（UTC）に出たと数えられる。3日のままだと、早ければ2日で PR になるので、1日足す。",
+      "matchManagers": ["mise"],
+      "matchPackageNames": ["node"],
+      "minimumReleaseAge": "4 days"
+    },
+    {
       "description": "uses: は Dependabot の担当。下のルールで、mise 本体だけを戻す（後ろのルールが勝つ）。",
       "matchManagers": ["github-actions"],
       "enabled": false
