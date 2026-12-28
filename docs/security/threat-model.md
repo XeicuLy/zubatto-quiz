@@ -202,7 +202,7 @@ CSP の `require-trusted-types-for 'script'` は付けない。
 
 `mise.lock`（ツールの版・取得先・チェックサムを記録するファイル）は置かない。node・pnpm などのツールは `.mise.toml` で版まで固定しているが、同じ版の配布物が差し替えられたときは気付けない。
 
-- `.mise.toml` は Dependabot が上げないので、手で上げている（[operations.md の「Dependabot での更新」](../architecture/operations.md#dependabot-での更新)）。lock を置くと、上げるたびに手元の macOS と CI の Linux の両方の分を作り直す手間が増える
+- `.mise.toml` は Dependabot が上げないので、手で上げている（[operations.md の「依存の更新」](../architecture/operations.md#依存の更新)）。lock を置くと、上げるたびに手元の macOS と CI の Linux の両方の分を作り直す手間が増える
 - トークンを扱う `deploy` は、ほかの job が書き込めるキャッシュを読まない（「CI とデプロイ」の表）。lock が守るのは配布元が汚された場合で、そこまでは受け入れる
 
 見直す合図: mise が Dependabot か別の自動の更新で上がるようになったとき、またはツールの配布物が差し替えられた事件が起きたとき。

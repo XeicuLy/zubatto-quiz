@@ -97,6 +97,15 @@ gh api 'repos/XeicuLy/zubatto-quiz/code-scanning/alerts?state=open' --jq length
 
 **こう出れば正しい**: `state` が `configured`、`languages` に `actions` と `javascript-typescript` があり、`schedule` が `weekly`。2つ目は `0`。`0` でなければ、リポジトリの Security → Code scanning で中身を見る。
 
+### Dependabot の知らせと、自動の修正の PR
+
+```sh
+gh api repos/XeicuLy/zubatto-quiz/vulnerability-alerts --silent && echo on
+gh api repos/XeicuLy/zubatto-quiz/automated-security-fixes --jq .enabled
+```
+
+**こう出れば正しい**: `on` と `false`。知らせ（alerts）は受け取り、自動の修正の PR（security updates）は切っておく。自動の PR は、公開から数日待つ設定（`cooldown`）を通らず、pnpm に断られやすいため。
+
 ### 非公開の脆弱性の報告
 
 ```sh
