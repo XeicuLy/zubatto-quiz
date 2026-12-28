@@ -74,113 +74,72 @@ CSP と noindex のほかに、`apps/web/public/_headers` の `/*` に次の2つ
 
 ## 色の役割
 
-- 色の役割は shadcn の名前（`background`/`foreground`、`card`、`primary`/`primary-foreground`、`muted`、`destructive`/`destructive-foreground`、`border`、`input`、`ring`…）にそろえる（#124、ADR 0007）。どれも `@theme inline` の項目で、中身は `:root`（明るい管理画面）と `.stage`（暗いステージ）に置いた素の変数。そのため `bg-primary` は `var(--primary)` をそのまま読み、`.stage` の中では値が入れ替わる。`@custom-variant dark` も `.stage` を指す。`.stage` は画面の route の外枠に付ける。ホストの画面（`routes/rooms/$roomId/host.tsx`、`host.test.tsx` が確かめる）と回答者の画面（`routes/r/$roomId.tsx`）に付いている
-- アプリだけの色は `<name>` と `<name>-foreground` の組にする（`choice-1`…`4`、`spotlight`、`correct`、`alert`）。`alert` はステージのお知らせの帯で、エラーと危ない操作には `destructive` を使う
-- 前の名前（`stage*`、`backstage*`、`on-*`、`alert-strong`）は #134 で消した。Tailwind は知らない class を黙って捨てるので、画面に書き戻しても色が抜けるだけで、型もテストも落ちない。暗い面の印の `.stage` と、投影の大きさの `text-stage-*`・`p-stage` は残る名前で、今も使う
-- 暗い面の一段明るい紺は、`card`・`secondary`・`muted`・`accent` が今は同じ値。値でなく役割で選ぶ。囲み（参加用 URL の箱、あなたの位置、ランキングの行）は `card`、名前のチップは `secondary`、押せなくなった選択肢や時間のバーの溝は `muted` と `muted-foreground`
-- 色を反転させて目立たせるもの（ランキングの自分の行、QR の白い板、時間のバー）は `bg-primary text-primary-foreground`、その中の「あなた」は `bg-primary-foreground text-primary`。選択肢のパネルの上の番号の丸の影は `bg-background/25`（パネルは暗い面にしか出ない）
-- 文字と背景の組は、投影でもスマホでも 4.5:1 以上にする（ADR 0007）。`test/contrast.test.ts` が、組の表（`<name>-foreground` と `<name>`、面ごとの `foreground` と `background` など）のコントラストを、コンパイルした CSS の値から計算する。計算は oklch → OKLab → 線形 sRGB → 相対輝度で、依存は増やさない。sRGB の外の色は、sRGB の画面では切り詰められ、P3 の画面ではそのまま出て明るさが変わるので、2通りに測って低いほうを見る。新しい組を作ったら表に足す。回答の分布の外れの行は、選択肢の色の棒（`choiceColors` の `bar`）を半透明で重ねた上に `muted-foreground` の文字を書くので、`bar` の不透明度を読み、sRGB の値どうしで重ねた色と比べる。明るい黄色（4番）だけ、35% では 3.15:1 になるので 20% にしている。実際の画面は、E2E の axe の `color-contrast` でも確かめる（[testing.md](testing.md#アクセシビリティの自動チェック)）。どのトークンをどこで使うかの一覧は [docs/design/README.md](../design/README.md#トークンの一覧と使い分け) にある
-- 選択肢の白い文字が 4.5:1 に届くよう、`choice-1`〜`3` は文字ではなく背景を暗くした（#126）。番号がいつも出ているので、4色の見分けは番号でもできる。どれも sRGB の中に収まる値にしてある
+色は、見た目の名前ではなく、役割の名前で選ぶ（`bg-primary`、`bg-card` など）。面は2つあり、同じ名前でも、面によって中身の色が入れ替わる。
+
+```mermaid
+flowchart TB
+  P["部品<br/>（bg-primary と書く）"] --> L["明るい面<br/>（管理画面）"]
+  P --> D["暗い面 .stage<br/>（ホストの進行と回答者の画面）"]
+  L --> A["濃い色が当たる"]
+  D --> B["明るい色が当たる"]
+```
+
+だから部品は、面の違いを知らなくてよい。面ごとの `variant` も作らない。暗い面にするには、画面の外枠に `.stage` を付ける。
+
+選択肢の4色（`choice-1` など）や、最速正解者の色（`spotlight`）のような、このアプリだけの色は、どちらの面でも同じ（[一覧](../design/README.md#面で変わらない色)）。
+
+- **文字と背景は 4.5:1 以上、枠などは 3:1 以上の明るさの差をつける。** 新しい色の組を作ったら、`test/contrast.test.ts` の表に足す
+- **間違えた色の名前は、エラーにならない。** Tailwind は知らない名前を黙って捨て、色が抜けるだけになる
+
+値は `styles.css`、どこに何を使うかは [docs/design/README.md](../design/README.md#トークンの一覧と使い分け) にある。
 
 ## 文字と余白とフォーカス
 
-値は、デジタル庁デザインシステムを 2026-10-30 に確かめたもの（#125、ADR 0007）。
+文字の大きさと余白も、役割の名前で選ぶ（`text-title`、`gap-cluster` など）。`text-lg` のような大きさの名前は使わない（`test/text-roles.test.ts` が止める。コメントに書いても当たる）。`text-stage-*` は画面の幅で伸びるので、投影する画面だけで使う（[一覧](../design/README.md#文字)）。
 
-- 字体は2つ。飾り文字の Dela Gothic One は、投影の数字・順位の `font-numeral` とロゴの `font-logo` だけに使う。ほかは本文の M PLUS 1 で、見出しは `font-bold` で太くする。入力欄は親の字体を受け継ぐので、ラベルに飾り文字を付けると入力と字体がずれる。`font-numeral` は数字だけを包み、「第」「問」「秒」「位」「点」「人」などの単位と記号は外の `font-bold`（M PLUS 1）で出す。`shared/results/` の部品は、variant の対応表で投影のときだけ `font-numeral` を渡す
-- Dela Gothic One は太さ 400 しかなく、`font-bold` の中ではブラウザが字を太らせて潰す。`@layer base` の `html { font-synthesis-weight: none }` がこれを止める。M PLUS 1 は可変フォントで本物の太さを持つので、影響しない
-- 文字の大きさは役割で選ぶ。`text-verdict`/`display`/`title`/`lead`/`heading`/`body`/`note`/`label`（どれも大きさ・行の高さ・字間をまとめて決める）を使い、`text-lg` は使わない。行の高さはトークンが決めるので、`leading-*` を重ねない。どの役割をどこで使うかは [docs/design/README.md](../design/README.md#文字) の表にある。`test/text-roles.test.ts` が、画面のファイル（テストとストーリーを除く）に `text-xs`〜`text-9xl` がないことを確かめる。正規表現は class の切れ目で区切るので、`text-stage-label` などの役割の名前には当たらず、`md:text-xl` や `text-xl/7` には当たる。コメントの中の文字にも当たるので、コメントでも大きさの名前は書かない。vw の `text-stage-*`/`p-stage` のトークンは、プロジェクターに映す画面だけで使う
-- 足した3つの段は、`text-2xl` より大きかった場所から決めた（#272）。`text-verdict`（64px）は ① の正誤だけ、`text-display`（48px）は1行の大きな数とロゴ、`text-lead`（24px）は回答者画面の問題文と文の中の数。`text-display` は1行で出すので、手本の 140% では上下が空きすぎ、120% にした
-- 余白は、ものどうしの関係で名前を付ける。`related`/`item`/`cluster`/`section`（8/16/24/64 px）。`--spacing-md` のような大きさの名前は足さない。足すと `max-w-md` がそれを読んでしまう
-- `@layer base` の `:focus-visible` が、`--ring` の 4 px の outline を 2 px 離して描き、その間を `--color-focus`（Yellow-300）の `ring-2` で埋める。この ring は Tailwind の影の変数を通るので、`shadow-panel` と重ねられる
-- スクリプトだけでフォーカスを当てる要素（ホストの操作のあとの、映している見出し）には `focus-target` を使う。`outline-none` では黄色の ring が残るため
-- 画面や帯ごと入れ替わると、押したボタンが消えてフォーカスが `body` へ落ちる。行き先が決まらない入れ替わりでは、新しく出た要素が `usePickUpDroppedFocus(ref)`（`components/a11y/focus.ts`）で拾う。出たときにフォーカスが `body` にあるときだけ移し、ほかの所にあるフォーカスは奪わない。いま使うのは、接続が閉じたときなどの `MessageScreen` の見出しと、`HostEndedBar` の「この部屋は終わりました」（#331）、つなぎの `StatusScreen` の文、回答者の待機（`WaitingRoom`）とホストの待機（`HostLobby`）の見出し（#334）。拾う要素には `tabIndex={-1}` と `focus-target` を付ける。押した操作の行き先が決まっているとき（ホストの進行の `settleFocus`、消した行の `onRemoved`、編集の操作の `focusAfter`）は、これを使わない。拾ったかを返すので、拾った文を読み上げ領域にも渡して2回読ませないために使える（[読み上げ](#読み上げ)）
-- 経路を移ったあとも同じで、押したリンクやボタンは前の画面ごと消える。`createAppRouter`（`router.tsx`）が `router.subscribe('onRendered', …)` で、移り終えたら `pickUpDroppedFocusAfterNavigation`（`focus.ts`）を呼び、フォーカスが `body` にあるときだけ `main h1` へ移す（#334）。`onRendered` は新しい画面の commit のあとに来るので、移った先が自分で移したフォーカス（編集の画面の `focusSave`、`usePickUpDroppedFocus`）は先に済んでいて、奪わない。残った上の帯のリンクで移ったときも、リンクに残す。開いたばかり（`fromLocation` がない）と、パスが変わらないとき（検索の値だけ）は動かさない。経路で移れる画面の `h1`（一覧、編集、ホストの管理、入口、使い方、ログイン、参加の入力、見つからない・エラーの画面、`titleAs="h1"` の `LoadErrorCard`）には `tabIndex={-1}` と `focus-target` を付ける。`h1` がない画面（ホストの「部屋につないでいます…」）は、`StatusScreen` が自分で拾う
-- 要素ごとの `focus-visible:outline-*` のクラスは、これを上書きしてしまう。`components/ui` の部品は持たないので、部品に置き換えると消える。まだ部品になっていないところ（下線のリンク、回答者の早押しのパネルなど）は、置き換えるまで残る
+飾り文字（`font-numeral`・`font-logo`）は、投影の数字と順位、ロゴにだけ使う。ほかは本文の字体で、見出しは `font-bold` で太くする。
+
+フォーカスの枠は、`styles.css` が全部の要素に同じものを出す。`components/ui/` の部品には書かない。下線のリンクや早押しのパネルなど、まだ部品になっていない所には、自分で枠を書いたものが残っている。スクリプトでフォーカスを移すだけの見出しには、枠を出さない `focus-target` を付ける。
+
+**押したボタンが消えるときは、フォーカスを次の場所へ移す。** 放っておくと、読み上げソフトやキーボードの利用者が、今どこにいるか分からなくなる。
+
+| 起きたこと                       | 移す人                                                    |
+| -------------------------------- | --------------------------------------------------------- |
+| 別のページへ移った               | `router.tsx`。移った先の見出しへ                          |
+| 画面の中身が入れ替わった         | 新しく出た部品（`usePickUpDroppedFocus`）                 |
+| 行き先が決まっている操作を押した | その画面（[ホストの進行](#ホストの進行とフォーカス)など） |
+
+上の2つは、フォーカスが行き先を失ったときだけ移し、ほかの場所にあるフォーカスは奪わない。
 
 ## shadcn と cn
 
-- `shadcn init`（CLI 4.22.1、`base-nova`）は1回だけ動かした。見た目を変えるものは取り除いた。Geist と `--font-sans` の上書き、`--radius-*`、`tw-animate-css`、`*` への `@layer base` のルール（`border-border outline-ring/50` はブラウザの既定のフォーカスリングの色を変えてしまう）、`body` と `html` のルール、チャートとサイドバーの色。`lucide-react` も外した。`@base-ui/react` と `class-variance-authority` は、`components/ui` の部品が使う（[UI の部品](#ui-の部品)）。Geist、radius の上書き、役割の色を全体に当てるルールが戻ると、テストが落ちる
-- `shadcn` を devDependency に入れているのは、`@import 'shadcn/tailwind.css'`（`data-open:` のようなバリアント）のためだけ。その中の8つの `@property` のルールと、`.shimmer` の動きを減らすルールはいつも出力に入り、残りは使ったときだけ入る
-- `cn` は `src/lib/tailwind.ts` にある（`cn/config` の `createCn`。`components.json` の `utils` の別名もここを指す）。色とフォントでない `@theme` の名前は、すべて `createCn` に教える。教えないと、`cn('text-stage-label', 'text-foreground')` が文字の大きさを落としてしまう。`test/cn-theme.test.ts` が styles.css から名前を読むので、新しい `@theme` の名前は、`tailwind.ts` に並べるまでテストが落ちる
-- oxfmt が Tailwind の class を並べ替えるのは、`className` の文字と、`cn`・`cva` の引数の文字（`.oxfmtrc.json` の `sortTailwindcss.functions`）だけ。定数に入れた文字は並べ替えないので、部品の class は定数にまとめず、呼び出しの中に書く（`Input` と `Textarea` は同じ枠の class を別々に持つ）。並べ替えの基準は `apps/web/src/styles.css` なので、前の名前のまま残すデザインのモック（`docs/design/mock/*.html`）は、`ignorePatterns` で整形から外している
-- 試しに作ったプロジェクトでは、`init` が書いた `button.tsx` が `cn` を `cn` から直接 import していた。そういう import は `@/lib/tailwind` に向け直す
-- `@source not` で `test/` と `*.test.*` を Tailwind の読み取りから外している。こうすると、テストの表に書いたクラス名が出力に入らない（`animate-spotlight-in` は、`styles.test.ts` に名前があったせいで出力に入っていた）
-- vitest は、CSS の import をすべて（`?raw` も）`''` に変える。styles.css は、`test/` の node のテストで `node:fs` を使って読む
+UI の部品は、shadcn/ui のひな形をもとにしている。shadcn/ui は、部品のソースを自分のリポジトリに写して使う道具で、写したあとは自由に直せる。
+
+`cn`（`src/lib/tailwind.ts`）は、class をつなぎ、同じ性質のものが重なったら、あとのほうだけを残す関数。`styles.css` の `@theme` に、色と字体のほかの名前を足したら、ここにも足す。忘れると別の性質と取り違えて class が消えるので、テストが止める。
+
+class の文字は、`className` か `cn`・`cva` の中に直接書く。定数に出すと、oxfmt が並べ替えない。
 
 ## UI の部品
 
-画面で使うボタンなどの部品は `src/components/ui/` に置く。shadcn/ui の Base UI 版のひな形をもとにし、このアプリの決まりに合わせて書き換えた（ADR 0007）。
+ボタンや入力欄は `src/components/ui/` にある。画面はこれを使い、もとになっている Base UI を直接 import しない。土台を替えるときに、ここだけを直せば済むようにするため（[ADR 0007](../adr/0007-ui-components-approach.md)）。
 
-- 画面は `components/ui` の部品だけを使い、`@base-ui/*` を直接 import しない。`.oxlintrc.json` の `no-restricted-imports` が `apps/web/src/components/ui/` の外からの import を止める。土台を替えるときは、`components/ui` の中だけを直せばよい
-- ひな形は `pnpm exec shadcn add <名前> --view`（`apps/web` で、CLI 4.22.1）で見て、手で書き写す。`add` をそのまま動かすと、依存を足し直したり、`cn` を `cn` から import したりする
-- ひな形から外すもの: フォーカスの class（`outline-none`、`focus-visible:ring-3 ring-ring/50` など）。`styles.css` の `:focus-visible` が面ごとの二重の枠を出すので、部品が上書きすると崩れる。`transition-all` も外す。動きは最速正解者と優勝の発表の1か所だけにする決まりのため。`button.test.tsx` が、どの variant と size にもフォーカスの class がないことを確かめる
-- 色は役割の名前（`bg-primary` など）だけで選び、面（明るい・暗い）は variant にしない。`.stage` の中では同じ名前の値が入れ替わるので、同じ部品が両方の面で使える
+| やりたいこと                 | 使うもの                                             |
+| ---------------------------- | ---------------------------------------------------- |
+| 操作のボタンを置く           | `Button`。大事さは `variant`、大きさは `size` で選ぶ |
+| リンクをボタンの見た目にする | `<Link className={buttonVariants()}>`                |
+| 入力欄を置く                 | `Field` の中に `Input` か `Textarea`                 |
+| 知らせや内容を囲む           | `Card`。見出しと `role` は画面が書く                 |
+| 戻せない操作の前に確かめる   | `ConfirmDialog`                                      |
+| 成功を知らせる               | `notify()`。画面の上に数秒だけ出る（toast）          |
+| 押した操作の失敗を知らせる   | `ActionError`。ボタンのそばに残る                    |
+| 中身を読めなかったと知らせる | `LoadErrorCard`。中身の場所に出る                    |
 
-`Button`（`button.tsx`）:
+- **送っているあいだのボタンには、`disabled` ではなく `pending` を渡す。** `disabled` にすると、押したボタンからフォーカスが外れてしまう。`pending` なら残り、二度押ししても送るのは1回だけ
+- **失敗は toast にしない。** 消えると、何が起きたか分からなくなる
+- **確かめるときも、画面は覆わない。** ホストが確かめているあいだも、残り時間が見えるようにするため。開いたら「やめる」の側にフォーカスする
+- **つながっていないときに押した操作は、すぐに失敗させる。** 待たせておくと、つながったときに、忘れたころの操作が送られてしまう
 
-- `variant` は shadcn の名前にそろえ、使うものだけを残した。`default`（画面でいちばん押してほしい操作）、`outline`（それと並ぶ別の操作）、`destructive`（消すなど戻せない操作）、`link`（目立たせない操作。危ない操作には `className="text-destructive"` を足す）
-- `size` は `sm`（一覧の行の中など、いくつも並ぶ場所）、`default`、`lg`（画面に1つの大きな操作）。高さを決め、文字は1行の `text-label`（`sm` は `text-note`）にする
-- `stage` の size は、プロジェクターに映す画面（ホストの待機画面の「URL をコピー」）だけで使う。文字は vw で伸びる `text-stage-label` で、高さと余白は `default` の比を em で写した `h-[2.75em] px-[1.25em]`。rem で決めると、投影では文字だけが大きくなって詰まる
-- `link` の `sm` は左右に余白（`px-4`）を持つ。並べるときは `gap` を足さず、その余白で間をとり、並びの箱に `-mx-4` を付けて文字の端を見出しや帯の余白にそろえる（ホストの操作バーのやり直し・終了・音、問題の上へ・下へ・消す）
-- 置く場所で見た目を変える部品（`SoundToggle`）は、`Button` の `variant`・`size`・`className` をそのまま受け取って渡す
-- 角はすべて `rounded-full`。早押しパネルの厚み（`shadow-panel` と、押すと沈む `active:translate-y-1.5`）は、cva の `compoundVariants` で `default` × `lg` だけに付ける。目立たせるのは、その画面の大きな主の操作1つにする
-- `outline` の枠は `border-foreground`。文字でない枠も、隣の色に 3:1 以上にする（ADR 0007 のデジタル庁デザインシステムの値）。`border` の色では、どちらの面でも届かない
-- `type` は Base UI が既定で `"button"` を付ける。フォームを送るボタンだけ `type="submit"` を渡す
-- 押した操作を送っているあいだは、`disabled` ではなく `pending` を渡す（#331）。`disabled` 属性にすると、押したボタンからフォーカスが `body` へ落ち、送り終えても戻らない。スクリーンリーダーでは居場所が分からなくなり、キーボードでは次の Tab の行き先が読めない。`pending` は Base UI の `focusableWhenDisabled` で `aria-disabled="true"` にし、フォーカスをボタンに残す。押しても `onClick` を呼ばず、`type="submit"` でもフォームを送らない（Base UI がクリックの既定の動きを止める。入力欄の Enter で送る暗黙の送信も、送るボタンのクリックなので同じく止まる）。そのため、二度押ししても送るのは1回だけ。見た目は `disabled` と同じく薄くし（`aria-disabled:opacity-50`。Tailwind の `disabled:` は `:disabled` を見るので効かない）、押した見た目も出さない。画面は `focusableWhenDisabled` を直接渡せない（`ButtonProps` から外した。ADR 0007 の DD4）
-- いま `pending` を使うのは、問題セットの編集の「保存する」「保存して一覧へ」、一覧の「部屋を作る」、ホストの追加、GitHub でログイン、`ConfirmDialog` の2つのボタン。管理画面のログアウトは文字のリンクに見せるので `Button` を使わず、同じ形（`aria-disabled` と、押されても `signingOut` なら何もしない）を手で書いている。押せない理由が処理中ではないボタン（締切のあとの「この問題をやり直す」、先頭の問題の「上へ」など）は `disabled` のまま
-- アイコンは文字と並べて子に置く。`svg` は文字の 1.25 倍の大きさになり（`size-*` を付けたものはそのまま）、文字との間は `gap-related` でとる。アイコンは `aria-hidden` にし、ボタンの名前は文字だけにする
-- ブランドのロゴは `src/components/icons/` に、ライセンスのはっきりした配布元の SVG の path をそのまま JSX で置く。`lucide-react` は 1.0 でブランドのロゴを消した（2026-10-31 に確かめた）。GitHub のロゴ（`github-mark.tsx`）は Simple Icons の `github.svg`（CC0-1.0）で、著作権表示が要らない。MIT のもの（Primer Octicons など）を写すときは、著作権表示と許諾文もファイルに入れる。`fill="currentColor"` で文字の色に合わせる。simpleicons.org などから実行時に読み込むと CSP で止まるので、path を写す。インラインの SVG は `<style>` でも `style` 属性でもないので、CSP は変えなくてよい
-- `<Link>` をボタンの見た目にするときは、`className={buttonVariants({ ... })}` で class だけを渡す。`Button` の `render` で `<a>` を描かせると `role="button"` が付き、リンクとして読まれなくなる
-
-`Field`・`Input`・`Textarea`（`field.tsx`）:
-
-- `Field` は `label`・`hint`・`error` を受け取り、`useId` で作った id で、ラベル・入力欄・ヒント・誤りをつなぐ。画面は `id` も `aria-invalid` も `aria-describedby` も書かない。つなぎは context で渡し、`Field` の中の `Input` と `Textarea` が受け取る。`<div>` で包んでも届くので、単位（「秒」）と横に並べてよい。どちらもつなぎを props のあとに広げるので、画面から `id` を渡してもラベルとのつなぎは崩れない
-- 誤り（`error`）があれば `aria-invalid` にし、ヒントのかわりに誤りを `role="alert"` で出して `aria-describedby` で指す。なければヒントを指す。`error` は文字だけを受け取り、文字として描く（入れた名前が入ることがある。ADR 0004）
-- shadcn/ui の `field` のひな形は、組み合わせる部品を並べるだけで id をつながないので、写していない。Base UI の `Field` も使わない。外から決めた誤りを出すには `Field.Error` に `match` を渡す必要があり、検証と出し入れの状態も持ち込むため。このアプリは protocol のスキーマで確かめて、誤りの文字を渡すだけ
-- `Input` と `Textarea` は `Field` の外でも、ふつうの `<input>`・`<textarea>` として使える（ラベルを見せず `aria-label` で名付ける欄。問題の編集画面の選択肢）。そのときは id も aria-* も付けないので、誤りをつなぐなら画面が `aria-invalid` と `aria-describedby` を書く
-- `Textarea` は `Input` と同じ枠と色で、shadcn のひな形の `field-sizing-content` を残し、打った行の分だけ高くなる（効かないブラウザでは `rows` の高さ）
-- 入力欄の枠は `border-muted-foreground`、誤りのときは `aria-invalid:border-destructive`。`border-input` は、どちらの面でも背景に 3:1 に届かない（明るい面で 1.35:1、暗い面で 1.64:1）。`test/contrast.test.ts` が、枠と隣の色の 3:1（WCAG 2.2 の 1.4.11）を確かめる
-- 色は役割の名前で選ぶので、暗い面に置くときは、外側に `.stage` が要る。回答者の画面は `routes/r/$roomId.tsx` の外枠が付ける
-
-`Card`（`card.tsx`）:
-
-- ひとまとまりの知らせや内容を囲む面。`rounded-panel border-2 bg-card p-5 text-card-foreground` で、枠の色を `variant` で選ぶ。`default`（`border-border`）と `destructive`（誤りの知らせ。`border-destructive`）
-- shadcn/ui の `card` のひな形から、`Card` 本体だけを写した。`CardHeader`・`CardTitle` などは写していない。中身の見出しは画面ごとに要素（`<p>`・`<h1>`）も大きさも違うので、画面が書く
-- `role` は画面が渡す。誤りの知らせなら `role="alert"`。外側の余白（`mt-8` など）も `className` で渡す
-- 置き換えたのは、class がそろっていた誤りの知らせ（ログイン画面と、問題セットの一覧と編集画面の読み込みの失敗。後者はいま `LoadErrorCard` の中にある）だけ。一覧の `<ul>`（1px の枠と `divide-y` で行を区切る）、空のときの点線の枠、問題の編集のカード（誤りで枠の太さが変わる）は形が違うので、まだ `Card` にしていない
-
-`ConfirmDialog`・`useConfirm`（`confirm-dialog.tsx`）:
-
-- 戻せない操作の前の確かめ。ホストのやり直しと終了、問題セットを消す、保存せずに編集画面を離れる、の3つがこれを使う（#133）
-- shadcn/ui の `AlertDialog` は使わない。モーダルで画面を覆うので、ホストの確認のあいだ残り時間が見えなくなる（ADR 0007）。開いたボタンや帯の場所に、その場で出す。`window.confirm` も、残り時間と接続を止めるので使わない
-- 画面が渡すのは `title`（`alertdialog` の名前）・`detail`（説明）・`confirmLabel`・`onConfirm`・`onCancel`。やめる側の名前は `cancelLabel`（既定は「やめる」）、ボタンの大きさは `size`（置く場所に合わせて、ホストは `lg`、一覧の行は `sm`）で変える。確定はいつも `destructive`
-- 開いたら、やめる側のボタンにフォーカスを当てる（ref を使い、`autoFocus` は使わない）。Esc で `onCancel` を呼ぶ（`alertdialog` の `onKeyDown` が、中のボタンから上がってくるものを受ける）
-- `pending`（一覧で消しているあいだ、ホストを外しているあいだ）は、両方のボタンを `Button` の `pending` にし、Esc も受けない。押した「本当に消す」にフォーカスが残るので、失敗したときもそこが居場所になる
-- 閉じたときのフォーカスの戻し方は2つある。開いたボタンと置き換えて出すとき（ホストの帯、一覧の行）は、`useConfirm` を使う。`open(which, ref)` で開いたボタンの ref を覚え、閉じて描き直したあとに、その ref が指す新しいボタンへ戻す。開いたボタンが残るとき（編集画面の「問題セットの一覧に戻る」）は、`ConfirmDialog` が開く前の `document.activeElement` を覚えていて、閉じたときにまだ画面にあれば戻す。置き換えるときは、開いたボタンがクリックと同じ描画で外されるので、覚えた要素は `body` になり、2つがぶつかることはない
-- `useConfirm` は、作り直した直後には何も開いていないので、作っただけではフォーカスを動かさない。ホストの帯は段階ごとに key で作り直し、フォーカスは `HostPage` が見出しへ移す
-- 確定で行ごと消える一覧（問題セットを消す、ホストを外す）では、どちらの戻し方も働かない。フォーカスのある「本当に消す」が行と一緒に消え、`body` へ落ちる。そこで行は `onRemoved` を受け取り、消せたとき（と 404）に、フォーカスが行の中にあれば一覧を読み直す前に呼ぶ。画面は h1 に `tabIndex={-1}` と `focus-target` を付け、そこへ移す。消しているあいだにほかの所へ移っていたら、奪わない
-
-`Toaster`・`toastManager`（`toast.tsx`）と `notify`（`shared/feedback/notify.ts`）:
-
-- 成功を知らせる toast（#287）。いま使うのは、一覧で問題セットを消したときの「「〇〇」を消しました」。失敗には使わない。失敗は消えずに、原因の近くに残す
-- shadcn/ui の `sonner` は使わない。読み込み時に `document.createElement('style')` を `<head>` に差し込み、CSP（`style-src` がなく `default-src 'self'` が効く）に止められる。ADR 0007 の Radix の Dialog と同じ理由。Base UI 1.9.0 の `toast/` には `<style>` を作るコードがなく、位置などの値は React の `style` prop（CSSOM）で入るので止められない。`e2e/csp.spec.ts` が、問題セットを消して toast を出し、CSP の違反がないことと `<style>` 要素が0件のままであることを確かめる
-- `shadcn add toast --view`（Base UI 版）を写し、次を外した。重ねて縮める動きと `transition`（動きは1か所だけの決まり。縦に並べ、上限の3つを超えた古いものは `data-limited:hidden` で隠す）、フォーカスの class、閉じるボタン・アクション・説明（成功の知らせは待てば消え、文は題1つで足りる）、アイコンの `lucide-react`（入れていない。印はインラインの SVG）
-- 題（`Toast.Title`）は `render={<p />}` で `<p>` にする。Base UI は既定で `<h2>` を描き、toast が出るたびに画面の見出しの並びに知らせが混ざる。toast（`role="dialog"`）の名前には `aria-labelledby` で変わらずなる
-- `Toast.Portal` は使わない。`<body>` の直下に描くと、Storybook の `.stage` の箱の外に出て暗い面の色が当たらない。Viewport は `fixed` なので、`__root` の末尾に置けば同じ場所に出る
-- 位置は、スマホの幅では上に幅いっぱい（両端は余白）、`sm` 以上では右に寄せる。問題セットの編集とホストの進行は下に操作の帯を固定しているので、下に出すと、保存したあとフォーカスのある「保存する」や、作った直後に開いた部屋の「第1問を出す」を覆う（WCAG 2.4.11。#290 で下から移した）。上に出すときは、ヘッダーの下にずらす（`top-[calc(var(--header-height,0px)+…)]`）。右上のままだと、管理画面の「ログアウト」とリンクを6秒ほど覆っていた（#339）。高さは `AdminLayout` が `useHeightVariable` で測って html の `--header-height` に入れる。ヘッダーは固定でなく文書の頭にあるので、スクロールしても toast には重ならない。ヘッダーのない画面では変数がなく、上の端から余白だけ離す。払って閉じる向きも、出ている角の方（`swipeDirection={['up', 'right']}`）にする。一度に見せるのは1つだけ（`limit={1}`）。積み重なると、低い画面（横向きのスマホ）では下の操作の帯まで伸びてボタンのクリックを取るため。新しいものが出ると古いものは `data-limited` で隠れるが、読み上げは出たときに済んでいる。色は `bg-primary` と `text-primary-foreground` で、枠を持たないので、面そのものが下の画面の `background`・`card` に 3:1 以上になることを `test/contrast.test.ts` が確かめる
-- `Toaster` は `__root` の `Announcer` の隣に置く。経路の外にあるので、保存して一覧へ移るときも toast は消えない
-- 画面は `toastManager` を直接触らず、`notify(message)` を呼ぶ。`notify` は hook ではないので、mutation の `onSuccess` からそのまま呼べる。消えるまでの時間は `notifyTimeoutOf` が文の長さで決める（最低 6 秒、1文字 150 ms。WCAG 2.2.1）。hover とフォーカスのあいだは止まり、Esc で閉じる（どちらも Base UI が持つ）。読み上げは[読み上げ](#読み上げ)の節
-- テストでは `setup.ts` が、テストのたびに `toastManager.close()` で全部閉じる。manager はモジュールに1つなので、消えるまでの timer を次のテストに残さない。ストーリーは、ストーリーごとに `createToastManager()` で manager を作って `Toaster` に渡し、`useEffect` から `timeout: 0` で1つ出す。Provider は `useEffect` で manager を購読し、子の effect は親より先に走るので取りこぼさない（`useLayoutEffect` だと購読の前に出して消える）
-
-`ActionError`・`LoadErrorCard`・`describeApiError`（`shared/feedback/`）:
-
-- 失敗の知らせ（#288）。toast にせず、次の操作か読み直しまで消えない `role="alert"` で、原因の近くに残す。入力の誤り（欄の下と保存の帯の要約）は `Field` と `errorSummaryOf` のままで、これらは使わない
-- `describeApiError(error)` は投げられた値を `unauthorized`（401）・`notFound`（404）・`conflict`（409）・`limitReached`（409 `limit_reached`。持てる数の上限で、問題セットは消せば、部屋は終えれば作れる。所見 A6）・`offline`（fetch が届かなかったときの `TypeError`。オフライン、DNS、接続の切断）・`unavailable`（5xx）・`other`（400・403、応答の形が違う `ZodError`、ログアウトの失敗など）に分ける純粋な関数。分けるのは状態コードで、本文の `code`（`ApiError.code`）を見るのは、同じ 409 でも直し方が違う `limit_reached` だけ。ほかに同じ状態コードの中を `code` で分けるのは呼ぶ側が決める（ホストの追加の 502 `github_unavailable`）。画面は `ApiError` の `status` を直接見ず、これを通す
-- `ActionError` は、操作（保存・作る・部屋を作る・消す・ログアウト）のボタンのそばに出す `<p>`。文は呼ぶ側が渡す。`failed` は必ず渡し、「〇〇できませんでした。もう一度押してください。」のように、やり直し方まで書く（`conflict`・`unavailable`・`other` はこれを出す）。`offline` は既定で「通信できませんでした。つながっているか確かめてから、もう一度押してください。」を出し、`offline` で差し替えられる。401 は既定で「ログインが切れました。ログインし直す」（同じタブの `/login`）を出し、`unauthorized` で差し替えられる。問題セットの編集は下書きを持つので、`LoginLink newTab` で別のタブに開く（このタブで GitHub へ移ると下書きが消える。Cookie はタブで共有される）。404 は `notFound` を渡せばその文、なければ `failed`。`limitReached` も同じで、問題セットの編集は「問題セットは50個までしか作れません。」に、別のタブで一覧（`/admin`）を開くリンクを添える（このタブで一覧へ移ると下書きが消える）。上限の数は protocol の `MAX_QUESTION_SETS_PER_HOST` から出す。404 で何も出さない（一覧を読み直して行が消える）ときは、呼ぶ側が描かない
-- `LoadErrorCard` は、画面の中身を読めなかったときに中身の場所に出す `Card`（`destructive`）。問題セットの一覧（`titleAs="p"`、画面の `h1` の下）と、編集画面のルートの `errorComponent`（`titleAs="h1"`、カードが画面の中身のすべて）が使う。401 は「ログインし直す」、`notFound` を渡した 404 は見出し・説明・戻るリンク、ほかは `failed` の見出しと「もう一度読む」（`retry`。query なら `refetch`、loader なら `router.invalidate`）。`offline` のときだけ、見出しの下に「通信できませんでした。つながっているか確かめてください。」を添える
-- オフラインで押した操作は、すぐ失敗させて `ActionError` に出す（#332）。`router.tsx` の `QueryClient` の `defaultOptions.mutations.networkMode` を `'always'` にし、mutation ごとには書かない。TanStack Query の既定の `'online'` では、オフラインのあいだ mutation が `paused`（`isPending` のまま）になり、誤りも出ずに止まって、つながったときに勝手に送られる。部屋を作る・消す・外すが押した覚えのない時に通り、画面が移るのを防ぐ。`'always'` はオンラインかどうかを見ずに `fetch` を呼び、`fetch` が `TypeError` で落ちる。`paused` に入らないので、つなぎ直しても送り直すものはない（2026-11-29 に TanStack Query のソースで確かめた）。問い合わせ（queries）は既定の `'online'` のままにし、オフラインのあいだは止めて待ち、つながったら読み直す（`refetchOnReconnect`）
-- `error` はどちらも `unknown` で受ける。ルートの `errorComponent` の `error` が `unknown` なので、そのまま渡せる
-- どちらも `<Link>` を含むので、部品のテストは `test/render-in-router.tsx` の `renderInRouter` で、根のルートだけの router の中で描く。Storybook には router がないので、ストーリーは置かない
+部品を足すときは、`apps/web` で `pnpm exec shadcn add <名前> --view` を動かし、出てきたソースを見て手で写す。フォーカスの class と `transition-all` は外す。
 
 ## Storybook
 
@@ -306,15 +265,19 @@ flowchart TB
 
 ## 結果の画面
 
-- `shared/results/` の `QuestionResult`（回答者の ①）、`MyPosition`、`FastestCorrect`、`StandingsRanking`、`FinalRanking` は、protocol のメッセージを描くだけにする。順位、同点、得点、切り捨てた `elapsedMs` は、どれも DO から来る
-- 画面は `StandingsRanking.tsx` と `FinalRanking.tsx` を直接読む（再 export だけの入口は置かない）。`FinalRanking` の2位から下の行は `RankRow` にし、`variant` と `emphasis`（2位と3位の札の `podium`、4位から下の行の `rest`）と `isMe` を受けて、クラスを自分で決める。呼ぶ側にクラスの文字列を渡させない。3つの部品とも、`variant` ごとのクラスは `cva` で書き、共通のクラスは `cva` の最初の引数に入れる。順位と点の字体（投影だけ `font-numeral`）は `RankRow.tsx` の `numeralVariants` を3つの部品で共有する
-- 共通の部品は `variant: 'projector' | 'mobile'` を受け取り、バリアントごとのクラスの表を省かずに書く。Tailwind はクラス名を文字列のまま探すため。新しい表は `cva` で書く（`shared/status/`）。oxfmt は `cva` の引数の class を並べ替えるが、定数のオブジェクトに入れた class は並べ替えない
-- `projector` は vw のトークン（`text-stage-*`、`text-timer`、`text-hero`、`p-stage`）を使う。`mobile` は決まった大きさを使い、`md:` のクラスは使わない。PC のブラウザでは、`max-w-md` の列の中でもそれが効いてしまうため
-- `meId` を渡すのは回答者だけで、自分の行を目立たせる
-- 秒は scoring の `formatSeconds` で書き、別の書き方の関数を作らない
-- 選択肢のコメント（F20）は、投影の正解発表の `AnswerDistribution` だけが `revealed.choiceComments` から出す。`revealed` はホストにだけ届くので、回答者の `QuestionResult` には出しようがない。各選択肢の行の中で、選択肢の文の下に `<p>` で置き、正解発表で見出しへフォーカスが移ったあと、行と一緒に読まれるようにする。文字のまま出し（Markdown にも改行の分割にもしない）、空文字の選択肢には何も出さない。配列が選択肢より短くても（protocol の既定は空の配列）、足りない番号は空として扱う。`md` 未満では `hidden md:block` で出さない（[docs/design/README.md](../design/README.md#選択肢のコメント)）
-- `goalOf` が「次の目標」の行を作る。4位より下では順位の数を出さない
-- `ResultView` は ① と ② を重ねて出し、③ は単独で出す。`PlayerPage` は `final` で `FinalRanking` を出す
+正解発表からあとの部品は `shared/results/` にあり、投影と回答者の画面で共有する。
+
+| 段階       | 投影                          | 回答者の画面                     |
+| ---------- | ----------------------------- | -------------------------------- |
+| ① 正解発表 | 選択肢ごとの人数とコメント    | 自分の正誤と得点、次の目標       |
+| ② 最速正解 | 最速の3人を画面いっぱいに出す | ① の下に小さく足す               |
+| ③ 途中経過 | 上位10人                      | 上位10人。自分の行を目立たせる   |
+| 最終       | 全員の順位                    | 全員の順位。自分の行を目立たせる |
+
+- **順位・得点・時間は、届いた値をそのまま出す。** 画面で計算すると、投影と回答者の画面で食い違うことがある
+- **秒は、scoring の `formatSeconds` で書く。** 別の書き方を作ると、画面ごとに桁がずれる
+- **最後の2問は、順位を伏せる。** ③ と、② の「一番順位を上げた人」は出さない。① の「次の目標」は、残りで取れる点に替える（[順位の見せ方](../design/README.md#順位の見せ方)）
+- **大きさは `variant` で選ぶ。** `projector` は画面の幅で伸び、`mobile` は固定。`mobile` では `md:` の class を使わない。PC で開くと、狭い列の中でも効いてしまうため
 
 ## ページタイトル
 
@@ -475,9 +438,11 @@ flowchart TB
 
 ## レイアウトの落とし穴
 
-- 列の型を書いていない `grid` の項目は `auto` の列に入り、中の入力欄の本来の幅より縮まないので、390 px ではみ出す。縦に並べる一覧には `grid-cols-1`（`minmax(0, 1fr)`）を使う
-- 同じように、`shrink-0` の flex の箱の中の `w-full` のメッセージは、箱をメッセージの1行の幅まで広げてしまう。箱には `min-w-0` を使う
-- 画面の下に固定した帯（問題セットの編集の保存の帯）は、流れの外にあるので、ページの下の余白を決め打ちすると、帯の中身（保存の失敗の文・離れる前の確かめ）や幅で高さが変わったときに最後の欄を隠す。`useHeightVariable`（`features/admin/use-height-variable.ts`）が ResizeObserver で帯の高さを測って html の `--fixed-bar-height` に入れ、画面はそれをページの下の余白に、`styles.css` は html の `scroll-padding-bottom` に使う。後者で、キーボードで移った欄も帯の下に隠れない。jsdom は ResizeObserver を持たないので、`test/setup.ts` が何もしない形を置き、高さの変化を確かめるテストは `test/resize-observer.ts` の `stubResizeObserver` で差し替える。管理画面の上の帯も同じ hook で `--header-height` に入れ、toast の位置に使う
+どれも、スマホの幅（390px）で画面がはみ出すか、欄が隠れる原因になる。
+
+- **縦に並べる `grid` には、`grid-cols-1` を付ける。** 付けないと、入力欄が本来の幅より縮まない
+- **`w-full` の文を入れる flex の箱には、`min-w-0` を付ける。** 付けないと、文の1行の長さまで箱が広がる
+- **下に固定した帯の高さは、決め打ちしない。** 中身で変わるので、`useHeightVariable` で測り、その分だけページの下を空ける
 
 ## テストの道具
 
