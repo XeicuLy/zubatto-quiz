@@ -16,12 +16,8 @@ afterAll(async () => {
   await Promise.all(outDirs.map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
-/**
- * 確かめるバンドルと、それを作る wrangler deploy の引数。
- * production は先頭の設定（本番）、e2e は wrangler.jsonc の env.e2e。
- * dev は vite dev の API の Worker で、本番の設定の main だけを開発の入口に替える。
- * 入口を選ぶのは apps/web の api-worker.ts で、wrangler.jsonc に env はないので、入口のファイルを直に渡す
- */
+/** 確かめるバンドルと、それを作る wrangler deploy の引数 */
+// dev（vite dev）の入口を選ぶのは apps/web の api-worker.ts で、wrangler.jsonc に env はないので、入口のファイルを直に渡す
 const TARGETS = {
   production: ['--env='],
   e2e: ['--env=e2e'],
@@ -58,7 +54,7 @@ const cachedBundleOf = (target: Target) => {
 };
 
 // toContain で比べると、失敗したときにバンドルの全体（数 MB）が差分に出るので、true / false で比べる
-describe('E2E 用のログインの入口（ADR 0003）', () => {
+describe('E2E 用のログインの入口', () => {
   it('本番のバンドルには、E2E 用のログインの経路が入らない', async () => {
     expect((await cachedBundleOf('production')).includes(E2E_LOGIN_PATH)).toBe(false);
   });
@@ -72,7 +68,7 @@ describe('E2E 用のログインの入口（ADR 0003）', () => {
   });
 });
 
-describe('Swagger UI（ADR 0011）', () => {
+describe('Swagger UI', () => {
   it('本番のバンドルには、Swagger UI の経路が入らない', async () => {
     expect((await cachedBundleOf('production')).includes(SWAGGER_UI_PATH)).toBe(false);
   });

@@ -4,14 +4,10 @@ import type { Hono } from 'hono';
 
 import { SWAGGER_UI_PATH } from './swagger-path';
 
-/**
- * HTTP API の仕様（packages/protocol/schema/openapi.json）を Swagger UI で見て、試せるようにする（ADR 0011）。
- * テスト専用の入口（e2e-entry.ts）と開発の入口（dev-entry.ts）が呼ぶ。本番の入口（src/index.ts）からは呼ばない。
- *
- * 返す仕様は、Go 版と契約テストが読むのと同じコミットしたファイルで、ここでは作り直さない。
- * Swagger UI の本体は jsDelivr から読む。読むスクリプトが知らないうちに変わらないよう、版を固定する（Dependabot は上げないので手で上げる）。
- * /api/* の応答には _headers の CSP が付かないので、CDN とインラインのスクリプトも動く
- */
+/** HTTP API の仕様を Swagger UI で見て、試せるようにする。E2E と開発の入口だけが呼び、本番の入口からは呼ばない */
+// 本体は外部の CDN から読む。知らないうちに変わらないよう、version を固定する（Dependabot は上げないので、手で上げる）。
+// 仕様は、コミットした openapi.json をそのまま返す。zod から作り直すと、書き出し忘れに気付けない。
+// /api/* の応答には _headers の CSP が付かないので、CDN とインラインのスクリプトも動く
 export function addSwaggerRoutes(app: Hono<{ Bindings: Env }>): void {
   app.get(
     SWAGGER_UI_PATH,

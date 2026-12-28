@@ -3,17 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { apiGuards, maxBodyBytes } from '@/http/guards';
 import app from '@/index';
 
-// openapi.json は protocol の zod から書き出したもの（ADR 0011）。packages/protocol は exports に載せていないので、ファイルを直に読む
+// openapi.json は protocol の zod から書き出したもの
 import openapi from '../../../packages/protocol/schema/openapi.json';
 import { apiRequest, ORIGIN } from './host-request';
 
-/**
- * API の全体の守り（http/guards.ts、ADR 0017 の H1）が、すべての非 GET の経路にかかっていることを確かめる。
- *
- * 経路は app.routes から拾うので、ルートを足すと、ここで自動的に確かめられる。守りは認証より前で働くので、経路ごとの要求の例は要らない。
- * 守りをルートごとの .use() に移したり、ルートを守りより先に登録したりすると落ちる。
- * 境目の値と応答の中身は src/http/guards.test.ts で確かめる
- */
+// API の全体の守り（http/guards.ts）が、すべての非 GET の経路にかかっていることを確かめる。
+// 経路は app.routes から拾うので、足したルートも自動で確かめられる。境目の値と応答の中身は src/http/guards.test.ts で確かめる
 
 /** 状態を変えない方法。守りの Origin の確認がかからない */
 const SAFE_METHODS = ['GET', 'HEAD'];
@@ -55,10 +50,8 @@ describe('全体の守りの登録', () => {
   });
 });
 
-/**
- * 守りが断った応答は、テキストで返す。JSON の 403 forbidden は「管理者でない」の意味に取っておく（ADR 0014）ので、
- * 守りを経路ごとに作り直して JSON で返すと、画面と Go 版が2つの 403 を見分けられなくなる
- */
+/** 守りが断った応答は、テキストで返す */
+// JSON の 403 forbidden は「管理者でない」の意味に取ってある。守りも JSON で返すと、画面と Go 版が2つの 403 を見分けられなくなる
 const expectText = (response: Response) => expect(response.headers.get('content-type')).toMatch(/^text\/plain\b/);
 
 describe.each(writeOperations)('%s', (operation) => {
@@ -104,7 +97,7 @@ const specLimits = Object.entries(openapi.paths as Record<string, Record<string,
     })),
 );
 
-describe('openapi.json の本文の上限（Go 版との約束、ADR 0008）', () => {
+describe('openapi.json の本文の上限（Go 版との約束）', () => {
   it.each(specLimits)('$operation の x-body-limit-bytes は、守りの上限と同じ', ({ path, limit }) => {
     expect(limit).toBe(maxBodyBytes(path.replace(/\{\w+\}/g, 'x')));
   });

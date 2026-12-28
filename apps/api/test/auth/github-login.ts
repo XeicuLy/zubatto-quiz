@@ -9,11 +9,10 @@ const BASE_URL = env.BETTER_AUTH_URL;
 
 /**
  * GitHub の API への通信を差し替え、githubUserId の人としてログインしたことにする。
- * Better Auth は、トークンの取得・ユーザー情報・メールアドレスの3つを GitHub に問い合わせる。
- * 保存しないことを確かめるため、本名・email・アバター・トークン・scope には本物らしい値を返す。
- * scope は、前に `user:email` を許可した人に GitHub が返す形にする（ADR 0016）。
  * emailsStatus を 403 にすると、scope の無いトークンで `/user/emails` が断られたことにする
  */
+// 保存しないことを確かめるため、本名・email・アバター・トークンには本物らしい値を返す。
+// scope は、前に `user:email` を許可した人に GitHub が返す形にする
 export function mockGithub(
   githubUserId: number,
   { email = `user${githubUserId}@example.com`, emailsStatus = 200 }: { email?: string; emailsStatus?: 200 | 403 } = {},
@@ -83,11 +82,7 @@ export const openGithubCallback = (state: string | null, cookie = '') =>
     redirect: 'manual',
   });
 
-/**
- * ブラウザが行う GitHub のログインの流れを、画面の Worker の URL で通す。
- * 1. /api/auth/sign-in/social で GitHub への URL と state の Cookie を受け取る
- * 2. GitHub から戻ってきたことにして、state と Cookie を付けて /api/auth/callback/github を開く
- */
+/** ブラウザが行う GitHub のログインの流れを、ログインの開始から、GitHub から戻るところまで通す */
 export async function signInWithGithub() {
   const { signIn, authorizationUrl, state } = await startGithubSignIn();
   const callback = await openGithubCallback(state, toCookieHeader(signIn));
@@ -97,11 +92,8 @@ export async function signInWithGithub() {
 export const sessionCookieOf = (response: Response) =>
   response.headers.getSetCookie().find((cookie) => cookie.startsWith('better-auth.session_token='));
 
-/**
- * githubUserId の人の user・account・session の行が、保存の規則（host-data-policy.ts）どおりの値だけを持つことを確かめる。
- * GitHub やブラウザから届いた本物の email・アバター・トークン・scope・IP・User-Agent が残っていれば落ちる。
- * name はここでは見ない。ログインでは login が入り（create-auth.test.ts）、前からある行は手順書で1人ずつ直す（docs/runbooks/host-data.md）
- */
+/** githubUserId の人の行が、保存の規則（host-data-policy.ts）どおりの値だけを持つことを確かめる */
+// name は見ない。ログインでは login が入り（create-auth.test.ts）、前からある行は手順書で1人ずつ直す（docs/runbooks/host-data.md）
 export async function expectStoredByPolicy(db: Db, githubUserId: number) {
   const [savedAccount] = await db
     .select()

@@ -6,9 +6,8 @@ import { hostAllowlist, user } from '@/db/schema';
 import { allowGithubUser, createTestAuth, insertGithubUser } from './auth/create-test-auth';
 
 /**
- * D1 を空にして、3人のホストを入れ直す。alice が自分のセットを扱い、mallory が alice のセットに手を出そうとする（S1・ADR 0002）。
- * admin は管理者のホストで、管理者だけの経路を通れる。alice と mallory は管理者でない（ADR 0013）。
- * vitest-plugin はテストごとには D1 を戻さないので、beforeEach で呼ぶ（user を消すと問題セットと問題も消える）
+ * D1 を空にして、3人のホストを入れ直す。beforeEach で呼ぶ（D1 はテストの間で空にならない）。
+ * admin は管理者。alice と mallory はふつうのホストで、mallory が alice のセットに手を出そうとする
  */
 export async function resetHosts(): Promise<void> {
   const db = createDb(env.DB);
@@ -36,13 +35,10 @@ export const ORIGIN = 'http://localhost:5173';
 /** API の Worker へ、画面の Worker から転送されたのと同じ形で要求を送る。path は /api のあとに続ける */
 export const apiRequest = (path: string, init?: RequestInit) => exports.default.fetch(`${ORIGIN}/api${path}`, init);
 
-/**
- * userId のホストとして、同じオリジンの画面から要求を送る。body は JSON にして送る。
- * ブラウザは GET 以外の要求に Origin と Sec-Fetch-Site を付ける。csrf() は Content-Type のない要求（本文のない DELETE）を
- * text/plain として扱うので、これがないと同じオリジンの要求でも断られる
- */
+/** userId のホストとして、同じオリジンの画面から要求を送る。body は JSON にして送る */
 export async function apiRequestAs(userId: string, method: string, path: string, body?: unknown) {
   const headers = await loginAs(userId);
+  // ブラウザは GET 以外の要求に、この2つを付ける。ないと、同じオリジンの要求でも csrf() に断られる
   headers.set('origin', ORIGIN);
   headers.set('sec-fetch-site', 'same-origin');
   if (body !== undefined) {

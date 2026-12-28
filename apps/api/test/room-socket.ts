@@ -13,10 +13,7 @@ export const testQuestion = (n: number) => ({
   limitMs: 10_000,
 });
 
-/**
- * 持ち主が alice で、問題が questionCount 問（既定は1問）ある部屋の DO を作る。newUniqueId なので、ほかのテストの部屋と混ざらない。
- * joined などに入れる部屋の要約は、問題が1問以上ないと仕様に合わない（questionCount は1以上）
- */
+/** 部屋の DO を作る。既定では、持ち主が alice で、問題は1問。毎回新しい ID なので、ほかのテストの部屋と混ざらない */
 export async function newRoom(ownerId = 'alice', questionCount = 1) {
   const stub = env.ROOM.get(env.ROOM.newUniqueId());
   await stub.initialize({
@@ -29,10 +26,7 @@ export async function newRoom(ownerId = 'alice', questionCount = 1) {
 
 export type RoomStub = Awaited<ReturnType<typeof newRoom>>;
 
-/**
- * WebSocket の Upgrade の応答から、端末の側の WebSocket を取り出して使い始める。
- * 101 でなければ（Worker や DO が断ったら）テストを失敗させる
- */
+/** Upgrade の応答から、端末の側の WebSocket を取り出して使い始める。101 でなければ、テストを失敗させる */
 export function openSocket(response: Response): WebSocket {
   expect(response.status).toBe(101);
   const ws = response.webSocket;
@@ -52,10 +46,7 @@ export const closeOf = (ws: WebSocket) =>
     ws.addEventListener('close', ({ code, reason }) => resolve({ code, reason }));
   });
 
-/**
- * サーバーから届いたメッセージを、届いた順に1つずつ読む関数を返す。
- * 読む前に届いたメッセージも取りこぼさないよう、呼んだときから受け取り始めて溜めておく
- */
+/** 届いたメッセージを、順に1つずつ読む関数を返す。呼んだときから溜めておくので、読む前に届いたものも取りこぼさない */
 export function messageReader(ws: WebSocket): () => Promise<unknown> {
   const received: unknown[] = [];
   const waiting: ((message: unknown) => void)[] = [];
@@ -84,10 +75,7 @@ export async function nextOf<T extends ServerMessage['type']>(socket: Socket, ty
   }
 }
 
-/**
- * ホスト用の入口につなぎ、受け付けたときに届く hostReady と参加者一覧を読み終えた状態で返す。
- * 待機中の部屋なら、このあとに届くのは進行の配信だけになる
- */
+/** ホスト用の入口につなぐ。最初に届く hostReady と参加者一覧は、読み終えてから返す */
 export async function connectHost(stub: RoomStub, ownerId = 'alice') {
   const ws = await connect(stub, { role: 'host', ownerId });
   const socket = { ws, next: messageReader(ws) };
@@ -101,14 +89,11 @@ export async function connectHost(stub: RoomStub, ownerId = 'alice') {
 const syncReply = JSON.stringify({ type: 'error', code: 'invalid_state' });
 
 /**
- * これまでの処理でこの接続へ届いたメッセージを、まとめて返す。
- * 送るものがない処理もあるので、区切りに resume を送り、その invalid_state が届くまでを1回分とみなす。
- * 確かめ済みの接続（ホストと、入室した回答者）は resume をいつも invalid_state で断り、状態を変えない。
- * 壊れたメッセージを区切りにすると、部屋の DO が違反として数えて接続を閉じる（violations.ts）。
- * 同じ接続のメッセージは、部屋の DO が届いた順に1つずつ処理する。
- *
- * invalid_state が返る操作のあとには使えない（その返事を区切りと見分けられない）。そういう操作は exchangeRefused で送る
+ * これまでの処理でこの接続へ届いたメッセージを、まとめて返す。名乗り終えた接続で使う。
+ * invalid_state が返る操作のあとには使えない。そういう操作は exchangeRefused で送る
  */
+// 送るものがない処理もあるので、区切りに resume を送り、その断り（invalid_state）が届くまでを1回分とみなす。
+// 名乗り終えた接続では、resume は状態を変えない。壊れたメッセージを区切りにすると、違反として数えられて接続が閉じる
 export async function drain(socket: Socket): Promise<ServerMessage[]> {
   socket.ws.send(JSON.stringify({ type: 'resume', token: newToken() }));
   const received: ServerMessage[] = [];
@@ -127,10 +112,7 @@ export async function exchange(socket: Socket, message: ClientMessage): Promise<
   return drain(socket);
 }
 
-/**
- * invalid_state で断られるはずのメッセージを送り、その断りまでにこの接続へ届いたメッセージを返す（断りも含む）。
- * drain は invalid_state を区切りにするので、断られる操作には exchange の代わりにこれを使う
- */
+/** invalid_state で断られるはずのメッセージを送り、その断りまでに届いたメッセージを返す（断りも含む） */
 export async function exchangeRefused(socket: Socket, message: ClientMessage): Promise<ServerMessage[]> {
   socket.ws.send(JSON.stringify(message));
   const received: ServerMessage[] = [];
@@ -152,11 +134,7 @@ export function newToken(): string {
     .replace(/=+$/, '');
 }
 
-/**
- * 50名を joinPlayer で1人ずつ入室させるテストの時間の上限。接続と SHA-256 を50回くり返すので、
- * CI では web のテストと並んで動くと遅くなり、通るときでも 0.7〜3.2 秒かかった。
- * 既定の5秒では時々落ちるので、止まったときだけ落ちる長さにする
- */
+/** 50名を1人ずつ入室させるテストの時間の上限。既定の5秒では、CI が混んだときに時々落ちる */
 export const MANY_PLAYERS_TIMEOUT_MS = 20_000;
 
 /** 回答者用の入口につなぎ、join を通して participantId を返す */
