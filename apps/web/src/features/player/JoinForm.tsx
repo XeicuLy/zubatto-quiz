@@ -15,16 +15,15 @@ interface JoinFormProps {
   onJoin: (name: string) => void;
 }
 
-/**
- * 名前の入力（F2）。押すまで接続は開かない。名前を入れているあいだに、未確認の接続が10秒で閉じられないため（ADR 0004）。
- * 名前は送る前に protocol のスキーマで確かめる。通らない名前を送っても、部屋の DO は invalid_message を返すだけなので
- */
+/** 名前の入力。押すまで接続は開かない。名前は送る前に protocol のスキーマで確かめる */
+// 先に接続を開くと、名前を入れているあいだに、名乗らない接続として閉じられてしまう。
+// 通らない名前を送っても、部屋の DO は invalid_message を返すだけで、理由を伝えられない
 export function JoinForm({ notice, defaultName, onJoin }: JoinFormProps) {
   const [inputError, setInputError] = useState<string | null>(null);
   const error = inputError ?? (notice === 'name_taken' ? nameTakenMessage(defaultName) : null);
   const nameInput = useRef<HTMLInputElement>(null);
 
-  // 名前がかぶると、押した「参加する」は「部屋に入っています…」に替わって消え、フォーカスが body へ落ちる（#331）。
+  // 名前がかぶると、押した「参加する」は「部屋に入っています…」に替わって消え、フォーカスが body へ落ちる。
   // この入力欄は戻るたびに作り直されるので、作ったときに誤りを出した名前の欄へ入れ、誤りを読ませてそのまま打ち直せるようにする。
   // resume_failed は開いたときの resume で起きるので、押した操作のあとではない。フォーカスは動かさない
   useLayoutEffect(() => {
@@ -69,7 +68,7 @@ export function JoinForm({ notice, defaultName, onJoin }: JoinFormProps) {
           <Input
             ref={nameInput}
             name="name"
-            // nickname は HTML の仕様にある値（MDN で確かめた、2026-10-28）。oxlint 1.87.0 の一覧に抜けている
+            // nickname は HTML の仕様にある値だが、oxlint の一覧に抜けている
             // oxlint-disable-next-line jsx-a11y/autocomplete-valid
             autoComplete="nickname"
             defaultValue={defaultName}

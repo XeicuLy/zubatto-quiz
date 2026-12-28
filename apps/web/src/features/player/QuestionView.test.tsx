@@ -72,7 +72,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('出題（F8・F17）', () => {
+describe('出題', () => {
   it('受付の前は問題文だけを出し、押せるものを出さない', () => {
     renderView(shown, 'question');
 
@@ -92,7 +92,7 @@ describe('出題（F8・F17）', () => {
   });
 });
 
-describe('回答時間の計測（P2）', () => {
+describe('回答時間の計測', () => {
   it('選択肢を表示した瞬間から押すまでを、整数のミリ秒で送る', () => {
     const { onAnswer } = renderView(accepting, 'accepting');
     const shownAt = showChoices();
@@ -124,7 +124,7 @@ describe('回答時間の計測（P2）', () => {
   });
 });
 
-describe('1回で確定する回答（F10）', () => {
+describe('1回で確定する回答', () => {
   it('押したらすぐに回答済みにし、選んだものと端末で測った時間を出す', () => {
     renderView(accepting, 'accepting');
     const shownAt = showChoices();
@@ -262,7 +262,7 @@ describe('締切', () => {
   });
 });
 
-describe('回答と締切の読み上げ（#110）', () => {
+describe('回答と締切の読み上げ', () => {
   beforeEach(() => {
     render(<Announcer />);
   });
@@ -304,13 +304,13 @@ describe('回答と締切の読み上げ（#110）', () => {
     advanceFrom(shownAt, 10_000 + ANNOUNCE_DELAY_MS);
 
     rerender(accepting, 'revealed');
-    // 受付中の画面が消えたので、その文は取り下げる（#334）。締切のあとの画面は自分では読まないので、待っても入り直さない
+    // 受付中の画面が消えたので、その文は取り下げる。締切のあとの画面は自分では読まないので、待っても入り直さない
     expect(liveRegion('polite')).toBeEmptyDOMElement();
     advance(ANNOUNCE_DELAY_MS);
     expect(liveRegion('polite')).toBeEmptyDOMElement();
   });
 
-  it('端末の数えより先に部屋の締切が来たら、「締切を待っています」の文を締切のあとの画面に残さない（#334）', () => {
+  it('端末の数えより先に部屋の締切が来たら、「締切を待っています」の文を締切のあとの画面に残さない', () => {
     const { rerender } = renderView(accepting, 'accepting');
     const shownAt = showChoices();
     advanceFrom(shownAt, 2379);
@@ -324,7 +324,7 @@ describe('回答と締切の読み上げ（#110）', () => {
   });
 });
 
-describe('問題文の改行（F5）', () => {
+describe('問題文の改行', () => {
   const multiline = { text: '部長が最初に歌った曲は？\n（去年の二次会で）' };
 
   // jsdom は CSS を当てないので、改行をつぶさないクラスが付いていることで確かめる。見た目は画面の確認で見る

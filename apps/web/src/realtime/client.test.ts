@@ -28,7 +28,7 @@ function connect(options: Partial<RoomClientOptions> = {}) {
 const ROOM = { title: 'テスト', questionCount: 3, phase: 'lobby', questionIndex: null } as const;
 const PARTICIPANT_ID = '6f1c1c2e-2b8a-4c55-9d5e-1a2b3c4d5e6f';
 
-describe('受け取ったメッセージ（ADR 0001）', () => {
+describe('受け取ったメッセージ', () => {
   it.each([
     ['JSON でない', 'not json'],
     ['知らない type', JSON.stringify({ type: 'unknown' })],
@@ -51,7 +51,7 @@ describe('受け取ったメッセージ（ADR 0001）', () => {
   });
 });
 
-describe('切れたときのつなぎ直し（A1・F19・ADR 0001）', () => {
+describe('切れたときのつなぎ直し', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -113,7 +113,7 @@ describe('切れたときのつなぎ直し（A1・F19・ADR 0001）', () => {
   });
 });
 
-describe('サーバーに断られたとき（ADR 0004）', () => {
+describe('サーバーに断られたとき', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });

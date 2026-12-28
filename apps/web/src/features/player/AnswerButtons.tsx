@@ -11,10 +11,7 @@ interface AnswerButtonsProps {
   focusList?: boolean;
 }
 
-/**
- * 選択肢の早押しパネル（F10・F17）。色だけに頼らず、必ず番号と一緒に出す。
- * Tailwind はクラス名を文字列のまま探すので、色のクラスは組み立てずに選択肢ごとに書いておく
- */
+// 選択肢ごとの色。Tailwind はクラス名を文字列のまま探すので、組み立てずに全部書いておく
 const panelColors = [
   { panel: 'bg-choice-1 text-choice-1-foreground', badge: 'bg-background/25' },
   { panel: 'bg-choice-2 text-choice-2-foreground', badge: 'bg-background/25' },
@@ -23,7 +20,7 @@ const panelColors = [
   { panel: 'bg-choice-4 text-choice-4-foreground', badge: 'bg-background/15' },
 ] as const;
 
-/** 1回押したら選び直せない。二度押しを止めるのは、送る側（useAnswerPress）の役目 */
+/** 選択肢の早押しパネル。色だけに頼らず、必ず番号と一緒に出す。二度押しを止めるのは、送る側（useAnswerPress）の役目 */
 export function AnswerButtons({ choices, chosen, onChoose, focusList = false }: AnswerButtonsProps) {
   if (onChoose === undefined) {
     return <AnsweredList choices={choices} chosen={chosen} focus={focusList} />;
@@ -46,10 +43,8 @@ export function AnswerButtons({ choices, chosen, onChoose, focusList = false }: 
   );
 }
 
-/**
- * 回答済みと締切のあと。選んだものだけを色で残し、ほかは薄くする。
- * フォーカスは受けられるが Tab では止まらない（tabIndex={-1}）。枠は :focus-visible に任せ、キーボードで押したときだけ出す
- */
+/** 回答済みと締切のあとの一覧。選んだものだけを色で残し、ほかは薄くする */
+// フォーカスは受けるが、Tab では止まらない（tabIndex={-1}）。枠は :focus-visible に任せ、キーボードで押したときだけ出す
 function AnsweredList({ choices, chosen, focus }: { choices: string[]; chosen: number | null; focus: boolean }) {
   const listRef = useRef<HTMLUListElement>(null);
   // 出した直後に1回だけ移す。残りの秒で描き直すたびに移すと、読み上げソフトが一覧の名前を読み直す

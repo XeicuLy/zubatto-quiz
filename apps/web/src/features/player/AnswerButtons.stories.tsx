@@ -4,10 +4,8 @@ import { fn } from 'storybook/test';
 import { AnswerButtons } from './AnswerButtons';
 
 /**
- * 選択肢の早押しパネル（F10・F17）。色だけに頼らず、番号と一緒に出す。
- * onChoose を渡すと押せるボタン、渡さないと押せない一覧（回答済み・締切のあと）になる。
- * 一覧へフォーカスを移す focusList は、押した直後の画面の振る舞いなので、ストーリーでは渡さない（部品のテストが確かめる）。
- * 回答者画面でだけ使うので、暗い面に置き、スマホの幅で見る
+ * 選択肢の早押しパネル。色だけに頼らず、番号と一緒に出す。
+ * onChoose を渡すと押せるボタン、渡さないと押せない一覧（回答済み・締切のあと）になる
  */
 const meta = {
   component: AnswerButtons,

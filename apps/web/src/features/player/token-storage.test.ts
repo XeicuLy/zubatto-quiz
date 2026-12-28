@@ -14,7 +14,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('秘密を作る（ADR 0004）', () => {
+describe('秘密を作る', () => {
   it('32バイトの乱数を base64url（= なし）の43文字にする', () => {
     const token = createToken();
 

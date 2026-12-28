@@ -22,10 +22,7 @@ export interface QuestionViewProps {
 }
 
 /**
- * 回答者の出題と回答の画面（F8・F10・F17）。段階で出し分ける。
- * - question: 問題文だけ。選択肢は受付開始まで届かない（P2）
- * - accepting: 選択肢を押せる。押したら確定し、締切を待つ
- * - revealed からあと: 押せない。締切の集計（myResult）が届いたら、PlayerPage が ResultView に切り替える
+ * 回答者の出題と回答の画面。受付の前は問題文だけ、受付中は選択肢を押せて、締切のあとは押せない。
  * 問題が変わったら作り直すよう、呼び出し側で questionId を key にする
  */
 export function QuestionView({ question, phase, questionCount, name, onAnswer }: QuestionViewProps) {
@@ -68,10 +65,10 @@ interface AnsweringProps {
   onAnswer: QuestionViewProps['onAnswer'];
 }
 
-/** 受付中。残りを数え、押下は useAnswerPress に任せる（P2・F10） */
+/** 受付中。残りを数え、押下は useAnswerPress に任せる */
 function Answering({ question, choices, questionCount, onAnswer }: AnsweringProps) {
   const { questionId, limitMs } = question;
-  // 選択肢を描く直前のフレームを起点に数える。回答時間も同じ起点から測る（P2）
+  // 選択肢を描く直前のフレームを起点に数える。回答時間も同じ起点から測る
   const { startedAt, leftMs, bar } = useCountdown(limitMs, question.remainingMs ?? limitMs);
   const { press, pending } = useAnswerPress({ questionId, limitMs, startedAt, onAnswer });
 

@@ -20,7 +20,7 @@ function withAnnouncer(notice: ReactNode) {
   );
 }
 
-describe('接続の知らせ（A1・ADR 0004）', () => {
+describe('接続の知らせ', () => {
   it.each(['connecting', 'open'] as const)('%s のときは中身だけを出す', (connection) => {
     render(
       <ConnectionNotice connection={connection} closeReason={null} roomEnd={null}>
@@ -115,7 +115,7 @@ describe('接続の知らせ（A1・ADR 0004）', () => {
   });
 });
 
-describe('部屋が終わったときの知らせ（#97・F17）', () => {
+describe('部屋が終わったときの知らせ', () => {
   it('最終ランキングのあとに終わったら、中身を残したまま、上に終わったことを出して急ぎで読み上げる', async () => {
     render(
       withAnnouncer(
@@ -126,7 +126,7 @@ describe('部屋が終わったときの知らせ（#97・F17）', () => {
     );
 
     expect(screen.getByText('この部屋は終わりました', { selector: 'p' })).toBeInTheDocument();
-    // 部屋の DO は終わった部屋に結果を返さないので、「この画面で見られます」とは言わない（#338）
+    // 部屋の DO は終わった部屋に結果を返さないので、「この画面で見られます」とは言わない
     const body =
       '遊んでくれてありがとうございました。最終の結果は、読み込み直すと見られなくなります。残したいときは、画面を撮っておいてください。';
     expect(screen.getByText(body, { selector: 'p' })).toBeInTheDocument();

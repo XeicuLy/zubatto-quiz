@@ -36,7 +36,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('入室（F2・ADR 0004）', () => {
+describe('入室', () => {
   it('保存した秘密がなければ、名前の入力から始め、接続を開かない', () => {
     const { server, player, entry } = setup();
 
@@ -99,7 +99,7 @@ describe('入室（F2・ADR 0004）', () => {
   });
 });
 
-describe('断られたとき（ADR 0004）', () => {
+describe('断られたとき', () => {
   it('resume に失敗したら、秘密を消して名前の入力に戻り、つなぎ直さない', async () => {
     const { server, player, entry } = setup();
 
@@ -176,7 +176,7 @@ describe('断られたとき（ADR 0004）', () => {
     expect(server.sockets).toHaveLength(1);
   });
 
-  it('入ったあとに部屋が終わったら、秘密を消し、部屋の中の画面のまま理由と結果を残す（Z9）', async () => {
+  it('入ったあとに部屋が終わったら、秘密を消し、部屋の中の画面のまま理由と結果を残す', async () => {
     const { server, player, entry } = setup();
 
     player.join('たろう');
@@ -188,7 +188,7 @@ describe('断られたとき（ADR 0004）', () => {
 
     // 秘密はもう使えない（resume も room_ended で閉じられる）ので、共用の端末に入った部屋の記録を残さない
     expect(localStorage.getItem(tokenKey(ROOM_ID))).toBeNull();
-    // 画面は #338 の形のまま。終わったときに手元にあった部屋の store を使い続ける
+    // 画面は部屋の中のまま。終わったときに手元にあった部屋の store を使い続ける
     const room = roomOf(entry()).room.getState();
     expect(room.connection).toBe('closed');
     expect(room.closeReason).toBe('room_ended');
@@ -196,7 +196,7 @@ describe('断られたとき（ADR 0004）', () => {
     expect(server.sockets).toHaveLength(1);
   });
 
-  it('終わった部屋に resume で入ろうとしたら、秘密を消し、部屋の中の画面のまま理由を残す（Z9）', async () => {
+  it('終わった部屋に resume で入ろうとしたら、秘密を消し、部屋の中の画面のまま理由を残す', async () => {
     saveToken(ROOM_ID, createToken());
     const { server, player, entry } = setup();
 
@@ -285,7 +285,7 @@ describe('localStorage が使えないとき', () => {
   });
 });
 
-describe('秘密を外に出さない（ADR 0004）', () => {
+describe('秘密を外に出さない', () => {
   it('接続の URL にもログにも秘密が出ない', () => {
     const logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
       vi.spyOn(console, level).mockImplementation(() => {}),
@@ -304,7 +304,7 @@ describe('秘密を外に出さない（ADR 0004）', () => {
   });
 });
 
-describe('回答を送る（F10・P2）', () => {
+describe('回答を送る', () => {
   const ANSWER = { questionId: 'q-1', choiceIndex: 2, elapsedMs: 1234 };
 
   it('開いた接続に answer を送り、送れたら true を返す', () => {
@@ -345,7 +345,7 @@ describe('部屋を離れるとき', () => {
   });
 });
 
-describe('効果音（F18）', () => {
+describe('効果音', () => {
   it('出題で出題の音を、自分の結果で締切と正誤の音を鳴らす', () => {
     const server = new FakeRoomServer();
     const sound = recordSounds();

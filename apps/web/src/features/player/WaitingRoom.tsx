@@ -11,11 +11,9 @@ interface WaitingRoomProps {
   persisted: boolean;
 }
 
-/**
- * 待機画面（F3）。名前は JSX の {name} で文字として描画する。innerHTML 系の API は使わない（ADR 0004）。
- * 名前は全部見せたい場所なので name-wrap で折り返す。
- * 「部屋に入っています…」の画面と入れ替わって現れるので、そこにあったフォーカスは body へ落ちる。自分の名前の見出しで拾う（#334）
- */
+/** 待機画面。自分の名前と、参加者の名前を並べる */
+// 名前は {name} で文字として出す。innerHTML 系の API は使わない（名前に書いたタグが動いてしまうため）。
+// 「部屋に入っています…」の画面と入れ替わって現れ、そこにあったフォーカスは body へ落ちるので、自分の名前の見出しで拾う
 export function WaitingRoom({ name, participants, persisted }: WaitingRoomProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   usePickUpDroppedFocus(heading);

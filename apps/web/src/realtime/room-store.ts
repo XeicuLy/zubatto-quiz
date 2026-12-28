@@ -22,7 +22,7 @@ export interface CurrentQuestion {
   questionIndex: number;
   text: string;
   limitMs: number;
-  /** 受付開始で届く。出題のあいだは null（P2） */
+  /** 受付開始で届く。出題のあいだは null。先に送ると、開発者ツールで読んで考える時間を稼げるため */
   choices: string[] | null;
   remainingMs: number | null;
   /** 受け付けられた自分の回答 */
@@ -84,10 +84,8 @@ export function createRoomStore(): RoomStore {
   }));
 }
 
-/**
- * 届いたメッセージを状態に写す。変える項目だけを返す。
- * つなぎ直したときは、部屋の DO が今の段階のメッセージを送り直すので、ふだんの進行と同じ処理で今の画面に戻る
- */
+/** 届いたメッセージを状態に写す。変える項目だけを返す */
+// つなぎ直したときも、部屋の DO が今の段階のメッセージを送り直すので、ふだんの進行と同じ処理で今の画面に戻る
 export function applyServerMessage(state: RoomState, message: ServerMessage): Partial<RoomState> {
   switch (message.type) {
     case 'joined':
@@ -165,10 +163,8 @@ function withPhase(room: RoomSnapshot | null, phase: RoomPhase, questionIndex: n
   return room && { ...room, phase, questionIndex };
 }
 
-/**
- * 今の問題へのメッセージを写す。phase を渡すと段階も進める。
- * 今の問題と違う問題へのメッセージは、やり直しや次の問題の前に出たものが遅れて届いたとみなし、無視する
- */
+/** 今の問題へのメッセージを写す。phase を渡すと段階も進める */
+// 違う問題へのメッセージは、やり直しや次の問題の前に出たものが遅れて届いたとみなし、無視する
 function updateQuestion(
   state: RoomState,
   questionId: string,

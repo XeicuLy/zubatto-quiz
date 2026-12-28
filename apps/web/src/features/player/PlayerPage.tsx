@@ -15,10 +15,7 @@ import { RefusedScreen } from './RefusedScreen';
 import { ResultView } from './ResultView';
 import { WaitingRoom } from './WaitingRoom';
 
-/**
- * 回答者の画面（F2・F3・F10・F17）。どの画面を出すかは player-room の entry が決め、ここは描くだけ。
- * 接続の開け閉めは route の onEnter・onLeave と「参加する」の押下が行うので、ここでは effect を使わない
- */
+/** 回答者の画面。どの画面を出すかは player-room の entry が決め、ここは描くだけ */
 export function PlayerPage({ player, sound }: { player: PlayerRoom; sound: SoundPlayer }) {
   const entry = useStore(player.store, (state) => state.entry);
 
@@ -41,7 +38,7 @@ export function PlayerPage({ player, sound }: { player: PlayerRoom; sound: Sound
         />
       );
     case 'not_found':
-      // 終わってから7日で片づいた部屋（S5）も、ない部屋と同じ code で閉じられる。どちらかは分からない
+      // 終わってしばらくして片づいた部屋も、ない部屋と同じ code で閉じられる。どちらかは分からない
       return (
         <RefusedScreen
           title="部屋が見つかりません"
@@ -56,10 +53,7 @@ export function PlayerPage({ player, sound }: { player: PlayerRoom; sound: Sound
   }
 }
 
-/**
- * 接続を開いたあとの画面。部屋の段階で出し分ける。
- * 効果音の切り替え（F18）は、どの段階でも右下に置く。どの画面も下に pb-24 の余白があるので、ボタンや結果に重ならない
- */
+/** 接続を開いたあとの画面。部屋の段階で出し分ける */
 function InRoom({
   entry,
   onAnswer,
@@ -75,7 +69,8 @@ function InRoom({
       <ConnectionNotice connection={state.connection} closeReason={state.closeReason} roomEnd={roomEndOf(state)}>
         <RoomScreen entry={entry} onAnswer={onAnswer} />
       </ConnectionNotice>
-      {/* 画面の右下に浮かせる。面から浮いて見えるよう、カードの色と厚みを足し、枠は 1px に細くする。
+      {/* 画面の右下に浮かせる。どの画面も下に pb-24 の余白があるので、ボタンや結果に重ならない。
+          面から浮いて見えるよう、カードの色と厚みを足し、枠は 1px に細くする。
           枠の色は outline の border-foreground のままで、カードの色に 3:1 以上になる */}
       <SoundToggle
         sound={sound}
@@ -105,7 +100,7 @@ function RoomScreen({
     return <WaitingRoom name={name} participants={participants} persisted={entry.persisted} />;
   }
   if (room.phase === 'final') {
-    // つなぎ直したときは、hostReady などのすぐあとに finalRanking が送り直される
+    // つなぎ直したときは、resumed のすぐあとに finalRanking が送り直される
     return finalRanking === null ? (
       <StatusScreen variant="mobile">最終の結果を発表しています</StatusScreen>
     ) : (

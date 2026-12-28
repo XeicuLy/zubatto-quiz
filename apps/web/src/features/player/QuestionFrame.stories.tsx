@@ -19,10 +19,8 @@ function Remaining({ seconds }: { seconds: number }) {
 }
 
 /**
- * 回答者の出題と回答の画面の枠（F8・F10・F17）。問題の番号・問題文と、その下の中身を出す。
- * 段階で中身を出し分けるのは QuestionView の役目なので、ストーリーでは段階ごとの中身を、同じ features/player の部品で組んで渡す。
- * 残りの秒と棒は数えず、固定の値で渡す（棒の transitionMs は0にして止めておく）。
- * 回答者画面なので、暗い面に置き、スマホの幅で見る
+ * 回答者の出題と回答の画面の枠。問題の番号・問題文と、その下の中身を出す。
+ * 段階で中身を出し分けるのは QuestionView の役目なので、ここでは段階ごとの中身を、同じフォルダーの部品で組んで渡す
  */
 const meta = {
   component: QuestionFrame,
@@ -46,7 +44,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * 受付の前。選択肢はまだ届かないので（P2）、ボタンの出る場所に点線の枠（ChoicePlaceholder）を出す。
+ * 受付の前。選択肢はまだ届かないので、ボタンの出る場所に点線の枠（ChoicePlaceholder）を出す。
  * ヘッダーの右には自分の名前を出し、長い名前は1行で省略する
  */
 export const BeforeAccepting: Story = {

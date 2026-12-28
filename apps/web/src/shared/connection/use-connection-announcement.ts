@@ -11,11 +11,9 @@ interface ConnectionAnnouncement {
   closed: { title: string; body: string } | null;
 }
 
-/**
- * 接続の変化を読み上げる（A1）。回答者の ConnectionNotice とホストの HostConnectionNotice が使う。
- * - つなぎ直している / つなぎ直せた: polite。最初につながったときは、画面が替わるので言わない
- * - 閉じた（部屋が終わった・別のタブで開いた など）: assertive。続けて遊べないので、読み上げ中の文より先に伝える
- */
+/** 接続の変化を読み上げる。回答者とホストの、接続のお知らせが使う */
+// 最初につながったときは、画面が替わるので言わない。
+// 閉じたとき（部屋が終わった・別のタブで開いた など）は、続けて遊べないので、assertive で読み上げ中の文より先に伝える
 export function useConnectionAnnouncement({ connection, reconnecting, closed }: ConnectionAnnouncement) {
   // 一度でも切れたか。描画の中で合わせるので、StrictMode の2回の描画でも同じ値になる
   const [dropped, setDropped] = useState(false);

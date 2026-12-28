@@ -28,7 +28,7 @@ describe('shouldReconnect', () => {
     [1006, true],
     [1011, true],
     [1012, true],
-    // 一時的に断られたので、間を空ければつながる（ADR 0004）
+    // 一時的に断られたので、間を空ければつながる
     [CLOSE_CODES.join_timeout, true],
     [CLOSE_CODES.connection_limit, true],
     // つなぎ直しても同じ理由で閉じられるので、画面に理由を出して止まる
@@ -37,7 +37,7 @@ describe('shouldReconnect', () => {
     [CLOSE_CODES.room_full, false],
     [CLOSE_CODES.name_taken, false],
     [CLOSE_CODES.room_ended, false],
-    // 違反で閉じた接続は、つなぎ直しても同じように送って閉じられる。読み込み直してもらう（ADR 0017）
+    // 違反で閉じた接続は、つなぎ直しても同じように送って閉じられる。読み込み直してもらう
     [CLOSE_CODES.message_violation, false],
   ])('code %i なら %s', (code, expected) => {
     expect(shouldReconnect(code)).toBe(expected);

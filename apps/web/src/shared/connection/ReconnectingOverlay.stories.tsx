@@ -4,11 +4,7 @@ import { Button } from '@/components/ui/button';
 
 import { ReconnectingOverlay } from './ReconnectingOverlay';
 
-/**
- * つなぎ直しているあいだの重ね表示。中身を薄くして押せなくし、上に回る印と文の帯を重ねる。
- * 文は呼ぶ側（ConnectionNotice・HostConnectionNotice）が渡し、読み上げも呼ぶ側の useConnectionAnnouncement が持つ。
- * どちらの画面も暗い面に置くので、ストーリーも暗い面で見る。回る印は、動きを減らす設定では止まる
- */
+/** つなぎ直しているあいだの重ね表示。中身を薄くして押せなくし、上に回る印と文の帯を重ねる。回る印は、動きを減らす設定では止まる */
 const meta = {
   component: ReconnectingOverlay,
   argTypes: {

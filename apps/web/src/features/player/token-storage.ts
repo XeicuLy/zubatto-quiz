@@ -1,12 +1,7 @@
 import { playerTokenSchema } from '@zubatto-quiz/protocol';
 
-/**
- * 回答者の再接続用の秘密を作り、部屋ごとに localStorage へ保存する（ADR 0004）。
- * 秘密は join で送る前に保存する。join の返事が届く前に切れても、保存した秘密の resume で同じ回答者に戻れる。
- * 秘密はページの URL にもログにも出さない。
- *
- * localStorage は、プライベートブラウズや設定で使えないと例外を投げる。ここで受け止め、画面を止めない
- */
+// 回答者の再接続用の秘密を作り、部屋ごとに localStorage へ保存する。秘密は URL にもログにも出さない。
+// localStorage は、プライベートブラウズや設定で使えないと例外を投げる。ここで受け止め、画面を止めない
 
 const TOKEN_BYTES = 32;
 

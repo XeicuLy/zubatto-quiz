@@ -8,14 +8,11 @@ interface AnswerFooterProps {
   /** 自分の回答。答えていなければ null */
   answer: MyAnswer;
   limitMs: number;
-  /** 締切になったか */
   closed: boolean;
 }
 
-/**
- * 回答済みと締切の知らせ。時間はサーバーと同じく0.01秒単位に切り捨てて出す。
- * 押したときに箱ごと現れるので role="status" は付けず、読み上げは受付中の画面が answerAnnouncementOf の文を渡す
- */
+/** 回答済みと締切の知らせ。時間はサーバーと同じく0.01秒単位に切り捨てて出す */
+// 押したときに箱ごと現れるので role="status" は付けない（付けても読まれない）。読み上げは、受付中の画面が answerAnnouncementOf の文を渡す
 export function AnswerFooter({ answer, limitMs, closed }: AnswerFooterProps) {
   return (
     <div className="mt-auto pt-8 text-center">
@@ -33,10 +30,8 @@ export function AnswerFooter({ answer, limitMs, closed }: AnswerFooterProps) {
   );
 }
 
-/**
- * AnswerFooter と同じことを読み上げる文。締切になったら、時間はもう読んだので締切だけを言う。
- * フォーカスの移った一覧では名前と項目数しか読まれないので、選んだものもここで言う
- */
+/** AnswerFooter と同じことを読み上げる文。締切になったら、時間はもう読んだので締切だけを言う */
+// フォーカスの移った一覧では名前と項目数しか読まれないので、選んだものもここで言う
 export function answerAnnouncementOf(
   answer: MyAnswer,
   choices: string[],

@@ -5,7 +5,7 @@ import { AnswerButtons } from './AnswerButtons';
 
 const choices = ['演歌', 'アニソン', '洋楽ロック', '歌っていない'];
 
-describe('選択肢（F17）', () => {
+describe('選択肢', () => {
   it.each([2, 3, 4])('%i択のときは、番号付きのボタンを%i個出す', (count) => {
     render(<AnswerButtons choices={choices.slice(0, count)} chosen={null} onChoose={() => {}} />);
 
@@ -23,7 +23,7 @@ describe('選択肢（F17）', () => {
     expect(onChoose).toHaveBeenCalledExactlyOnceWith(1);
   });
 
-  it('onChoose がなければ押せない一覧にし、自分の回答に印を付ける（F10）', () => {
+  it('onChoose がなければ押せない一覧にし、自分の回答に印を付ける', () => {
     render(<AnswerButtons choices={choices} chosen={1} />);
 
     expect(screen.queryAllByRole('button')).toEqual([]);

@@ -8,11 +8,9 @@ import type { SoundPlayer } from '@/shared/sound/sound-player';
 
 import { clearToken, createToken, loadToken, saveToken } from './token-storage';
 
-/**
- * 回答者の画面の、部屋ごとの操作役。route の loader が部屋に入るときに1つ作り、
- * onEnter で resumeSaved を、onLeave で leave を呼ぶ。名前の入力の「参加する」は join を呼ぶ。
- * 接続の開け閉めを描画（useEffect）ではなく、画面の移動と押した操作に結びつける
- */
+// 回答者の画面の、部屋ごとの操作役。route の loader が部屋に入るときに1つ作り、
+// onEnter で resumeSaved を、onLeave で leave を呼ぶ。名前の入力の「参加する」は join を呼ぶ。
+// 接続を useEffect で開かないのは、開発中の StrictMode が effect を2回動かし、すぐに捨てる接続まで部屋に届くため
 
 /** 名前の入力に戻したときに出す理由 */
 export type JoinNotice = 'name_taken' | 'resume_failed';
@@ -32,7 +30,7 @@ export type PlayerEntry =
    * persisted が false なら、秘密を保存できなかったので、読み込み直すと戻れない
    */
   | { screen: 'room'; room: RoomStore; name: string | null; persisted: boolean }
-  /** 部屋が満員（SC1）。参加者は抜けないので、入れ直しても通らない */
+  /** 部屋が満員。参加者は抜けないので、入れ直しても通らない */
   | { screen: 'full' }
   /** 部屋がない。URL の打ち間違いなどで、入れ直しても通らない */
   | { screen: 'not_found' }
@@ -49,7 +47,7 @@ export interface PlayerRoom {
   /** 保存した秘密があれば、名前を聞かずに resume で入る */
   resumeSaved(): void;
   /**
-   * 回答を送る（F10）。接続が開いていなければ送らずに false を返す。
+   * 回答を送る。接続が開いていなければ送らずに false を返す。
    * 1問に1回だけ送るのは画面（QuestionView）の役目で、部屋の DO も2回目を already_answered で断る
    */
   answer(answer: Omit<Answer, 'type'>): boolean;
@@ -62,7 +60,7 @@ export interface PlayerRoomOptions {
   url: string;
   /** テストで偽のソケットに替える */
   createSocket?: (url: string) => RoomSocket;
-  /** 効果音（F18）。省くと鳴らさない */
+  /** 効果音。省くと鳴らさない */
   sound?: SoundPlayer;
 }
 
@@ -96,12 +94,10 @@ export function createPlayerRoom({ roomId, url, createSocket, sound }: PlayerRoo
     store.setState({ entry: { screen: 'room', room, name: name ?? null, persisted } });
   }
 
-  /**
-   * つなぎ直さずに閉じたときに、秘密を消すかと、入口の画面に移すかを決める。
-   * 断られた秘密は部屋の DO に行がない（か、もう使えない）ので消し、入り直してもらう（ADR 0004）。
-   * 部屋が終わったら、どの段階で閉じても秘密はもう使えない（resume も room_ended で閉じられる）。
-   * 共用の端末に入った部屋の記録を残さないよう消すが、画面は部屋の中のまま、手元の結果と終わりの知らせを残す（#338）
-   */
+  /** つなぎ直さずに閉じたときに、秘密を消すかと、入口の画面に移すかを決める */
+  // 断られた秘密は部屋の DO に行がない（か、もう使えない）ので消し、入り直してもらう。
+  // 部屋が終わったときも、秘密はもう使えない（resume も room_ended で閉じられる）。共用の端末に入った部屋の記録を残さないよう消すが、
+  // 画面は部屋の中のまま、手元の結果と終わりの知らせを残す
   function closed(reason: CloseReason | null, joinPending: boolean, name: string) {
     const rejection = rejectionOf(reason, { joinPending });
     if (rejection !== null || reason === 'room_ended') {
@@ -140,7 +136,6 @@ export function createPlayerRoom({ roomId, url, createSocket, sound }: PlayerRoo
 
 /**
  * 閉じた理由のうち、秘密を消して入り直してもらうものを返す。ほかは null。
- * connectRoom がつなぎ直さずに閉じたときだけ呼ばれる（つなぎ直す join_timeout・connection_limit はここに来ない）。
  * joinPending は、join を送ってまだ joined を受け取っていないこと
  */
 export function rejectionOf(reason: CloseReason | null, { joinPending }: { joinPending: boolean }): Rejection | null {
@@ -154,15 +149,14 @@ export function rejectionOf(reason: CloseReason | null, { joinPending }: { joinP
   if (reason === 'room_ended' && joinPending) {
     return reason;
   }
-  // replaced は別のタブが同じ秘密で使っているので、消すとそのタブが読み込み直したときに戻れなくなる
+  // replaced は別のタブが同じ秘密で使っているので、消すとそのタブが読み込み直したときに戻れなくなる。
+  // message_violation は、部屋の DO に参加者の行が残っているので、読み込み直せば同じ秘密で戻れる
   return null;
 }
 
 /**
- * 断られた理由から、次に出す画面を決める。秘密はもう消してある。
- *
- * - 名前を変えれば通るかもしれない理由（name_taken・resume_failed）は、名前の入力に戻す。name は入力欄に残す前回の名前
- * - 入れ直しても通らない理由（room_full・room_not_found・room_ended）は、それぞれの画面にして止める
+ * 断られた理由から、次に出す画面を決める。name は、名前の入力に戻すときに入力欄へ残す前回の名前。
+ * 名前を変えれば通るかもしれない理由なら名前の入力に戻し、入れ直しても通らない理由なら、それぞれの画面にして止める
  */
 export function entryAfter(rejection: Rejection, name: string): PlayerEntry {
   switch (rejection) {
