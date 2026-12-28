@@ -8,11 +8,7 @@ interface A11yViolation {
   targets: string[];
 }
 
-/**
- * いま出ている画面を axe で調べ、WCAG 2 の A と AA の違反を返す。0件なら空の配列になる。
- * axe の検査のスクリプトは page.evaluate で差し込まれ、ページの CSP（script-src 'self'）には止められない。
- * それでも CSP を確かめる spec（csp.spec.ts・full-game.spec.ts）とは混ぜない
- */
+/** いま出ている画面を axe で調べ、WCAG 2 の A と AA の違反を返す。0件なら空の配列になる */
 export async function a11yViolations(page: Page): Promise<A11yViolation[]> {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
   return results.violations.map(({ id, help, nodes }) => ({

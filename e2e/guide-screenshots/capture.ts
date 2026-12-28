@@ -11,14 +11,9 @@ import {
 import { loginAsHost } from '../helpers/login';
 import { expectWaiting, joinRoom, submitName } from '../helpers/player';
 
-/**
- * 使い方のページ（/guide）の画像を撮り直す。e2e:serve に、ホスト1人と回答者3人で1回遊び、要所で撮る。
- * 画面を変えたら、次で撮り直して差分を見る（docs/architecture/testing.md の「使い方の画像を撮り直す」）。
- *
- *   pnpm run guide:shots
- *
- * 写る名前と問題は、ここに書いた仮のもの。部屋の ID と QR は e2e の手元の部屋のもので、本番では開けない
- */
+// 使い方のページ（/guide）の画像を撮り直す。ホスト1人と回答者3人で1回遊び、要所で撮る。
+// 使い方は docs/architecture/testing.md の「使い方の画像を撮り直す」。写る名前と問題は、ここに書いた仮のもの。
+// 部屋は手元の環境に作るので、写った QR コードを読んでも、本番の部屋には入れない
 
 const IMAGES_DIR = fileURLToPath(new URL('../../apps/web/src/features/guide/images/', import.meta.url));
 
@@ -35,7 +30,7 @@ const QUESTIONS = [
 ] as const;
 /**
  * 遊ぶ画面を撮る問題（0から）。選択肢の4色が並ぶ4択にする。
- * 最後の2問は回答者の順位を伏せる（F15）ので、そこに入らない問題にする
+ * 最後の2問は回答者の順位を伏せるので、そこに入らない問題にする
  */
 const SHOT_QUESTION = 1;
 const LIMIT_SECONDS = '60';

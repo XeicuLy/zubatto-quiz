@@ -6,10 +6,7 @@ import { loginAsHost } from './helpers/login';
 import { joinRoom, PHONE } from './helpers/player';
 import { createRoom } from './helpers/room';
 
-/**
- * 画面のアクセシビリティを axe で調べる（親 #108）。役割と名前で探すテストでは見つからない ARIA の誤りなどを止める。
- * 回答者の画面とホストの画面を1回の進行で通し、要所で調べる
- */
+// 画面のアクセシビリティを axe で調べる。役割と名前で探すテストでは見つからない ARIA の誤りなどを止める
 
 const TITLE = 'a11y の部屋';
 /** 投影する進行画面の大きさ（docs/design/README.md） */

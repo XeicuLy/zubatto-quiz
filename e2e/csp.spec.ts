@@ -55,7 +55,7 @@ test('使い方のページは、画像をすべて同じオリジンから読�
   expect(violations).toEqual([]);
 });
 
-// toast（Base UI）は位置などの値を style prop（CSSOM）で入れ、<style> を作らない。shadcn の sonner は <style> を差し込むので CSP に止められる（#287）
+// toast（Base UI）は位置などの値を style prop（CSSOM）で入れ、<style> を作らない。shadcn の sonner は <style> を差し込むので CSP に止められる
 test('問題セットを消したときの toast は、<style> を足さず、CSP の違反を出さない', async ({ context, page }) => {
   const violations = collectCspViolations(context);
   await loginAsHost(context);

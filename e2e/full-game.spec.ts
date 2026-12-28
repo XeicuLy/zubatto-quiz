@@ -6,7 +6,7 @@ import { joinRoom, PHONE } from './helpers/player';
 
 /**
  * 作る問題セット。correct は正解の番号（0から）。たろうはいつも正解し、はなこは第2問だけ正解する。
- * comments は選択肢のコメント（F20）で、空文字は書かない選択肢
+ * comments は選択肢のコメントで、空文字は書かない選択肢
  */
 const QUESTIONS = [
   {
@@ -21,7 +21,7 @@ const QUESTIONS = [
 ] as const;
 
 const TITLE = 'E2E の問題セット';
-/** 締切はホストが「いま締め切る」で行う。制限時間は、テストが遅れても先に時間切れにならない長さにする（F9 の上限は60秒） */
+/** 締切はホストが「いま締め切る」で行う。制限時間は、テストが遅れても先に時間切れにならない長さにする（上限は60秒） */
 const LIMIT_SECONDS = '60';
 
 /** 投影する進行画面の大きさ（docs/design/README.md） */
@@ -44,7 +44,7 @@ async function newActor(browser: Browser, viewport: { width: number; height: num
 const commentsOf = (question: (typeof QUESTIONS)[number]): readonly string[] =>
   'comments' in question ? question.comments : [];
 
-/** 編集画面で、n 問目（0から）を QUESTIONS[n] の中身にする（F4・F9） */
+/** 編集画面で、n 問目（0から）を QUESTIONS[n] の中身にする */
 async function fillQuestion(page: Page, index: number) {
   const question = QUESTIONS[index]!;
   const item = page.getByRole('listitem', { name: `第${index + 1}問` });
@@ -73,7 +73,7 @@ async function fillQuestion(page: Page, index: number) {
 const choiceButton = (player: Page, choiceIndex: number, choice: string) =>
   player.getByRole('button', { name: new RegExp(`^${choiceIndex + 1}\\s*${choice}$`) });
 
-/** 受付中の回答者の画面で、選択肢のボタンを押す（F10）。押したら、選び直せない一覧に変わる */
+/** 受付中の回答者の画面で、選択肢のボタンを押す。押したら、選び直せない一覧に変わる */
 async function answer(player: Page, choices: readonly string[], choiceIndex: number) {
   await choiceButton(player, choiceIndex, choices[choiceIndex]!).click();
   // 読み上げ領域にも「回答までの時間 … 締切を待っています」が入るので、見える文だけを全体の一致で探す
@@ -86,12 +86,12 @@ test('ホストが問題セットを作って部屋を開き、2人が最後ま�
   const taro = await newActor(browser, PHONE);
   const hanako = await newActor(browser, PHONE);
 
-  // ログイン（ADR 0003）。GitHub は通らず、テスト専用の入口でセッションを作る
+  // ログイン。GitHub は通らず、テスト専用の入口でセッションを作る
   await loginAsHost(host.context);
   await host.page.goto('/admin');
   await expect(host.page.getByText('まだ問題セットがありません')).toBeVisible();
 
-  // 問題セットを作る（F4・F9）
+  // 問題セットを作る
   // 空の作成画面で書き、最初の保存で作る
   await host.page.getByRole('link', { name: '問題セットを作る' }).click();
   await expect(host.page).toHaveURL(/\/admin\/sets\/new$/);
@@ -108,7 +108,7 @@ test('ホストが問題セットを作って部屋を開き、2人が最後ま�
   await expect(host.page).toHaveURL(/\/admin$/);
   await expect(host.page.getByRole('region', { name: '通知' })).toContainText(`「${TITLE}」を作りました`);
 
-  // 部屋を作り、参加用の URL を出す（F1）
+  // 部屋を作り、参加用の URL を出す
   const row = host.page.getByRole('listitem').filter({ hasText: TITLE });
   await expect(row).toContainText(`${QUESTIONS.length}問`);
   await row.getByRole('button', { name: '部屋を作る' }).click();
@@ -117,7 +117,7 @@ test('ホストが問題セットを作って部屋を開き、2人が最後ま�
   const joinUrl = await host.page.getByRole('link', { name: '回答者としても参加する' }).getAttribute('href');
   expect(joinUrl).toMatch(/^http:\/\/localhost:4173\/r\/[0-9a-f]{64}$/);
 
-  // 2人が入り、ホストの待機画面に並ぶ（F2・F3）
+  // 2人が入り、ホストの待機画面に並ぶ
   await joinRoom(taro.page, joinUrl!, 'たろう');
   await joinRoom(hanako.page, joinUrl!, 'はなこ');
   const participants = host.page.getByRole('list', { name: '参加者' });
@@ -131,7 +131,7 @@ test('ホストが問題セットを作って部屋を開き、2人が最後ま�
   for (const [index, question] of QUESTIONS.entries()) {
     const number = index + 1;
 
-    // 出題。読み上げのあいだは、回答者の画面にも問題文だけが出る（F8・F17）
+    // 出題。読み上げのあいだは、回答者の画面にも問題文だけが出る
     await host.page.getByRole('button', { name: `第${number}問を出す` }).click();
     await expect(host.page.getByRole('heading', { name: question.text })).toBeVisible();
     for (const player of players) {
@@ -139,13 +139,13 @@ test('ホストが問題セットを作って部屋を開き、2人が最後ま�
       await expect(choiceButton(player, 0, question.choices[0])).toHaveCount(0);
     }
 
-    // 受付を始め、2人が答える（F8・F10）
+    // 受付を始め、2人が答える
     await host.page.getByRole('button', { name: '受付を始める' }).click();
     await answer(taro.page, question.choices, question.correct);
     await answer(hanako.page, question.choices, question.hanako);
     await expect(host.page.getByText('2/ 2 人')).toBeVisible();
 
-    // ① 締切。正解した人だけに点が入る（F11）
+    // ① 締切。正解した人だけに点が入る
     await host.page.getByRole('button', { name: 'いま締め切る' }).click();
     await expect(host.page.getByRole('list', { name: '回答の分布' })).toBeVisible();
     const taroResult = taro.page.getByRole('region', { name: 'この問題の結果' });
@@ -159,7 +159,7 @@ test('ホストが問題セットを作って部屋を開き、2人が最後ま�
       await expect(hanakoResult.getByRole('heading', { name: '× 不正解' })).toBeVisible();
       await expect(hanakoResult).toContainText('+0点');
     }
-    // 選択肢のコメント（F20）は投影にだけ出し、回答者の画面には出さない
+    // 選択肢のコメントは投影にだけ出し、回答者の画面には出さない
     for (const comment of commentsOf(question).filter((text) => text !== '')) {
       const distribution = host.page.getByRole('list', { name: '回答の分布' });
       await expect(distribution.getByText(comment, { exact: true })).toBeVisible();
@@ -168,14 +168,14 @@ test('ホストが問題セットを作って部屋を開き、2人が最後ま�
       }
     }
 
-    // ② 最速正解（F14）。たろうはいつも正解するので、必ず最速の3人に入る
+    // ② 最速正解。たろうはいつも正解するので、必ず最速の3人に入る
     await host.page.getByRole('button', { name: '最速正解を発表する' }).click();
     await expect(host.page.getByRole('region', { name: '最速正解の発表' })).toContainText('たろう');
     for (const player of players) {
       await expect(player.getByRole('list', { name: '最速の3人' })).toContainText('たろう');
     }
 
-    // ③ 途中経過は、ホストが出したいときに出す。最後の2問では出せない（F15）
+    // ③ 途中経過は、ホストが出したいときに出す。最後の2問では出せない
     const standings = host.page.getByRole('button', { name: '途中経過を出す' });
     if (number <= QUESTIONS.length - 2) {
       await standings.click();
@@ -186,14 +186,14 @@ test('ホストが問題セットを作って部屋を開き、2人が最後ま�
     }
   }
 
-  // 最終ランキング。3問とも正解したたろうが優勝する（F15・F16）
+  // 最終ランキング。3問とも正解したたろうが優勝する
   await host.page.getByRole('button', { name: '最終ランキングを出す' }).click();
   for (const page of [host.page, ...players]) {
     await expect(page.getByRole('region', { name: '優勝' })).toContainText('たろう');
     await expect(page.getByRole('list', { name: '2位と3位' })).toContainText('はなこ');
   }
 
-  // 開いたすべての画面で、CSP の違反がない（ADR 0004）
+  // 開いたすべての画面で、CSP の違反がない
   expect([...host.violations, ...taro.violations, ...hanako.violations]).toEqual([]);
 
   await Promise.all([host.context.close(), taro.context.close(), hanako.context.close()]);
