@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# このファイルがあると、CodeRabbit の画面の設定は使われない。書いていない項目は、CodeRabbit の既定になる。
+language: ja-JP
+
+reviews:
+  auto_approvals:
+    # 指摘に「変更の依頼」を付けると、回数の上限で再レビューが動かないとき、直してもマージできない。
+    # 自動で承認もさせない。コードオーナーでない承認でも、自分の PR では承認の条件を満たしてしまう。
+    enabled: false
+  auto_review:
+    # push のたびにレビューすると、1時間の上限をすぐ使い切る。見直してほしいときは @coderabbitai review と書く。
+    auto_incremental_review: false
+  path_filters:
+    - '!.serena/**/*'
+    - '!.claude/**/*'
+  fail_commit_status: true
+  collapse_walkthrough: false
+  poem: true
+  auto_apply_labels: true
+  auto_assign_reviewers: true
+
+code_generation:
+  docstrings:
+    language: ja-JP
+
+issue_enrichment:
+  auto_enrich:
+    enabled: true
