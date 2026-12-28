@@ -121,7 +121,7 @@ gh api repos/XeicuLy/zubatto-quiz/codeowners/errors --jq '.errors | length'
 
 1つ目の出力が、このルールセットの `id`。2つ目は `0` ならよい（CODEOWNERS に書き間違いがない）。
 
-1. CI が通っていて承認のない、App か bot の PR（CHANGELOG の PR など）がマージできないことを見る。`BLOCKED` と `REVIEW_REQUIRED` が出ればよい。自分の PR では確かめられない。CodeRabbit の承認1件だけで通ってしまう
+1. CI が通っていて承認のない、App か bot の PR（CHANGELOG の PR など）がマージできないことを見る。`BLOCKED` と `REVIEW_REQUIRED` が出ればよい。自分の PR では確かめられない。コードオーナーでない App の承認が1件あるだけで通ってしまう
 
    ```sh
    gh pr view <番号> --json mergeStateStatus,reviewDecision
