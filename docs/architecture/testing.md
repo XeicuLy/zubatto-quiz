@@ -108,7 +108,7 @@ GitHub の設定がないときは、E2E の環境で開く。
 
 E2E は、本番と同じように `vite build` し、`vite preview` で動かして確かめる。違うのは、API の Worker の入口（[テスト専用のログイン](#テスト専用のログイン)）とデータだけ。`vite dev` は使わない。CSP などのヘッダー（`_headers`）が効かないため。ビルドから起動までを `e2e:serve` がまとめて行う。
 
-- **データは分かれている。** D1 と部屋の DO は `.wrangler/e2e` に置き、起動のたびに空にする。D1 の名前も `zubakui-e2e` にして、コマンドの間違いが本番の D1 に届かないようにしている
+- **データは分かれている。** D1 と部屋の DO は `.wrangler/e2e` に置き、起動のたびに空にする。D1 の名前も `zubakui-e2e` にして、binding 名（`DB`）で指すコマンドに誤って `--remote` を付けても、本番の D1 に届かないようにしている。本番の名前 `zubakui` を直接書いたときは、`--env e2e` を付けても守れない
 - **画面の Worker をデプロイするときは、必ず直前に `vite build` をやり直す。** E2E のビルドは、`wrangler deploy` が読む設定（`.wrangler/deploy/config.json`）を E2E のものに書き換える
 - `CLOUDFLARE_ENV=e2e` は、ビルドにだけ付ける。`vite preview` は、ビルドの結果をそのまま読む
 

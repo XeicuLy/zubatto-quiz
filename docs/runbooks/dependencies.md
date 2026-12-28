@@ -26,8 +26,7 @@ npm のパッケージ、workflow の action、手元と CI で使う道具の�
    | `oxc`            | `fmt:check` が落ちたら、`pnpm run fmt` の差分をコミットする。`lint` が落ちたら、新しいルールの違反を直す                                                                                        |
    | `react-compiler` | 下のコマンドで、`oxc-transform-react` が使える範囲に入っているかを見る。外れても `ci` は落ちない。外れていたら、範囲に入るバージョンに手で直すか、`@vitejs/plugin-react` の次のバージョンを待つ |
    | `changelogen`    | minor でも作りが変わる（0.x のため）。使っている関数の変化と `@deprecated` を見る                                                                                                               |
-
-| major | 上流のリリースノートを読む。`react` や `tailwindcss` は、テストが通っても見た目が変わることがある |
+   | major            | 上流のリリースノートを読む。`react` や `tailwindcss` は、テストが通っても見た目が変わることがある                                                                                               |
 
 ```sh
 npm view @vitejs/plugin-react peerDependencies

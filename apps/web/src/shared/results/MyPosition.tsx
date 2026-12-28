@@ -36,7 +36,8 @@ export function goalOf(position: PlayerPosition): Goal | null {
 
 /**
  * 回答者画面の自分の位置。順位よりも「次の目標」を見せる（docs/design/README.md の「順位の見せ方」）。
- * 1〜3位は順位の数字と1つ上（1位は2位）との差、4位以下は差だけ、最後の2問は順位を伏せて、残りで取れる最大の点だけを出す
+ * 1〜3位は順位の数字と1つ上（1位は2位）との差、4位以下は順位を出さずに、1つ上・トップとの差と残りで取れる最大の点を出す。
+ * 最後の2問は順位を伏せ、残りで取れる最大の点だけを出す
  */
 export function MyPosition({ position, totalScore, remainingMaxPoints, remainingQuestions }: MyPositionProps) {
   const remaining = remainingQuestions > 0 && (
