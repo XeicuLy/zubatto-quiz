@@ -1,0 +1,44 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Dependabot が読まないバージョンの更新の PR を作る設定。action（uses:）と npm は Dependabot の担当なので、同じものを2つの道具で上げないように、対象を絞る。",
+    "PR の読み方は docs/runbooks/dependencies.md、使うと決めた理由は docs/adr/0020-update-pinned-tools-with-renovate.md にある。",
+    "config:recommended は使わない。test/ の下を黙って対象から外すため。"
+  ],
+  "enabledManagers": ["mise", "github-actions"],
+  "dependencyDashboard": { "enabled": true },
+  "timezone": "Asia/Tokyo",
+  "schedule": ["* * * * 1"],
+  "updateNotScheduled": false,
+  "minimumReleaseAge": "3 days",
+  "automerge": false,
+  "vulnerabilityAlerts": {
+    "description": "切っておく。脆弱性の警告から作る PR は、週1回の予定と、公開から3日待つ設定を通らない。",
+    "enabled": false
+  },
+  "semanticCommits": "enabled",
+  "semanticCommitType": "chore",
+  "semanticCommitScope": null,
+  "packageRules": [
+    {
+      "description": "major はどのグループにも入れず、道具ごとに別の PR にする。node は、LTS になったものだけが届く（Renovate の node の既定の動き）。",
+      "matchManagers": ["mise"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "mise tools"
+    },
+    {
+      "description": "uses: は Dependabot の担当。下のルールで、mise 本体だけを戻す（後ろのルールが勝つ）。",
+      "matchManagers": ["github-actions"],
+      "enabled": false
+    },
+    {
+      "description": "mise 本体のバージョンは日付なので、年が変わると major に見える。major を分けず、いつも同じ PR で上げる。",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["jdx/mise"],
+      "enabled": true,
+      "separateMajorMinor": false,
+      "groupName": "mise",
+      "semanticCommitType": "ci"
+    }
+  ]
+}

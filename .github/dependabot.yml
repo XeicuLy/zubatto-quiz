@@ -18,7 +18,7 @@ updates:
         patterns: ['*']
         update-types: [minor, patch]
 
-  # .mise.toml（node・pnpm など）は Dependabot が読まないので、手で更新する
+  # .mise.toml（node・pnpm など）と mise 本体は Dependabot が読まないので、Renovate が上げる（.github/renovate.json）
   - package-ecosystem: npm
     # pnpm-lock.yaml は root に1つだけなので、/ だけを指す
     directory: /
