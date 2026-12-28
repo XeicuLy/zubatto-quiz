@@ -1,6 +1,6 @@
 /*
  * 画面の CSS の入口。Tailwind CSS v4 の設定は、tailwind.config.js を作らずに、このファイルの @theme に書く。
- * 色・文字・間隔などのトークンは、T1 のモック（docs/design/mock/theme.css）から移した。以後はこのファイルが正本。
+ * 色・文字・間隔などのトークンは、モック（docs/design/mock/theme.css）から移した。以後はこのファイルが正本。
  */
 
 @import 'tailwindcss';
@@ -26,7 +26,7 @@
 /*
  * shadcn/ui の部品が使う variant（data-open: など）。variant と utility は使わなければ CSS に出ないが、
  * スクロールのぼかしなどのための @property（8個）だけは毎回出る。見た目は変えない。
- * shadcn init が足した tw-animate-css と Geist は入れない（ADR 0007: 動きは1か所だけ、字体は M PLUS 1 のまま）
+ * shadcn init が足した tw-animate-css と Geist は入れない（動きは1か所だけ、字体は M PLUS 1 のまま）
  */
 @import 'shadcn/tailwind.css';
 
@@ -125,7 +125,7 @@
   --text-stage-label--line-height: 1.5;
   --text-stage-title: clamp(1.25rem, 2.2vw, 2.5rem);
   --text-stage-title--line-height: 1.3;
-  /* 正解発表の選択肢のコメント（F20）。40字なら 1920 px の1行に収まる大きさ */
+  /* 正解発表の選択肢のコメント。40字なら 1920 px の1行に収まる大きさ */
   --text-stage-comment: clamp(1rem, 1.75vw, 2rem);
   --text-stage-comment--line-height: 1.4;
   --text-question: clamp(1.375rem, 3.6vw, 4.5rem);
@@ -159,7 +159,7 @@
 }
 
 /*
- * フォーカスリング（ADR 0007）。キーボードで動かしたときだけ、すべての要素に同じ枠を出す。
+ * フォーカスリング。キーボードで動かしたときだけ、すべての要素に同じ枠を出す。
  * 面ごとの --ring の outline 4px を 2px 離し、そのすき間を黄の ring 2px で埋める（デジタル庁デザインシステムの二重の枠）。
  * ring は Tailwind の影と同じ変数に入るので、shadow-panel の影と重ねても消えない
  */
@@ -201,7 +201,7 @@
 }
 
 /*
- * 回答者の名前の出し方（ADR 0004: 名前は文字として描画する）。
+ * 回答者の名前の出し方。
  * - name-clip: ランキングや回答の一覧、待機画面の参加者のチップなど、大きさをそろえたい場所。1行で省略し、title 属性で全文を見せる
  * - name-wrap: 自分の名前や最速正解者など、全部見せたい場所。折り返して出す
  */
@@ -219,7 +219,7 @@
 }
 
 /*
- * 役割で名前を付けた色（ADR 0007）。名前は shadcn/ui の部品が使う名前（bg-primary text-primary-foreground など）にそろえる。
+ * 役割で名前を付けた色。名前は shadcn/ui の部品が使う名前（bg-primary text-primary-foreground など）にそろえる。
  * 値は、:root が明るい面（管理画面。本番の前に落ち着いて問題を作る、明るい道具の面）、
  * .stage が暗い面（進行画面・回答者画面。クイズ番組のスタジオのセットの青）。部品は同じ class のまま、どちらの面でも使える。
  * @theme inline にすると、bg-primary が var(--primary) を直接読むので、.stage の中で入れ替えた値が効く。

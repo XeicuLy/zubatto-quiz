@@ -6,7 +6,7 @@ import { choiceColors } from '@/shared/results/choice-colors';
 import { buildCss, themeVariablesOf, valueOf, variablesOf } from './compiled-css';
 
 /**
- * 文字と背景のコントラスト比（WCAG 2.2 の 1.4.3）。ADR 0007 で、文字は投影でもスマホでも 4.5:1 以上にすると決めた。
+ * 文字と背景のコントラスト比（WCAG 2.2 の 1.4.3）。文字は投影でもスマホでも 4.5:1 以上にする。
  * 計算は oklch → OKLab → 線形 sRGB → 相対輝度 → (L1 + 0.05) / (L2 + 0.05)。依存を増やさないよう、ここに書く
  */
 const minimumRatio = 4.5;
@@ -135,7 +135,7 @@ const fixedOnStageTextPairs = [
   ['correct', 'card'],
 ] as const;
 
-/** 文字でない部品（WCAG 2.2 の 1.4.11）は、隣の色に 3:1 以上にする（ADR 0007） */
+/** 文字でない部品（WCAG 2.2 の 1.4.11）は、隣の色に 3:1 以上にする */
 const nonTextMinimumRatio = 3;
 
 /** 面ごとに入れ替わる役割の色で描く枠。[枠, 隣の色] */
@@ -167,7 +167,7 @@ async function fixedOnStageRatio(fixed: string, surfaceRole: string, utility: st
   );
 }
 
-describe(`文字と背景のコントラストは ${minimumRatio}:1 以上（ADR 0007）`, () => {
+describe(`文字と背景のコントラストは ${minimumRatio}:1 以上`, () => {
   it.each(fixedPairs)('%s の文字を %s の上に置ける', async (text, background) => {
     const variables = themeVariablesOf(await buildCss([`text-${text}`, `bg-${background}`]));
 
@@ -194,7 +194,7 @@ describe(`文字と背景のコントラストは ${minimumRatio}:1 以上（ADR
   });
 });
 
-describe(`回答の分布の棒に重なった文字も ${minimumRatio}:1 以上（ADR 0007）`, () => {
+describe(`回答の分布の棒に重なった文字も ${minimumRatio}:1 以上`, () => {
   // 外れの行（shared/results/AnswerDistribution.tsx）は、muted の行に選択肢の色の棒を半透明で重ね、
   // その上に muted-foreground で選択肢の文とコメント（細字）を書く。棒の長さは人数で変わるので、文字のどこにでも重なる
   it.each(choiceColors.map(({ bar }, index) => [index + 1, bar] as const))(
@@ -216,7 +216,7 @@ describe(`回答の分布の棒に重なった文字も ${minimumRatio}:1 以上
   );
 });
 
-describe(`枠は隣の色に ${nonTextMinimumRatio}:1 以上（ADR 0007）`, () => {
+describe(`枠は隣の色に ${nonTextMinimumRatio}:1 以上`, () => {
   it.each(
     borderPairs.flatMap(([border, background]) => [
       ['明るい面', ':root', border, background],

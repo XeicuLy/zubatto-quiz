@@ -22,7 +22,7 @@ describe('画面の経路', () => {
     stubFakeApi({ hostName: null });
   });
 
-  // タイトルに部屋の ID や名前を入れない（S3）
+  // タイトルに部屋の ID や名前を入れない
   it.each([
     ['/', 'ズバクイ', 'はじめに | ズバクイ'],
     ['/guide', '使い方', '使い方 | ズバクイ'],
@@ -44,7 +44,7 @@ describe('画面の経路', () => {
 
   // 部屋の経路は、形の違う ID を beforeLoad の notFound() で止める。経路には合っているので、その経路のタイトルを出さない
   it.each(['/no-such-page', '/r/abc', '/rooms/abc/host'])(
-    '%s を開くと、日本語で「ページが見つかりません」と出し、タイトルもそれにする（SC3）',
+    '%s を開くと、日本語で「ページが見つかりません」と出し、タイトルもそれにする',
     async (path) => {
       await renderAt(path);
 
@@ -62,14 +62,14 @@ describe('画面の経路', () => {
     await waitFor(() => expect(document.title).toBe('ログイン | ズバクイ'));
   });
 
-  it('画面の描画でエラーが起きると、日本語で「エラーが起きました」と出す（SC3）', () => {
+  it('画面の描画でエラーが起きると、日本語で「エラーが起きました」と出す', () => {
     render(<ErrorScreen />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'エラーが起きました' })).toBeInTheDocument();
   });
 });
 
-describe('画面を移ったあとのフォーカスと読み上げ（#334）', () => {
+describe('画面を移ったあとのフォーカスと読み上げ', () => {
   const QUIZ = {
     id: '11111111-1111-4111-8111-111111111111',
     title: '2026 内輪クイズ',

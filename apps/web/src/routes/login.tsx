@@ -9,7 +9,7 @@ interface LoginSearch {
   error?: string;
 }
 
-/** ホストのログイン（T29・ADR 0003）。管理画面をログインせずに開くと、ここへ移る */
+/** ホストのログイン。管理画面をログインせずに開くと、ここへ移る */
 export const Route = createFileRoute('/login')({
   head: () => pageTitle('ログイン'),
   validateSearch: (search: Record<string, unknown>): LoginSearch =>

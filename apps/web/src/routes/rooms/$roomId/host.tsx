@@ -7,11 +7,8 @@ import { pageTitleUnlessNotFound } from '@/lib/page-title';
 import { roomJoinUrl, roomSocketUrl } from '@/realtime/room-url';
 import { requireHost } from '@/shared/auth/require-host';
 
-/**
- * ホストの待機と進行（T31・T32）。一覧の「部屋を作る」が、作った部屋のここへ移る。
- * 部屋に入るときに loader が操作役（host-room）を1つ作り、onEnter でホスト用の接続を開き、onLeave で閉じる。
- * gcTime: 0 と shouldReload: false で、同じ部屋にいるあいだは作り直さず、離れたら捨てる
- */
+/** ホストの進行画面。loader が接続の操作役を1つ作り、onEnter でホスト用の接続を開き、onLeave で閉じる */
+// gcTime: 0 と shouldReload: false で、同じ部屋にいるあいだは作り直さず、離れたら捨てる
 export const Route = createFileRoute('/rooms/$roomId/host')({
   head: pageTitleUnlessNotFound('部屋の進行'),
   beforeLoad: async ({ params, context }) => {

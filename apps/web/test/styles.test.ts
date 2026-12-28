@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { buildCss, themeVariablesOf, valueOf, variablesOf } from './compiled-css';
 
 /**
- * 役割の名前（shadcn/ui の名前、ADR 0007）。
+ * 役割の名前（shadcn/ui の名前）。
  * 明るい面（管理画面）は :root、暗い面（進行画面・回答者画面）は .stage の中で値が入れ替わる。
  * 文字が背景から読めるかは contrast.test.ts が測る
  */
@@ -30,7 +30,7 @@ const surfaceRoles = [
   'ring',
 ] as const;
 
-describe('styles.css の @theme（T1 のトークン）', () => {
+describe('styles.css の @theme', () => {
   it('飾り文字と本文のフォントを、同じオリジンから配る（CSP の font-src を広げない）', async () => {
     const css = await buildCss([]);
 
@@ -60,7 +60,7 @@ describe('字体の役割（飾り文字は投影の数字・順位とロゴだ�
   });
 });
 
-describe('役割で名前を付けた色（ADR 0007）', () => {
+describe('役割で名前を付けた色', () => {
   it('面ごとの値は上の表の役割だけで、明るい面と暗い面で同じ名前がそろう', async () => {
     const css = await buildCss([]);
     const roles = surfaceRoles.map((role) => `--${role}`).sort();
@@ -110,7 +110,7 @@ describe('余白の段（8px を基本にした4段）', () => {
   });
 });
 
-describe('全体に効くフォーカスリング（ADR 0007）', () => {
+describe('全体に効くフォーカスリング', () => {
   it('フォーカスの黄は、デジタル庁デザインシステムの Yellow-300（#ffd43d）で、面で変わらない', async () => {
     const css = await buildCss(['ring-focus']);
 

@@ -40,14 +40,10 @@ interface FakeApiOptions {
 }
 
 /**
- * 画面のテスト用の、偽の API。グローバルの fetch を差し替えて、Better Auth（/api/auth/*）と
- * 問題セットの HTTP API（/api/question-sets、作成は MAX_QUESTION_SETS_PER_HOST まで）と部屋の作成と一覧（/api/rooms、作成は MAX_ROOMS_PER_HOST まで）、
- * ホスト自身のこと（GET /api/me）と管理者のホストの管理（/api/admin/hosts）に答える。作成と更新の本文は、本物と同じく protocol のスキーマで確かめ、
- * 通らなければ 400 を返す。Better Auth のクライアントも fetch を通るので、
- * 本物のクライアントの要求の形のまま確かめられる。
- *
- * テストの終わりに vi.unstubAllGlobals() で戻す（setup.ts）。
+ * 画面のテスト用の、偽の API。グローバルの fetch を差し替え、ログインと /api/* に答える。本文は本物と同じスキーマで確かめる。
+ * テストの終わりに vi.unstubAllGlobals() で戻す（setup.ts）
  */
+// Better Auth のクライアントも fetch を通るので、本物のクライアントの要求の形のまま確かめられる
 export function stubFakeApi({
   hostName = 'XeicuLy',
   questionSets = [],
@@ -103,7 +99,7 @@ export function stubFakeApi({
       if (!input.success) {
         return Response.json({ error: 'invalid_request' }, { status: 400 });
       }
-      // 本物と同じく、ホストが持てる数の上限で断る（所見 A6）
+      // 本物と同じく、ホストが持てる数の上限で断る
       if (state.questionSets.length >= MAX_QUESTION_SETS_PER_HOST) {
         return Response.json({ error: 'limit_reached' }, { status: 409 });
       }
@@ -124,7 +120,7 @@ export function stubFakeApi({
       if (!state.questionSets.some((set) => set.id === input.data.questionSetId)) {
         return Response.json({ error: 'not_found' }, { status: 404 });
       }
-      // 本物と同じく、ホストが同時に持てる数の上限で断る（所見 A6）
+      // 本物と同じく、ホストが同時に持てる数の上限で断る
       if (state.openRooms.length >= MAX_ROOMS_PER_HOST) {
         return Response.json({ error: 'limit_reached' }, { status: 409 });
       }

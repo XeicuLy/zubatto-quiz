@@ -36,7 +36,7 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-describe('回答者の入室と待機（F2・F3）', () => {
+describe('回答者の入室と待機', () => {
   it('URL を開いて名前を入れるだけで入室し、待機画面に参加者一覧が出る', async () => {
     const { server } = await openPlayerPage();
 
@@ -62,7 +62,7 @@ describe('回答者の入室と待機（F2・F3）', () => {
     expect(screen.getByRole('list', { name: '参加者' })).toHaveTextContent('はなこたろう');
   });
 
-  it('タブのタイトルは画面の名前だけで、部屋の ID も参加者の名前も入れない（S3）', async () => {
+  it('タブのタイトルは画面の名前だけで、部屋の ID も参加者の名前も入れない', async () => {
     const { server } = await openPlayerPage();
     await waitFor(() => expect(document.title).toBe('クイズに参加 | ズバクイ'));
 
@@ -90,7 +90,7 @@ describe('回答者の入室と待機（F2・F3）', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('たろう');
   });
 
-  it('秘密はアドレスバーの URL に出ない（ADR 0004）', async () => {
+  it('秘密はアドレスバーの URL に出ない', async () => {
     const { server, router } = await openPlayerPage();
 
     await joinAs('たろう');
@@ -103,7 +103,7 @@ describe('回答者の入室と待機（F2・F3）', () => {
   });
 });
 
-describe('断られたとき・閉じられたとき（ADR 0004）', () => {
+describe('断られたとき・閉じられたとき', () => {
   it('resume に失敗したら、秘密を消して名前の入力に戻る', async () => {
     saveToken(ROOM_ID, createToken());
     const { server } = await openPlayerPage();
@@ -135,7 +135,7 @@ describe('断られたとき・閉じられたとき（ADR 0004）', () => {
     expect(server.latest.received).toMatchObject([{ type: 'join', name: 'じろう' }]);
   });
 
-  // 押した「参加する」は「部屋に入っています…」に替わって消え、フォーカスが body へ落ちる（#331）。
+  // 押した「参加する」は「部屋に入っています…」に替わって消え、フォーカスが body へ落ちる。
   // 戻った入力欄は作り直されるので、誤りを出した名前の欄へフォーカスを入れ、誤りを読ませてそのまま打ち直せるようにする
   it('名前がかぶって戻ったら、誤りを出した名前の欄にフォーカスする', async () => {
     const { server } = await openPlayerPage();
@@ -151,7 +151,7 @@ describe('断られたとき・閉じられたとき（ADR 0004）', () => {
     expect(screen.getByLabelText('名前')).toHaveAccessibleDescription(/「たろう」はこの部屋でもう使われています/);
   });
 
-  // 押した「参加する」は入力の画面ごと「部屋に入っています…」に替わり、待機の画面に替わるときもう一度消える（#334）
+  // 押した「参加する」は入力の画面ごと「部屋に入っています…」に替わり、待機の画面に替わるときもう一度消える
   it('「参加する」を押したら、つないでいるあいだは文で、参加できたら自分の名前の見出しで、落ちたフォーカスを拾う', async () => {
     const { server } = await openPlayerPage();
     screen.getByRole('button', { name: '参加する' }).focus();
@@ -193,7 +193,7 @@ describe('断られたとき・閉じられたとき（ADR 0004）', () => {
 
     expect(loadToken(ROOM_ID)).toBeNull();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('部屋が見つかりません');
-    // 終わってから7日で片づいた部屋（S5）も、ない部屋と同じ code で閉じられる
+    // 終わってから7日で片づいた部屋も、ない部屋と同じ code で閉じられる
     expect(screen.getByText(/終わってから時間がたった部屋も開けません/)).toBeInTheDocument();
     expect(screen.queryByLabelText('名前')).toBeNull();
     expect(server.sockets).toHaveLength(1);
@@ -231,7 +231,7 @@ describe('断られたとき・閉じられたとき（ADR 0004）', () => {
   });
 });
 
-describe('出題と回答（F8・F10・F17）', () => {
+describe('出題と回答', () => {
   it('出題で問題文を出し、受付が始まったら選択肢を押して、回答を1回だけ送る', async () => {
     const { server } = await openPlayerPage();
     await joinAs('たろう');
@@ -273,7 +273,7 @@ describe('出題と回答（F8・F10・F17）', () => {
   });
 });
 
-describe('結果とランキング（F14・F15）', () => {
+describe('結果とランキング', () => {
   it('締切のあとは結果と自分の位置を出し、② で最速正解、③ で途中経過、最後に最終ランキングを出す', async () => {
     const { server } = await openPlayerPage();
     await joinAs('たろう');
@@ -364,7 +364,7 @@ describe('結果とランキング（F14・F15）', () => {
     expect(screen.getByText('あなた').closest('li')).toHaveTextContent('2位たろう');
   });
 
-  it('第2問からの途中経過では、各行に前の問題の締切からの順位の変化を出す（#436）', async () => {
+  it('第2問からの途中経過では、各行に前の問題の締切からの順位の変化を出す', async () => {
     const { server } = await openPlayerPage();
     await joinAs('たろう');
     act(() => {
@@ -429,7 +429,7 @@ describe('結果とランキング（F14・F15）', () => {
   });
 });
 
-describe('部屋が終わったとき（#97・F17）', () => {
+describe('部屋が終わったとき', () => {
   const FINAL_RANKING: FinalRanking = {
     type: 'finalRanking',
     questionCount: 3,
@@ -483,7 +483,7 @@ describe('部屋が終わったとき（#97・F17）', () => {
     act(() => server.latest.closeFromServer(CLOSE_CODES.room_ended));
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('この部屋は終わりました');
-    // 寿命（S5）でも同じ code で終わるので、誰が終えたかは言わない
+    // 寿命でも同じ code で終わるので、誰が終えたかは言わない
     expect(screen.getByText(/最終ランキングの発表の前に、部屋が終わりました/)).toBeInTheDocument();
     expect(screen.queryByText(/ホストが/)).toBeNull();
     expect(screen.queryByText('今年の社内ランチで一番人気の店は？')).toBeNull();
@@ -576,7 +576,7 @@ describe('画面の移動と接続', () => {
   );
 });
 
-describe('効果音（F18）', () => {
+describe('効果音', () => {
   it('名前の入力には切り替えを出さず、入室したら出す。出題が届くと出題の音を鳴らす', async () => {
     const { server, sound } = await openPlayerPage();
 

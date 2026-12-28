@@ -4,10 +4,8 @@ import { hostSessionQueryOptions } from '@/api/host-session';
 import { LandingPage } from '@/features/landing/LandingPage';
 import { pageTitle } from '@/lib/page-title';
 
-/**
- * 入口（#294）。ログインせずに開ける。セッションは、ログインのボタンと「問題セットへ」を出し分けるためだけに読む。
- * 読めなくても入口は出したいので、エラーの画面にせず、ログインしていないとして扱う。ログイン済みでも /admin へは移さない
- */
+/** 入口。ログインせずに開ける。セッションは、ログインのボタンと「問題セットへ」を出し分けるためだけに読む */
+// 読めなくても入口は出したいので、エラーの画面にせず、ログインしていないとして扱う
 export const Route = createFileRoute('/')({
   head: () => pageTitle('はじめに'),
   loader: async ({ context }) => {

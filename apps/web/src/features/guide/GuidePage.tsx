@@ -5,13 +5,10 @@ import { buttonVariants } from '@/components/ui/button';
 
 import { GUIDE_VIEWPORTS, hostSteps, playerSteps, type GuideStep } from './guide-steps';
 
-/**
- * 画像の URL（キーは './images/<名前>.png'）。ビルドでは同じオリジンのハッシュ付きの URL になる。
- * assetsInlineLimit: 0 なので data: にはならず、CSP の default-src 'self' を通る（ADR 0004）。
- * glob をソースにそのまま書き、型引数は付けずに as で型を付ける。vitest 5 の fsModuleCache は、glob の呼び出しの文字がある
- * ファイルだけをキャッシュから外す（test/story-files.ts）。new URL の形でも Vite は glob に変えるが、その文字がないので、
- * 画像を足しても前の一覧が残り、src が undefined になった（vitest 5.0.5、2026-11-12）
- */
+/** 画像の URL（キーは './images/<名前>.png'）。ビルドでは、同じオリジンのハッシュ付きの URL になる */
+// assetsInlineLimit: 0 なので data: にはならず、CSP の default-src 'self' を通る。
+// new URL の形にも、型引数を付けた glob<型>( の形にもしない。vitest の fsModuleCache が前の一覧を残し、
+// 画像を足しても src が undefined になる（理由は test/story-files.ts と同じ）
 const imageUrls = import.meta.glob('./images/*.png', { eager: true, query: '?url', import: 'default' }) as Record<
   string,
   string
@@ -21,10 +18,7 @@ function imageUrl(image: GuideStep['image']): string | undefined {
   return imageUrls[`./images/${image}.png`];
 }
 
-/**
- * 使い方のページ（#285）。ホストと回答者の流れを、画面の画像と一緒に順に見せる。
- * 中身はビルドの時に決まる値だけで、API を読まない。ログインせずに開ける
- */
+/** 使い方のページ。ホストと回答者の流れを、画面の画像と一緒に順に見せる。API を読まず、ログインせずに開ける */
 export function GuidePage() {
   return (
     <main className="mx-auto max-w-3xl px-5 py-16">
