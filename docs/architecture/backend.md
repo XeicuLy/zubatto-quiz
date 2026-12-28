@@ -117,30 +117,57 @@ flowchart TB
 
 ## 進行の操作
 
-- 進行の操作は、ホストの役割の接続からだけ受け付ける。`webSocketMessage` は `isHostCommand` とアタッチメントの役割を確かめ、回答者の接続には `not_host` を返す。`handleHostCommand`（`room/handlers/host-commands.ts`）はそのあとに動く
-- 進行の順番は、protocol の `room-flow.ts` にある純粋な関数 `transition` が決め、表でテストしている。ホストの画面の `canSend(room, command)` はそれを包んでいるので、ボタンが押せるのは、DO がその操作を受け付けるときとちょうど同じになる。段階や `questionIndex` が合わない操作には `invalid_state` を返す
-- 進行の表は `fixtures/room-flow.json` にあり、TS のテストはそれを読んで回す。進行の順番は `ws.schema.json` に入らないので、Go で書き直すときも同じ JSON を読み、表を二重に持たない。どの行も `questionCount` をはっきり書き、`expected` には関数の戻り値をまるごと書く。JSON の段階や操作は文字列に広がるので、テストは protocol のスキーマで parse してから使い、打ち間違えた段階や操作はここで落ちる。protocol のスキーマは前方互換のために知らないキーを捨てるので、余計なキーは parse の前後を比べるテストで見つける。fixture のためにスキーマを strict にはしない
-- 締切のあとの進み方は、① `revealed` → ② `fastest` →（③ `standings`）→ 次の `showQuestion`、最後の問題のあとは `showFinalRanking` だけ。`canShowStandings` は最後の2問で ③ を断るので、2問以下の部屋では ③ は出ない
-- `retryQuestion` は締切の前（`question`/`accepting`）だけ使える。その問題の `answers` を消し、`question` へ戻して `questionShown` を送り直す。`endRoom` はどの段階からでも使え、未確認の接続も含めたすべての接続を 4410 `room_ended` で閉じる。[寿命](#部屋の寿命と片づけ)で終わるときも同じ処理を通る
-- `applyHostCommand` は、状態を読み、`transition` を呼び、`room`（とやり直しの `DELETE`）を1つの `transactionSync` で書いてから配る。`questions.correct_index` は自分では読まず（S2）、D1 にも `fetch` にも触れない（P1）。`questionShown` には選択肢を入れず、`answeringStarted` で足す。①②③と最終結果は、コミットのあとに `sendResults` を呼んで送る
+クイズは、ホストがボタンを押すたびに1段ずつ進む。
+
+```mermaid
+stateDiagram-v2
+  direction TB
+  state "待機中" as lobby
+  state "出題（問題文だけ）" as question
+  state "受付中（選択肢が出る）" as accepting
+  state "① 正解発表" as revealed
+  state "② 最速の人" as fastest
+  state "③ 途中経過" as standings
+  state "最終ランキング" as final
+  [*] --> lobby
+  lobby --> question
+  question --> accepting
+  accepting --> revealed: 締切
+  revealed --> fastest
+  fastest --> standings
+  fastest --> question: 次の問題
+  standings --> question: 次の問題
+  fastest --> final: 最後の問題
+```
+
+- ③ は、ホストが出したいときだけ出す。最後の2問では、結果を最後まで楽しめるように ③ を出せない
+- 締切の前なら、同じ問題を出し直せる。部屋は、どの段階からでも終えられる
+- 順番に合わない操作は断る。順番は protocol の `room-flow.ts` に1つだけあり、ホストの画面も同じ関数でボタンを出し分ける
+
+操作を受けて状態を書き、全員に配るのは `room/handlers/host-commands.ts`。
 
 ## 締切と採点
 
-- 締切の採点（`room/handlers/close-question.ts`）: `closeAnswering` で、段階を `revealed` へ進めるのと同じ `transactionSync` の中で `scoreQuestion` が動く。`correct_index` を読み、各回答を `scoreAnswer` と `quickBonusPoints` で採点し、`question_scores` に `points` と `bonus_points` を書く（部屋のスキーマの v3、`CHECK (bonus_points BETWEEN 0 AND points)`。回答した人の行だけを書き、行がなければ0点）。最後に `questions.closed_at` を書く。`closed_at` がすでにある問題は飛ばす
-- `initialize` のほかで `correct_index` に触れるのは、`scoreQuestion` と `results.ts` だけ。選択肢のコメント（`questions.choice_comments`、部屋のスキーマの v4）も正解の手がかりになるので同じ扱いにし、`initialize` のほかでは `readQuestionOutcome` だけが読む。締切の前に配るものを作る `readQuestionRow` の SELECT には足さない
-- `room.deadline_at`（部屋のスキーマの v2）は、受け付け中で部屋が終わっていない間だけ `now + limit_ms` を持つ。alarm の `closeAnsweringIfDue` は、同じ `applyHostCommand` を通して `closeAnswering` を送る。そのため、alarm がもう一度動いても締切が見つからず、何もしない
-- alarm は1分ほど遅れることがある。そのため `handleHostCommand` は、どの操作を当てる前にも `closeAnsweringIfDue` を呼ぶ。そうしないと、締切を過ぎた `retryQuestion` が確定した回答を消してしまう。`handleAnswer` も同じ理由で、受け付け中かを確かめる前に呼ぶ。こうすると、締切を過ぎた回答は、alarm が動く前でも `not_accepting` になる
+締め切るのは、ホストがボタンを押したときか、制限時間が過ぎたとき。どちらも同じ処理を通り、採点して得点を保存する。
+
+- **時間切れは、DO のアラーム（決めた時刻に DO を起こす仕組み）で締め切る。** アラームは1分ほど遅れることがある。そこで、回答や進行の操作が届いたときにも、先に締切を過ぎていないかを確かめる
+- **締切と採点は、まとめて保存する。** 途中で障害が起きても、「締め切ったのに得点がない」問題は残らない
+- **正解は、締切まで部屋の DO の外に出さない。** 正解を読むのは、採点（`room/handlers/close-question.ts`）と、結果を作る `room/results.ts` だけ
+
+点数の決め方は[採点の関数](#採点の関数)にある。
 
 ## 結果と送り直し
 
-- 結果（`room/results.ts`）は保存しない。`readQuestionOutcome` が、締め切った問題の結果を `question_scores` と `answers` から決まった数のクエリで組み立て直し（P4）、純粋な関数 `revealedFor`/`myResultsFor`/`fastestFor`/`standingsFor`/`finalRankingFor` が scoring の関数を使って protocol のメッセージにする
-- ① はホストに `revealed` を送り、回答者にはそれぞれ自分の `myResult` だけを送る。`myResult` の `bonusPoints` は `question_scores` から読み、計算し直さない（画面の `QuestionResult` は `bg-choice-4` のバッジで出す）。②③と `finalRanking` は全員に送る。送り直しも同じ関数を呼ぶ
-- 選択肢のコメント（F20）は、投影にだけ出すので `revealed` の `choiceComments` にだけ載せ、`myResult`・②・③ には足さない。こうして見張る場所を `revealedFor` の1か所にする。コメントのない問題と、v4 の前に作った部屋（列が NULL）は空の配列にする。部屋は作ったときの写しなので、あとで直したコメントは開いている部屋に入らない
-- 送り直し（`room/resend.ts`）: `joined`/`resumed`/`hostReady` のあとで、`resendCurrentPhase` がその接続にだけ、今の問題の流れを最初から `QUESTION_FLOW` の順に、今の段階まで送る。`questionShown`、`answeringStarted`（`remainingMs` は `max(0, deadline_at - now)`、締切のあとは0）、①（ホストには `revealed`、回答者には自分の `myResult`）、②、③ の順。クライアントのストアは別の `questionId` のメッセージを捨てるので、`questionShown` を先に送る必要がある
-- 受け付け中なら、ホストには `answerProgress` も送り、すでに回答した回答者には `answerAccepted` も送る。`final` では `finalRanking` だけを送り、`lobby` では何も送らない。`results.ts` に届くのは締切のあとだけなので、送り直しが `correctIndex` を早く運ぶことはない（S2）。そこにある `questionShownOf`/`answeringStartedOf`/`answerProgressOf` は、`host-commands.ts` と `answer.ts` が配るときにも使う
-- 前の順位（`rankUp`、一番順位を上げた人、③ の `rankChange` に使う）には、`joined_at` が前の問題の `closed_at` 以前の参加者だけを入れる。そのため、あとから入った人が順位を上げた人に数えられることはない。1問目には前の順位がない
-- ③ の各行の `rankChange` は、scoring の `rankChanges` が前と今の順位の数字を比べて決める（上がった幅・変わらない・下がった・途中参加で、下がった幅は持たない。1問目は全員 `null`）。どの印を出すかまでサーバーが決めるので、画面は順位を数えない。`rankUp` と一番順位を上げた人は、そこから上がった幅だけを取る `rankUps` を使うので、矢印は上がったときだけになる
-- 順位に関わる情報（`position: hidden`、`fastest.ranksHidden`）は、`canShowStandings` が false のときにちょうど伏せる。そのため、2問以下の部屋では、どの問題でも伏せる
+保存するのは、問題ごとの得点だけ。順位や最速の人は保存せず、配るたびに得点と回答から作り直す。だから、DO が休止や再起動をしても、同じ結果になる。
+
+| 段階                 | ホスト（投影）へ           | 回答者へ                         |
+| -------------------- | -------------------------- | -------------------------------- |
+| ① 正解発表           | 正解・選んだ人数・コメント | 自分の正誤と得点（本人の分だけ） |
+| ②・③・最終ランキング | 全員に同じもの             | 全員に同じもの                   |
+
+つなぎ直した端末には、今の問題のメッセージを、出題から今の段階まで順に送り直す。ふだんと同じメッセージなので、端末は特別な処理なしで今の画面に戻れる。
+
+結果を作るのは `room/results.ts`、送り直しは `room/resend.ts` にある。
 
 ## 回答者の参加とつなぎ直し
 
@@ -167,17 +194,24 @@ sequenceDiagram
 
 ## 部屋の寿命と片づけ
 
-期間は要件 S5 にあり、値は `room/lifetime.ts` だけに書く。時刻は `room.created_at` と `room.ended_at` から毎回計算するので、列は足していない。
+部屋の URL を知っている人は誰でも参加できるので、部屋をいつまでも残さない。ホストが終え忘れても自動で終わり、名前や回答もそのあとで消える。
 
-- 終わらせていない部屋は、作ってから3日（`ROOM_LIFETIME_MS`）で終わる。`endRoomIfExpired`（`room/handlers/host-commands.ts`）が、ホストの `endRoom` と同じ `applyHostCommand` を通すので、全員が 4410 `room_ended` で閉じる。終わらない部屋の ID は、いつまでも使える参加の鍵（S3）になるので、寿命を設ける。長さは、前日や週末の前に部屋を作って URL を配っても、本番の最中に切れないように決めた
-- 終わった部屋は、終わってから7日（`ENDED_ROOM_RETENTION_MS`）で片づける。`purgeRoom` が、残っている未確認の接続を 4404 で閉じ、`ctx.storage.deleteAll()` で SQLite の中身と alarm の予定をすべて消す（`compatibility_date` が 2026-02-24 以降なら alarm も消える。2026-12-25 に確かめた）
-- `deleteAll()` は表ごと消すので、続けて `migrate` を流して空の表を作り直す。流さないと、メモリに残った DO への次の要求が「表がない」で落ちる。間に別の要求が入らないよう、2つを `blockConcurrencyWhile` で包む
-- 片づいた部屋は、`initialize` の済んでいない部屋と同じに見える。つなぐと 4404 `room_not_found` で閉じ、`summary` は `null` を返すので、次に一覧を開いたときに D1 の行も消える（ADR 0018）。片づくまでの7日は、遊んだ人の `resume` に `room_ended` を返せる
-- alarm は遅れることがあるので、`fetch` は接続を受け付ける前に、`webSocketMessage` はメッセージを処理する前に、`endRoomIfExpired` を呼ぶ。寿命を過ぎた部屋では、開いたままの接続からの操作・回答・`join` も通らない。`summary` は書かずに、寿命を過ぎた部屋も `null` にする
-- `join` と `resume` は、`hashToken` の await のあとには寿命を確かめ直さない。期限の前に届いたメッセージを受けただけで、直後の alarm か次のメッセージで部屋が終わり、その接続も閉じるため
-- `alarm()` は、部屋の行がなければ何もしない。片づけたあとにもう一度動いても落ちない
-- コンストラクタは、部屋の行があるのに `getAlarm()` が `null` なら、予定し直す。寿命の仕組みより前に作った部屋と、alarm の再試行が尽きた部屋を、次に起きたときに拾うため。誰も起こさない古い部屋は残る（[脅威モデル](../security/threat-model.md#寿命の仕組みより前に作った部屋のデータが残ること)）
-- `runDurableObjectAlarm` と `evictDurableObject` を使うテストは `room/lifetime.test.ts` にある
+```mermaid
+stateDiagram-v2
+  direction TB
+  state "開いている部屋" as open
+  state "終わった部屋" as ended
+  state "ない部屋と同じ" as purged
+  [*] --> open
+  open --> ended: ホストが終える、または期限が来る
+  ended --> purged: しばらくたつ
+```
+
+- 終わると、全員の接続を閉じる。片づけると、部屋の DO のデータをすべて消す
+- どちらも、DO のアラームで動く。部屋を終える期限だけは、アラームが遅れたときのために、接続やメッセージが届いたときにも確かめる
+- DO のアラームは1つしか予定できない。だから `room/alarm.ts` が、回答の締切なども含めて、一番早い時刻を選び直す
+
+日数は `room/lifetime.ts` だけに書いてある。
 
 ## 同時に起きる処理の約束
 
@@ -256,13 +290,19 @@ sequenceDiagram
 
 ## 部屋の DO の SQLite
 
-`apps/api/src/room` では drizzle を使わず、`ctx.storage.sql` をそのまま使う。こうして `join` の確かめと行の追加を同期のままにする。
+部屋の DO は、それぞれ小さなデータベース（SQLite）を持つ。表の形は `room/schema.ts` にある。
 
-- `schema.ts` の `ROOM_MIGRATIONS` に、版ごとに1つの SQL の文字列を置く。コンストラクタが `blockConcurrencyWhile` の中で `migrate` を動かし、各版とその `schema_migrations` の行を1つの `transactionSync` で当てる。デプロイした版は直さず、新しい版を後ろに足す
-- DO の SQLite は `PRAGMA user_version` に対応していない（2026-10-12 に確かめた）。そのため版は `schema_migrations` に持つ
-- テーブルは `STRICT` にする。`participants.join_order` は rowid の別名で、採点の `joinOrder` になる。参加で書くのは `participants` の行だけ（ADR 0004 の DD7）で、合計の得点は `sum(question_scores.points)`。`questions.closed_at` は締切の採点が済んだ問題の印で、alarm がもう一度動いてもその問題は飛ばす（A3）
-- 値は `?` で渡す。数も含めて、文字列に埋め込まない
-- `attachment.ts` に `Attachment`（`host` / `player` / `null` = 未確認）と、`getAttachment`・`setAttachment` を置く
+| 表                | 入っているもの               |
+| ----------------- | ---------------------------- |
+| `room`            | 持ち主・今の段階・締切の時刻 |
+| `questions`       | D1 から写した問題と正解      |
+| `participants`    | 回答者の名前と秘密のハッシュ |
+| `answers`         | 回答（1人1問1回）            |
+| `question_scores` | 締切で確定した得点           |
+
+- **表を変えるときは、`ROOM_MIGRATIONS` の後ろに新しいバージョンを足す。** デプロイ済みのバージョンの SQL は直さない。部屋の DO は、起きたときに足りないバージョンだけを当てる
+- **値は `?` で渡す。** SQL の文字列に埋め込まない
+- D1 と違い、drizzle は使わない。待たずに（`await` なしで）読み書きできるので、[同時に起きる処理の約束](#同時に起きる処理の約束)を守りやすい
 
 ## 採点の関数
 
