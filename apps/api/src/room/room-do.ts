@@ -162,6 +162,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     this.#refuseHostUntil = Date.now() + REFUSE_REMOVED_HOST_MS;
     for (const ws of this.ctx.getWebSockets()) {
       if (getAttachment(ws)?.role === 'host') {
+        // まだ何も送っていない端末には、閉じたことが数十秒遅れて届くことがある（https://github.com/cloudflare/workerd/issues/7566）。
+        // 届いた操作はすぐに捨てるので、遅れるのは表示だけ
         ws.close(CLOSE_CODES.room_not_found, 'room_not_found');
       }
     }

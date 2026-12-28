@@ -5,7 +5,7 @@ import { account, session } from '@/db/schema';
 
 import { EMPTIED_ACCOUNT_FIELDS, EMPTIED_SESSION_FIELDS, hostUserFromGithub, syntheticEmail } from './host-data-policy';
 
-describe('合成の email（ADR 0016 の E1）', () => {
+describe('合成の email', () => {
   it('GitHub の ID から、届かない .invalid の宛先を作る', () => {
     expect(syntheticEmail('12345')).toBe('12345@users.zubakui.invalid');
   });

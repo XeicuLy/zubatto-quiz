@@ -5,7 +5,7 @@ import { lookupGithubUser } from './lookup-user';
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('lookupGithubUser（ADR 0013）', () => {
+describe('lookupGithubUser', () => {
   it('User なら、数値の ID を文字列にして返す', async () => {
     stubGithubUsers({ octocat: { id: 583231 } });
 
@@ -32,7 +32,7 @@ describe('lookupGithubUser（ADR 0013）', () => {
   });
 
   it.each([301, 302, 307, 308])(
-    'GitHub が %i でリダイレクトしても、転送先へ要求を出さず不調として返す（所見 A12）',
+    'GitHub が %i でリダイレクトしても、転送先へ要求を出さず不調として返す',
     async (status) => {
       // redirect: 'manual' なので、fetch は 3xx の応答をそのまま返す。'follow' なら、ここで転送先への2回目の要求が出る
       const github = stubGithub((request) =>

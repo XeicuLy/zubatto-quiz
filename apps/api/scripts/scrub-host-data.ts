@@ -1,17 +1,11 @@
 /**
- * #345 より前のログインが残したホストの行を、ログインと同じ保存の規則（host-data-policy.ts）にそろえる SQL（ADR 0016 の W1）。
- *
- * - 手で1回流すためのもので、デプロイするルートからは使わない。package.json の host-data:check・host-data:scrub が
- *   scrub-host-data-cli.ts で SQL を出し、wrangler d1 execute に渡す（docs/runbooks/host-data.md）
- * - 確かめの SELECT と書き換えの UPDATE は、同じ「規則と違う」の条件から作る。数えた行と書き換える行がずれない
- * - どの UPDATE も、規則と違う行だけを書き換える。2回目は1行も書き換えず、結果が変わらない
- * - user.name は書き換えない。規則では GitHub の login だが、D1 に login が無く、SQL では作り直せない（手順書で1人ずつ直す）
- * - wrangler d1 execute には値を bind できないので、値は SQL の文字列に書く。書くのはこのファイルの定数と
- *   host-data-policy.ts の値だけで、D1 の中身や引数からは何も入れない
- *
- * node で直接動かす（scrub-host-data-cli.ts）ので、import は @/ ではなく相対パスに .ts を付けて書く。
- * schema/index.ts は拡張子の無い re-export なので、node では読めず、auth.ts を直接読む
+ * 個人情報を保存していたころのホストの行を、今のログインと同じ規則（host-data-policy.ts）にそろえる SQL。
+ * 手で1回流すためのもので、デプロイするルートからは使わない（docs/runbooks/host-data.md）
  */
+// - 確かめの SELECT と書き換えの UPDATE は、同じ「規則と違う」の条件から作るので、数えた行と書き換える行がずれない。2回目は1行も変えない
+// - user.name は書き換えない。規則では GitHub の login だが、D1 に login が無く、SQL では作り直せない
+// - wrangler d1 execute には値を bind できない。SQL の文字列に書くのはコードの定数だけで、D1 の中身や引数からは何も入れない
+// - node で直接動かすので、import は @/ ではなく相対パスに .ts を付ける。schema/index.ts は拡張子の無い re-export なので、auth.ts を直接読む
 import { getTableColumns, getTableName, type Table } from 'drizzle-orm';
 
 import {
@@ -33,15 +27,13 @@ function literal(value: SqlValue) {
 
 const quote = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`;
 
-/**
- * drizzle の表から、SQL に書く表と列の名前を引く。列は drizzle のキー（accessToken）で引き、表の列の名前（access_token）にする。
- * 無いキーは規則の書き間違いなので止める。column は SET に書く名前、qualified は副問い合わせの中でも取り違えない名前
- */
+/** drizzle の表から、SQL に書く表と列の名前を引く。column は SET に書く名前、qualified は副問い合わせの中でも取り違えない名前 */
 function names(table: Table) {
   const columns = getTableColumns(table) as Record<string, { name: string } | undefined>;
   const tableName = quote(getTableName(table));
   const column = (key: string) => {
     const found = columns[key];
+    // 無いキーは規則の書き間違いなので止める
     if (!found) throw new Error(`${getTableName(table)} に ${key} の列が無い`);
     return quote(found.name);
   };
@@ -55,10 +47,7 @@ const sessions = names(session);
 /** ホストの GitHub の account の行の条件。provider_id は Better Auth の github の provider の ID */
 const isGithubAccount = `${accounts.qualified('providerId')} = ${literal('github')}`;
 
-/**
- * user の行の、規則どおりの email。GitHub の account_id に、syntheticEmail と同じ後ろの部分を付ける。
- * syntheticEmail('') は後ろの部分だけになる（中身が `<ID><後ろの部分>` の形なのは、テストで行ごとに照らしている）
- */
+/** user の行の、規則どおりの email。syntheticEmail('') は後ろの部分だけになるので、GitHub の account_id の後ろに付ける */
 const expectedEmail = `((SELECT ${accounts.qualified('accountId')} FROM ${accounts.table} WHERE ${accounts.qualified('userId')} = ${users.qualified('id')} AND ${isGithubAccount}) || ${literal(syntheticEmail(''))})`;
 
 /** hostUserFromGithub の値のうち、GitHub のプロフィールに頼らない列。name（login）と email（ID）は行ごとに違うので、ここでは使わない */

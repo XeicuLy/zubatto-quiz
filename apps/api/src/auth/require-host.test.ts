@@ -20,7 +20,7 @@ beforeEach(async () => {
 const app = new Hono<HostEnv>().get('/owner', requireHost, (c) => c.json({ ownerId: c.get('ownerId') }));
 const request = (headers?: HeadersInit) => app.request('/owner', { headers }, env);
 
-describe('requireHost（ADR 0003）', () => {
+describe('requireHost', () => {
   it('ログイン Cookie がなければ 401 を返し、次へ進まない', async () => {
     const response = await request();
 
@@ -42,11 +42,11 @@ describe('requireHost（ADR 0003）', () => {
     const response = await request(headers);
 
     expect(response.status).toBe(200);
-    // GitHub のユーザー ID（1001）ではなく、Better Auth の user.id を使う（ADR 0003 の I1）
+    // GitHub のユーザー ID（1001）ではなく、Better Auth の user.id を使う
     expect(await response.json()).toEqual({ ownerId: 'alice' });
   });
 
-  describe('許可リストの確かめ直し（ADR 0013）', () => {
+  describe('許可リストの確かめ直し', () => {
     /** alice を許可リストに入れてログインし、その Cookie を返す */
     async function loginAlice() {
       await insertGithubUser(db, { userId: 'alice', githubUserId: '1001' });

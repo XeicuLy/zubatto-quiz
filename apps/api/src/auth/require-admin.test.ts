@@ -17,7 +17,7 @@ const app = new Hono<HostEnv>().get('/admin', requireHost, requireAdmin, (c) => 
 const request = (headers?: HeadersInit) => app.request('/admin', { headers }, env);
 const requestAs = async (userId: string) => request(await loginAs(userId));
 
-describe('requireAdmin（ADR 0013）', () => {
+describe('requireAdmin', () => {
   it('ログインしていなければ、requireHost が 401 を返す', async () => {
     const response = await request();
 
