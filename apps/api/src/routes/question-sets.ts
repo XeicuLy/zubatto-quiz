@@ -21,20 +21,12 @@ import {
 
 import { jsonBody, notFound } from './common';
 
-/** 本文を questionSetSchema で確かめる（F4・F9） */
 const questionSetBody = jsonBody(questionSetSchema);
 
-/**
- * 問題セットを管理する HTTP API（F4・F7）。要求と応答の形は protocol の http/question-sets.ts にある。
- *
- * D1 にはリポジトリ層だけを通して触り、ownerId は requireHost が決めた値だけを渡す（S1・ADR 0002）。
- * :id が他人のセットでも、リポジトリ層は「ない」と答えるので、ここでは持ち主を確かめない。
- *
- * csrf() は別のオリジンからのフォームの形の要求を断る（ADR 0003）。ヘッダーを見るだけで決まるので、
- * D1 のセッションを読む requireHost より前に置く。Content-Type のない要求（本文のない DELETE）も text/plain として扱い、
- * Origin か Sec-Fetch-Site が同じオリジンを示さなければ断る
- */
+/** 問題セットを管理する HTTP API。要求と応答の形は protocol の http/question-sets.ts にある */
 export const questionSetRoutes = new Hono<HostEnv>()
+  // csrf() は、別のオリジンからのフォームの形の要求を断る。ヘッダーを見るだけで決まるので、D1 のセッションを読む requireHost より前に置く。
+  // Content-Type のない要求（本文のない DELETE）もフォームとして扱い、Origin か Sec-Fetch-Site が同じオリジンを示さなければ断る
   .use(csrf(), requireHost, throttleHostWrites)
   .get('/', async (c) => {
     const sets = await listQuestionSets(createDb(c.env.DB), { ownerId: c.get('ownerId') });
@@ -47,13 +39,14 @@ export const questionSetRoutes = new Hono<HostEnv>()
       ownerId: c.get('ownerId'),
       input: c.req.valid('json'),
     });
-    // 持てる数の上限に達している（所見 A6）。消せば作れるので、要求の誤り（400）ではなく、今の状態とぶつかった 409 にする
+    // 持てる数の上限に達している。消せば作れるので、要求の誤り（400）ではなく、今の状態とぶつかった 409 にする
     if (!created) {
       return c.json({ error: 'limit_reached' } satisfies HttpError, 409);
     }
     return c.json({ id: created.id } satisfies CreateQuestionSetResponse, 201);
   })
   .get('/:id', async (c) => {
+    // 他人のセットにも、リポジトリ層は「ない」と答える。そのため、どのルートも持ち主を確かめずに 404 にするだけでよい
     const set = await getQuestionSet(createDb(c.env.DB), { ownerId: c.get('ownerId'), setId: c.req.param('id') });
     if (!set) {
       return c.json(notFound, 404);

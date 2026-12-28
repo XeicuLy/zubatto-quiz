@@ -60,20 +60,27 @@ DO を呼ぶ前と D1 に書く前に、短い時間に多すぎる要求を API
 
 ## 問題セットと部屋を作る
 
-- 問題セットは D1 に置き、`owner_id` で持ち主ごとに分ける（[ADR 0002](../adr/0002-question-set-storage-and-room-handoff.md)）。D1 を読み書きする層は、どれも `owner_id` を必須の引数に取る
-- 部屋を作るときに問題セット全体を D1 から1回だけ読み、1つのトランザクションで部屋の DO の SQLite へ書く。遊んでいる間、部屋は D1 を二度と読まない。正解は締切まで DO の外に出さない（S2）
-- `apps/api/src/routes/question-sets.ts` の HTTP API は、リポジトリが返す `undefined`/`false` を 404 にするだけにしている。そのため、ほかのホストの問題セットも、ない問題セットと同じに見える。エラーは protocol の `httpErrorSchema` の `{ error: code }` で返す。共通の `jsonBody`（スキーマに合わなければ 400）と `notFound` は `routes/common.ts` にある
-- 1人のホストが持てる問題セットは、protocol の `MAX_QUESTION_SETS_PER_HOST`（50）個まで（所見 A6）。1つは最大でおよそ 256 KiB（本文の上限）なので、1人で D1 の 500 MB を埋められない。`createQuestionSet` は、セットと問題を入れる `db.batch` の最後に「いま入れたセットで上限を超えたら、そのセットを消す」文（`RETURNING id`）を置く。問題は外部キーの `ON DELETE cascade` で一緒に消える。D1 は batch を順に1つずつ1つのトランザクションで流すので、数えるのと作るのの間に同じホストの別の要求は入らない。数えてから INSERT する2つの文に分けると、同時の要求がどちらも「まだ空いている」と数えて上限を超える。drizzle の `insert().select()`（`INSERT … SELECT … WHERE count < 上限`）は全列を選ぶ必要があり、D1 の batch は生の SQL（`db.run`）を受け付けないので、この形にした。上限でも batch は成功し、最後の文が行を返したら `null` にする。断ったかを batch の外で数え直して決めると、その間に別のタブで消されたときに、上限で断ったのを別の失敗と取り違える（#447 のレビュー）。ルートは `null` を 409 `limit_reached` にする。画面は `describeApiError` の `limitReached` で、ほかの 409 と文を分ける。更新（PUT）は数を増やさないので、上限でも断らない
-- `getQuestionSet` は各問題の D1 の `id` も返し、部屋はそれを `questionId` として持つ。`GET /api/question-sets/:id` は、`QuestionSetDetail` に合わせてそれを取り除いて返す
-- 選択肢のコメント（F20）は、問題の `choiceComments` に `choices` と同じ並びの配列で持つ（省ける）。選択肢を `{ text, comment }` の形にしないのは、受付開始のメッセージ・D1 の CHECK・Go 版の契約を変えずに足すため。長さは名前と同じく、前後の空白を除いてからコードポイントで数え（`.max()` は UTF-16 で数えるので使わない）、改行などの制御文字は拒む。全部が空文字のコメントは、`insertQuestions` が省いたときと同じ NULL にそろえ、`getQuestionSet` は NULL の欄を省いて返す。列を足すときは、`getQuestionSet` の `columns` と `insertQuestions` の両方に足す。片方だけだと、その列は黙って消える
-- `POST /api/rooms`（`routes/rooms.ts`）は、`getQuestionSet` で問題セットを読み、`newUniqueId()` で DO を作り（S3。`idFromName` は使わない）、`initialize` の RPC を呼ぶ。この RPC は2回目の呼び出しを断り、部屋の行と問題を1つの `transactionSync` で書く。応答は `roomId`（`id.toString()` の16進64文字）と `joinUrl`（`BETTER_AUTH_URL` + `/r/:roomId`）を返す
-- 作った部屋は、`initialize` が済んだあとに D1 の `rooms` に持ち主の行として入れる（`rooms/repository.ts` の `addRoom`、[ADR 0018](../adr/0018-list-open-rooms-in-d1.md)）。順が逆だと、`initialize` が失敗したときに、一覧が初期化されていない ID へ RPC を送り、空の DO を作ってしまう。行が持つのは部屋の ID・`owner_id`・作った時刻だけで、題名・段階・参加者・終わったかは写さない（部屋の正本は DO）
-- `GET /api/rooms` は、自分の行を作った新しい順に `MAX_ROOMS_PER_HOST`（20）行まで読み、行ごとに部屋の DO の `summary(ownerId)` を `Promise.allSettled` で並べて呼ぶ。`summary` は、部屋が無い・持ち主が違う・終えた部屋で `null` を返し（D1 で絞ったうえで、DO でも持ち主を確かめる。S1）、ほかは `hostReady` と同じ部屋の要約と参加者の数を返す。`null` の行は、その場で `owner_id` 付きで D1 から消す（`deleteRooms`）。RPC が失敗した行は、消さずにその回だけ省く。行ごとに DO の要求を1回使うので、上限を設ける前に作った行が多く残っていても20行で止める（ADR 0017 の枠）。処理は `rooms/open-rooms.ts` にあり、部屋を作るときの片づけ（下）と同じ `askRooms` を使う
-- 1人のホストが同時に持てる（終えていない）部屋は、protocol の `MAX_ROOMS_PER_HOST`（20）部屋まで（所見 A6、[ADR 0018](../adr/0018-list-open-rooms-in-d1.md)）。一覧が尋ねる行の数と同じ値にし、断られたホストが、終える部屋を必ず一覧で見つけられるようにする。守りは2段に分ける
-  - `initialize` の前に `isRoomLimitReached` で行を数え、上限なら DO を作らずに 409 `limit_reached` を返す。先に確かめないと、断るたびに DO が1つできる。終えた部屋の行は一覧を開くまで残っているので、上限のときだけ `sweepEndedRooms` で片づけてから数え直す。片づけは、一覧と違って20行で止めず、古い行も見る。上限を設ける前に作った行が残っていると、空きがあるのに断ってしまうため。尋ねられなかった部屋は、開いているものとして数える
-  - `initialize` のあと、`addRoom` が行を入れる `db.batch` の最後の文で数え、超えていればいま入れた行を消して `false` を返す（問題セットの `createQuestionSet` と同じ形）。上の確かめだけでは、同時の要求がどれも「まだ空いている」と数えて通る。ここでの数にも終えた部屋の行が入るので、`false` なら `sweepEndedRooms` で片づけてから、もう一度だけ入れる。それでも断ったら、できた部屋を DO の `discard(ownerId)` ですぐに消す（中身は[寿命](#部屋の寿命と片づけ)の `purgeRoom`）。D1 に行が無いので、あとから一覧では見つけられない
-  - 行を先に入れて枠を取る形にはしない。`initialize` の前に一覧が読まれると、`summary` が `null` を返して行が消え、数えられない部屋ができる
-- cookie で認証して状態を変えるルートは `.use(csrf(), requireHost)` を使う。`csrf()` を先に置くのは、セッションを読む前に断るため。`csrf()` は `Content-Type` のないリクエスト（本文のない `DELETE`）を `text/plain` として扱うので、テストではブラウザと同じく `Origin` と `Sec-Fetch-Site: same-origin` を送る。`csrf()` が見るのはフォームの形の本文だけで、JSON の書き込みの Origin は、その前の全体の守りが確かめる（[HTTP の守り](#http-の守り)）
+ホストが作った問題セットは D1 に、遊んでいる部屋の状態は部屋の DO に置く。部屋を作るときに問題セットをまるごと写し、そのあと部屋は D1 を読まない。だから、D1 が遅くても進行は止まらず、元の問題セットを編集しても、開いている部屋の問題は変わらない（[ADR 0002](../adr/0002-question-set-storage-and-room-handoff.md)）。
+
+```mermaid
+sequenceDiagram
+  participant H as ホストの画面
+  participant W as API の Worker
+  participant D as D1
+  participant R as 部屋の DO
+  H->>W: 部屋を作る
+  W->>D: 自分の問題セットを読む
+  W->>R: 問題セットを写す
+  W->>D: 「この部屋はこのホストのもの」と残す
+  W-->>H: 部屋の ID と参加用の URL
+```
+
+- **自分のものだけが見える。** D1 を読み書きする関数は、どれも持ち主の ID を必ず受け取る。ほかのホストの問題セットは、ないものと同じ 404 になる
+- **部屋の状態は D1 に写さない。** 2か所に置くと食い違うため。部屋の一覧は、行ごとに部屋の DO へ今の状態を尋ね、終えた部屋の行をそこで片づける（[ADR 0018](../adr/0018-list-open-rooms-in-d1.md)）
+- **持てる数に上限がある。** 問題セットも部屋も、上限を超える作成は 409 で断る。同時に作っても超えない
+- **状態を変えるルートは、`csrf()`、`requireHost` の順に通す。** 別のオリジンからの要求を、D1 を読む前に断る
+
+入口は `routes/question-sets.ts` と `routes/rooms.ts`、D1 の読み書きは `question-sets/repository.ts` と `rooms/repository.ts`、部屋の一覧と片づけは `rooms/open-rooms.ts` にある。
 
 ## ホストの認証
 
