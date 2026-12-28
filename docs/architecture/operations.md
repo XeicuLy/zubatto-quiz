@@ -102,15 +102,15 @@ flowchart TB
 
 依存のバージョンはすべて固定し、更新は PR で受け取る。自動ではマージしない。
 
-| 対象                                 | 固定している所                     | 更新                           |
-| ------------------------------------ | ---------------------------------- | ------------------------------ |
-| npm のパッケージ                     | `package.json` と `pnpm-lock.yaml` | Dependabot が週に1回 PR にする |
-| workflow が使う action               | `uses:` と `actions.lock`          | 同じ                           |
-| node や pnpm などの道具と、mise 本体 | `.mise.toml` と workflow           | Renovate が週に1回 PR にする   |
-| MCP のサーバー                       | `.mcp.json`                        | 手で上げる                     |
+| 対象                                                    | 固定している所                     | 更新                           |
+| ------------------------------------------------------- | ---------------------------------- | ------------------------------ |
+| npm のパッケージ                                        | `package.json` と `pnpm-lock.yaml` | Dependabot が週に1回 PR にする |
+| workflow が使う action                                  | `uses:` と `actions.lock`          | 同じ                           |
+| node や pnpm などの道具と、mise 本体、`gh-actions-lock` | `.mise.toml` と workflow           | Renovate が週に1回 PR にする   |
+| MCP のサーバー                                          | `.mcp.json`                        | 手で上げる                     |
 
 - **公開から数日待って入れる。** 乗っ取られたパッケージは、たいてい数日のうちに見つかって消されるため。pnpm にも、公開直後のバージョンを断る仕組みがある。`pnpm-workspace.yaml` で弱めない
-- **同じものを、2つの道具で上げない。** Dependabot は `.mise.toml` と mise 本体を読めないので、そこだけを Renovate に任せる（[ADR 0020](../adr/0020-update-pinned-tools-with-renovate.md)）
+- **同じものを、2つの道具で上げない。** Dependabot が読めないものだけを Renovate に任せる（[ADR 0020](../adr/0020-update-pinned-tools-with-renovate.md)）
 - **よく壊れるものは、別の PR に分ける。** ほかの更新まで一緒に止まらないようにするため（`.github/dependabot.yml`、`.github/renovate.json`）
 
 更新の PR で読むこと、手で上げる手順、落ちたときの直し方は、[dependencies.md](../runbooks/dependencies.md) にある。
