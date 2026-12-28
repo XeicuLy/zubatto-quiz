@@ -2,10 +2,8 @@ import { serverMessageSchema, type ClientMessage, type ServerMessage } from '@zu
 
 import { reconnectDelay, shouldReconnect } from './reconnect';
 
-/**
- * 部屋の WebSocket の端末の側。画面の通信はここにまとめ、ほかの画面のコードは WebSocket を直接さわらない。
- * Go へ置き換えても、ここが protocol のメッセージ仕様だけに頼っていれば、画面は変わらない（ADR 0001）。
- */
+// 部屋の WebSocket の端末の側。画面の通信はここにまとめ、ほかの画面のコードは WebSocket に直接さわらない。
+// ここが protocol のメッセージだけに頼っていれば、サーバーを Go 版に替えても画面は変わらない
 
 export interface RoomSocketEventMap {
   open: Event;
@@ -48,10 +46,7 @@ export interface RoomClient {
 /** 部屋に受け入れられた印。これが届いたら、つなぎ直しの待ち時間を最初に戻す */
 const acceptedTypes: ReadonlySet<ServerMessage['type']> = new Set(['joined', 'resumed', 'hostReady']);
 
-/**
- * 部屋の WebSocket を開き、切れたら間を空けてつなぎ直す（A1・F19）。
- * 部屋の DO は、つなぎ直した端末に今の状態を送り直すので、ここでは状態を持たない
- */
+/** 部屋の WebSocket を開き、切れたら間を空けてつなぎ直す。部屋の状態は持たず、届いたものを onMessage に渡すだけ */
 export function connectRoom(options: RoomClientOptions): RoomClient {
   const createSocket: (url: string) => RoomSocket = options.createSocket ?? ((url) => new WebSocket(url));
   let socket: RoomSocket;
@@ -117,12 +112,11 @@ export function connectRoom(options: RoomClientOptions): RoomClient {
 }
 
 /**
- * 回答者が、つながるたびに最初に送るメッセージを作る（ADR 0004）。
- * 名前を渡すと初めの1回だけ join を送り、それからは秘密で resume を送る。
- * join の返事が届く前に切れても、部屋の DO が join を受け取っていれば resume で戻れる。
- * 受け取っていなければ resume_failed で閉じられるので、画面は名前の入力に戻す。
- * リロードしたときなど、秘密がすでに保存されていれば名前を渡さず、初めから resume を送る
+ * 回答者が、つながるたびに最初に送るメッセージを作る。
+ * 名前を渡すと、初めの1回だけ join を送り、それからは秘密で resume を送る。渡さなければ初めから resume を送る
  */
+// join の返事が届く前に切れても、部屋の DO が join を受け取っていれば resume で戻れる。
+// 受け取っていなければ resume_failed で閉じられるので、画面が名前の入力に戻す
 export function playerHello({ name, token }: { name?: string; token: string }): () => ClientMessage {
   let joinSent = false;
   return () => {
@@ -134,10 +128,7 @@ export function playerHello({ name, token }: { name?: string; token: string }): 
   };
 }
 
-/**
- * 受け取った値を protocol のスキーマで確かめる。形が違えば undefined を返す。
- * z.object は知らない項目を取り除くので、仕様にない項目は画面に届かない
- */
+/** 受け取った値を protocol のスキーマで確かめる。形が違えば undefined を返し、仕様にない項目は取り除く */
 export function decodeServerMessage(data: unknown): ServerMessage | undefined {
   if (typeof data !== 'string') {
     return undefined;

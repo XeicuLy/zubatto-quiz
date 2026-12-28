@@ -21,7 +21,7 @@ export interface AnswerPress {
 }
 
 /**
- * 回答の押下（P2・F10）。押した瞬間の時刻を起点からの経過にして、1回だけ送る。
+ * 回答の押下。押した瞬間の時刻を起点からの経過にして、1回だけ送る。
  * 受付中だけ描く部品の中で呼ぶ。やり直し（retryQuestion）で部品が捨てられると、二度押しの印も消える
  */
 export function useAnswerPress({ questionId, limitMs, startedAt, onAnswer }: AnswerPressOptions): AnswerPress {

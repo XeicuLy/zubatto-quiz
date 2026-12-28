@@ -27,7 +27,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('回答時間の計測（P2）', () => {
+describe('回答時間の計測', () => {
   it('起点から押すまでを、切り捨てた整数のミリ秒で送る', () => {
     const startedAt = performance.now();
     const { result, onAnswer } = renderPress(startedAt);
@@ -60,7 +60,7 @@ describe('回答時間の計測（P2）', () => {
   });
 });
 
-describe('1回だけ送る（F10）', () => {
+describe('1回だけ送る', () => {
   it('同じ描画のうちに2回押されても、1回しか送らない', () => {
     const { result, onAnswer } = renderPress(performance.now());
 

@@ -20,7 +20,7 @@ describe('部屋の WebSocket の URL', () => {
   });
 });
 
-describe('参加用の URL（F1）', () => {
+describe('参加用の URL', () => {
   it.each([
     ['http://localhost:5173/rooms/x/host', `http://localhost:5173/r/${ROOM_ID}`],
     ['https://zubakui.example/rooms/x/host?a=1#b', `https://zubakui.example/r/${ROOM_ID}`],

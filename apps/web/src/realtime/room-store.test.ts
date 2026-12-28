@@ -157,7 +157,7 @@ describe('接続の状態', () => {
   });
 });
 
-describe('つなぎ直しから状態の取り直しまで（A1・F19・ADR 0001）', () => {
+describe('つなぎ直しから状態の取り直しまで', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });

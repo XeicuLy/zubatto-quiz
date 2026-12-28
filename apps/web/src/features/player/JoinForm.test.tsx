@@ -8,7 +8,7 @@ function submit(name: string) {
   fireEvent.click(screen.getByRole('button', { name: '参加する' }));
 }
 
-describe('名前の入力（F2）', () => {
+describe('名前の入力', () => {
   it('名前を入れて押すと、前後の空白を除いた名前で入室する', () => {
     const onJoin = vi.fn<(name: string) => void>();
     render(<JoinForm notice={null} defaultName="" onJoin={onJoin} />);
@@ -37,7 +37,7 @@ describe('名前の入力（F2）', () => {
   });
 });
 
-describe('断られて戻ったとき（ADR 0004）', () => {
+describe('断られて戻ったとき', () => {
   it('名前がかぶったら、その名前を残して、別の名前を入れるよう出す', () => {
     const onJoin = vi.fn<(name: string) => void>();
     render(<JoinForm notice="name_taken" defaultName="たろう" onJoin={onJoin} />);
@@ -59,7 +59,7 @@ describe('断られて戻ったとき（ADR 0004）', () => {
     expect(screen.getByLabelText('名前')).toHaveValue('');
   });
 
-  it('かぶった名前は文字として出す（ADR 0004）', () => {
+  it('かぶった名前は文字として出す', () => {
     const name = '<img src=x onerror=alert(1)>';
     const { container } = render(
       <JoinForm notice="name_taken" defaultName={name} onJoin={vi.fn<(name: string) => void>()} />,

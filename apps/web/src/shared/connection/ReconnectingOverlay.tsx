@@ -48,11 +48,8 @@ interface ReconnectingOverlayProps {
   children: ReactNode;
 }
 
-/**
- * つなぎ直しているあいだ、中身を薄くして押せなくし、上に回る印と文の帯を重ねる（A1）。
- * ConnectionNotice（回答者）と HostConnectionNotice（ホスト）が使う。閉じたときの扱いは、相手ごとに違うのでそれぞれに残す。
- * 読み上げは持たない。箱と中身が同時に現れると role="status" は読まれないので、呼ぶ側の useConnectionAnnouncement が同じ文を渡す
- */
+/** つなぎ直しているあいだ、中身を薄くして押せなくし、上に回る印と文の帯を重ねる。回答者とホストの両方の画面で使う */
+// 読み上げは持たない。箱と中身が同時に現れると role="status" は読まれないので、呼ぶ側の useConnectionAnnouncement が同じ文を渡す
 export function ReconnectingOverlay({ variant, message, children }: ReconnectingOverlayProps) {
   return (
     <div className="relative">

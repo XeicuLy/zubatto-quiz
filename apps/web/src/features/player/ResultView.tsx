@@ -15,12 +15,7 @@ export interface ResultViewProps {
   meId: string;
 }
 
-/**
- * 回答者の締切のあとの画面（F14・F15）。1問の流れ（docs/design/README.md）の段階で出し分ける。
- * - ① revealed: 正誤と得点・自分の位置
- * - ② fastest: ① の下に最速正解が出る
- * - ③ standings: 上位10人。自分が入っていれば強調する
- */
+/** 回答者の締切のあとの画面。自分の正誤と得点、最速正解、途中経過を、段階に合わせて出す */
 export function ResultView({ question, myResult, phase, questionCount, meId }: ResultViewProps) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-4 pb-24">
