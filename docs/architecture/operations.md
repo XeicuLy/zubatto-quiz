@@ -107,7 +107,7 @@ flowchart TB
 | npm のパッケージ                                        | `package.json` と `pnpm-lock.yaml` | Dependabot が週に1回 PR にする |
 | workflow が使う action                                  | `uses:` と `actions.lock`          | 同じ                           |
 | node や pnpm などの道具と、mise 本体、`gh-actions-lock` | `.mise.toml` と workflow           | Renovate が週に1回 PR にする   |
-| MCP のサーバー                                          | `.mcp.json`                        | 手で上げる                     |
+| 開発用の MCP のサーバーと Swagger UI                    | `.mcp.json` と `swagger-routes.ts` | 同じ                           |
 
 - **公開から数日待って入れる。** 乗っ取られたパッケージは、たいてい数日のうちに見つかって消されるため。pnpm にも、公開直後のバージョンを断る仕組みがある。`pnpm-workspace.yaml` で弱めない
 - **同じものを、2つの道具で上げない。** Dependabot が読めないものだけを Renovate に任せる（[ADR 0020](../adr/0020-update-pinned-tools-with-renovate.md)）
