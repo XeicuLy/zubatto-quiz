@@ -96,14 +96,24 @@ flowchart TB
 
 ## WebSocket の入口
 
-- 入口は2つある。ホストは `/api/rooms/:roomId/ws/host`、回答者は `/api/rooms/:roomId/ws/play` からつなぐ
-- ホストの WebSocket の入口は、`Origin` を確かめ、cookie のセッションから `ownerId` を引いて DO へ渡す
-- `routes/ws.ts` は次の順に確かめる。`Origin` が `new URL(c.req.url).origin` と同じか（違えば 403。ないときも 403 で、cookie を読む前に断る）、`Upgrade` があるか（なければ 426）、IP ごとの接続の数が上限の中か（超えたら 4503。[要求の絞り込み](#要求の絞り込み)）、部屋の ID が小文字の16進64文字で `idFromString` に通るか（通らなければ `refuseConnection('room_not_found')` で 4404）。ホストの入口は、そのあとで `requireHost` を通す
-- Worker は、ブラウザのリクエストをそのまま DO へ渡さない。`room/connections.ts` の `roomRequest` が、`Upgrade` と、ホストなら内部用の持ち主のヘッダーだけを持つ新しいリクエストを作る。そのため cookie や偽の持ち主のヘッダーは DO に届かない
-- `index.ts` は `wsRoutes` を `roomRoutes` より先に登録する。`roomRoutes` の `csrf()` と `requireHost` が `/api/rooms/*` 全体にかかるため。順番を入れ替えると、回答者の入口が 401 になってテストが落ちる
-- DO の `fetch` は同期で動く。初期化されていない部屋と、持ち主でないホストには、4404 `room_not_found` で閉じる（`refuseConnection`）。これは `ended_at` より先に確かめるので、ほかのホストの部屋は、HTTP API の 404 と同じく、ない部屋に見える（S1）
-- ブラウザの WebSocket を HTTP のステータスで断ってはいけない。ブラウザはそれを読めず 1006 に見えるので、クライアントがいつまでもつなぎ直してしまう。HTTP 404 を返すのは、`readRoomEntry` が読めないリクエスト（ブラウザからは来ない）だけ
-- DO は、その ID が部屋の持ち主のときだけ、アタッチメント `{ role: "host", ownerId }` を記録する。終わった部屋は、ホストを 4410 `room_ended` で断る（`refuseConnection`）。受け入れたホストには `hostReady`、`participants`、送り直しの順に送る。どれも同期の `fetch` の中で、101 を返す前に送るが、届くのはクライアントが開いたあとになる
+部屋につなぐ入口は、ホスト用（`/ws/host`）と回答者用（`/ws/play`）の2つ。API の Worker が次の順に確かめ、通ったものだけを部屋の DO へつなぐ。
+
+```mermaid
+flowchart TB
+  A["画面からの接続"] --> B["自分の画面から来たかを確かめる"]
+  B --> C["同じ IP からの接続が多すぎないかを数える"]
+  C --> D["部屋の ID の形を確かめる"]
+  D -->|回答者| F["部屋の DO"]
+  D -->|ホスト| E["ログインと許可リストを確かめる"]
+  E --> F
+```
+
+- **部屋がない、接続が多すぎるなどの理由は、いったん接続を受け入れてから、番号（close code）で伝えて閉じる。** HTTP のエラーで断ると、ブラウザには理由が見えず、いつまでもつなぎ直してしまう
+- よその画面からの接続と、ログインしていないホストは、接続を受け入れずに HTTP のエラーで断る
+- **ブラウザの要求は、そのまま DO へ渡さない。** 必要なものだけを入れた新しい要求を作るので、Cookie や偽のヘッダーは DO に届かない
+- **ほかのホストの部屋は、ない部屋と同じに見せる。** 持ち主かどうかは、部屋の DO が確かめる
+
+入口は `routes/ws.ts`、受け入れと断り方は `room/connections.ts` にある。
 
 ## 進行の操作
 
@@ -134,22 +144,26 @@ flowchart TB
 
 ## 回答者の参加とつなぎ直し
 
-- 回答者は、cookie を読まない別の入口を使う（[ADR 0004](../adr/0004-player-identification-and-reconnection.md)）
-- クライアントは32バイトの秘密を作り、部屋ごとに localStorage へ置き、WebSocket の最初のメッセージで `join { name, token }` か `resume { token }` を送る。秘密は URL にもログにも入れない
-- DO は SHA-256 のハッシュだけを持ち、ハッシュどうしを `timingSafeEqual` で比べる
-- アタッチメントが `null` の接続は未確認の接続で、`join` か `resume` しか送れない。それ以外には `error { code: 'not_verified' }` を返す
-- `room-do.ts` の `webSocketMessage` が、メッセージを decode してアタッチメントで振り分ける。メッセージの種類ごとの処理は `room/handlers/` に置く（今は `join.ts`・`resume.ts`・`host-commands.ts`・`answer.ts`・`close-question.ts`）。送るときは `room/send.ts` の `send`/`broadcast`/`sendToHosts` を使う。`send` は `OPEN` でない接続を飛ばし、`broadcast` はホストと回答者の接続にだけ届け（未確認の接続には届けない）、`sendToHosts` はホストの接続にだけ届ける
-- `handleJoin` は先に `hashToken` を await し、そのあとで、接続がまだ `OPEN` で、アタッチメントがまだ `null` かを確かめ直す。`crypto.subtle.digest` はストレージの呼び出しではないので、その await の間に、alarm や新しい接続がタイムアウトで接続を閉じることがあり、同じ接続の2回目の `join` も通りうる
-- 名前の重なりは `normalizeName` で比べる（protocol の `removeInvisibleCharacters` で見えない文字を取り除いてから NFKC で正規化し、前後の空白を取る。大文字と小文字は区別する）。NFKC を先にすると、見えない文字を除いて初めて隣り合う「か」と濁点（U+3099）が合成されず、「が」と別の名前になる。NFKC が見えない文字を新しく作らないことは、`normalize-name.test.ts` がすべての文字で確かめる。見えない文字は、ZWJ や異体字セレクタを含むすべての `\p{Default_Ignorable_Code_Point}` と、記号だが空白に見える点字の空白（U+2800）。protocol の名前の確認が文字の種類で断るのは Cc・Cf と、行や段落を区切る Zl・Zp だけなので、こうしないと、Cf の外の見えない文字でほかの人になりすませてしまう。見た目の似た別の文字（キリル文字など）はまとめない（脅威モデルの受け入れたリスク）
-- protocol の `playerNameSchema` も、同じ `removeInvisibleCharacters` で除いてから、空の名前と、結合文字（`\p{M}`）が `NAME_MAX_COMBINING_MARKS`（3）を超えて続く名前を断る。ZWJ や異体字セレクタを間にはさんでも同じ文字の上に重なるので、除いてから数える。片方だけで除くと、検査を通った名前が DO で空になり、画面が理由を出せない。`normalize-name.test.ts` が、すべての文字について2つが食い違わないことを確かめる。DO も、正規化して `''` になる名前は念のため `invalid_message` にする
-- 断った `join` は `room_ended`/`room_full`/`name_taken` で閉じる。形の悪い秘密はハンドラまで届かない。`decodeClientMessage` が `invalid_message` で断るため
-- `handleResume`（`room/handlers/resume.ts`）も、同じく await してから確かめ直す。`resume` は `participantId` を持たないので、`participants` の行（多くて50）をすべて読み、ハッシュを `timingSafeEqual` で比べる。`WHERE token_hash = ?` は使わない。秘密が違えば、部屋が終わっていても `resume_failed` で閉じる。端末は `room_ended` を受けると遊んだ人むけのお礼を出すので、行のない秘密（`join` が届く前に離れた人）に返さない。秘密が合えば、終わった部屋は `room_ended` で閉じ、`RESUME_WINDOW_MS`（`joined_at` から6時間）を過ぎていれば `resume_failed` で閉じる。終わった部屋では、6時間を過ぎた参加者にも `room_ended` を返す。`resumed.score` は `sum(question_scores.points)`
-- X1: `resume` が通ったら、`closeReplacedConnections`（`room/replace-connection.ts`）が、同じ `participantId` のアタッチメントを持つほかの接続を、`resumed` を送る前に 4301 `replaced` で閉じる。`join` はこれを呼ばない。`participantId` が新しいため。`CLOSING` の接続にもう一度 `close()` を呼んでも例外にはならない（2026-10-12 に確かめた）
-- 同じ参加者の新しい接続は古い接続を閉じ、古いタブは自動ではつなぎ直さない
-- `participantId` は、いつもアタッチメントから取る。メッセージの本文からは取らない
-- テストの `test/room-socket.ts` には `joinPlayer`・`resumePlayer`・`connectHost` がある。`connectHost` は `hostReady` と `participants` を先に読むので、待機中のテストはそのあとに配られたものだけを見る。`resume` も、その接続に `resumed` のあとで `participants` を送る。`evictDurableObject(stub, { webSockets: 'close' })` は古いクライアントを 1006 で切る。ただの evict は接続を残すので、次の `resume` がそれを 4301 で置き換える
-- 未確認の接続は `acceptedAt:<ms>` のタグ（`pending-timeout.ts`）を付けて受け入れ、10秒後に 4408 `join_timeout` で閉じる。閉じるのは DO の `alarm()` と、数える前の `acceptConnection` の両方
-- `scheduleAlarm`（`room/alarm.ts`）は、次の alarm を状態から計算し直す。いちばん古い未確認の接続の期限、`room.deadline_at`、[部屋の寿命](#部屋の寿命と片づけ)のうち一番早いものにし、`getAlarm()` からは決めない。部屋を作ったとき、回答者がつながるたび、`startAnswering` のとき、部屋を終えたとき、`alarm()` の最後に動く。予定のない部屋の DO が起きたときにも動く
+回答者はログインしない。代わりに、端末が作った「秘密」（ランダムな文字列）で、同じ人だと見分ける（[ADR 0004](../adr/0004-player-identification-and-reconnection.md)）。
+
+```mermaid
+sequenceDiagram
+  participant P as 回答者の端末
+  participant R as 部屋の DO
+  Note over P: 秘密を作って保存する
+  P->>R: join（名前と秘密）
+  R-->>P: 参加できた
+  Note over P,R: 回線が切れる
+  P->>R: resume（同じ秘密）
+  R-->>P: 名前・得点・今の画面
+```
+
+- **秘密は、WebSocket の最初のメッセージでだけ送る。** URL やログには残さない。DO が持つのは、秘密から計算したハッシュだけ
+- **名乗るまでは何もできない。** `join` か `resume` が通るまで、ほかの操作は断る。10秒のあいだ名乗らなければ閉じる
+- **新しい接続を優先する。** 同じ人が別のタブでつなぐと、古いほうを閉じる
+- **同じ名前は使えない。** 全角と半角の違いや、見えない文字を足しただけの名前も、同じ名前とみなす
+
+処理は `room/handlers/join.ts` と `room/handlers/resume.ts`、名前の比べ方は `room/normalize-name.ts` にある。
 
 ## 部屋の寿命と片づけ
 
@@ -167,29 +181,32 @@ flowchart TB
 
 ## 同時に起きる処理の約束
 
-- 接続の上限は、`acceptWebSocket` の前に `getWebSockets()` で数える。その間に await を挟まない。`countOpenConnections` は `OPEN` の接続だけを数える。DO が閉じた接続は `CLOSING` のまま一覧に残るため
-- 上限は入口ごとに分ける。回答者の入口は100（未確認の接続を含む）、ホストの接続は別に5で、アタッチメントの役割で見分ける。回答者の入口にどれだけ接続が押し寄せても、ホストを締め出してはいけない（#69）
-- 上限を超えたら、`acceptConnection` は `accepted` の接続を返さず、`refuseConnection` が `server.accept()`（hibernation できず、`getWebSockets()` にも入らない）を呼んで 4503 `connection_limit` で閉じる。こうすると、クライアントはほかの失敗と見分けられる
-- `join` の確かめ（NFKC で正規化して前後の空白を取った名前の重なり、protocol の50人の上限 `MAX_PARTICIPANTS`。ホストの待機画面もこの数を出す）と行の追加は、await のない同期の SQL で行う
-- 1問に1回だけの回答は、`UNIQUE(question_id, participant_id)` と、受け付け中かの確かめを1つのトランザクションで行って守る
-- `handleAnswer`（`room/handlers/answer.ts`）は、回答者の役割の接続からだけ `answer` を受け付ける（ホストの接続には `invalid_state`）。1つの `transactionSync` の中で、受け付け中の問題を読み（段階が `accepting` でない、部屋が終わっている、`questionId` が今の問題でない、のどれかなら `not_accepting`）、`choiceIndex` をその問題の選択肢の数と比べ（`invalid_choice`）、`ON CONFLICT (question_id, participant_id) DO NOTHING` で入れて、`rowsWritten`/`changes()` が0なら `already_answered` にする。`INSERT OR IGNORE` は使わない。CHECK の違反も飲み込むので、`already_answered` に見えてしまう
-- `answers.elapsed_ms` には `normalizeElapsedMs(flooredElapsedMs(申告, now - 受付の開始), limitMs)` の値を入れる。クライアントの値を使う（P2）が、受付を始めてからの時間から通信の余裕を引いた値より小さくはしない（Z1）。受付を始めた時刻は表に持たず、`readAcceptingQuestion` が `deadline_at - limit_ms` で求めるので、つなぎ直しても変わらない。`now` は `closeAnsweringIfDue` と同じ、`handleAnswer` の頭で1回だけ読んだ値。`limitMs` を超える値は断らずに `limitMs` に切り詰め、負の値は decode で `invalid_message` になる。`answerAccepted` は保存した値を返す。`answerProgress` はホストの接続にだけ送り、回答者には送らない
-- 受付中に `join` が通ったら、`handleJoin` は `currentAnswerProgress`（`room/resend.ts`）で今の回答数を作り直し、ホストへ送る。受付中に入った人も分母に入るので、送らないと分母が古いまま残り、まだ答えていない人がいるのに進行画面が「全員が回答しました」と出す（#336）。`resume` は人数を変えないので送らない
+部屋の DO は、1つずつ順に処理する。ただし、`await` で待っているあいだには、ほかの処理が割り込むことがある。だから、**確かめてから書き込むまでのあいだに `await` を書かない**。
+
+| 守ること                                     | 割り込まれると起きること   | コード                    |
+| -------------------------------------------- | -------------------------- | ------------------------- |
+| 接続の数を数えて、受け入れる                 | 上限を超えてつながる       | `room/connections.ts`     |
+| 名前と人数を確かめて、参加者に加える         | 51人目が入る               | `room/handlers/join.ts`   |
+| 受付中かを確かめて、回答を1人1回だけ記録する | 締め切ったあとの回答が入る | `room/handlers/answer.ts` |
+
+- 同じ名前と2回目の回答は、データベースの一意制約でも止める
+- 秘密のハッシュの計算だけは `await` が要る。そのあとで、接続がまだ開いていて、まだ名乗っていないかを確かめ直す
+- 接続の上限は、ホスト用と回答者用で別に数える。回答者用が埋まっても、ホストは進行を続けられる
 
 ## 送り続ける接続を切る
 
-開いた WebSocket で送るメッセージは Worker を通らないので、API の Worker の絞り込みでは数えられない。届いたメッセージは20通で DO の要求1回に数えられ、1本の接続から毎秒1000通送ると、1日の枠に約33分で届く。部屋の DO が接続ごとの違反を数え、送り続ける接続を 4429 `message_violation` で閉じる（[ADR 0017](../adr/0017-throttle-in-api-worker.md)）。数え方と値は `room/violations.ts` の `ViolationCounter` だけにある。
+つながったあとのメッセージは、API の Worker を通らずに部屋の DO へ届く。[要求の絞り込み](#要求の絞り込み)では数えられないので、部屋の DO が接続ごとに数え、次のどれかに当たれば 4429 `message_violation` で閉じる（[ADR 0017](../adr/0017-throttle-in-api-worker.md)）。
 
-- `webSocketMessage` は、まず `OPEN` でない接続のメッセージを捨てる。部屋の DO が閉じた接続（違反・`replaced`・`room_ended` など）からも、端末が close を返すまでは届くため。数えると、違反で閉じたときに消した数から数え直せて、窓の上限が効かない。閉じたホストの接続からの進行操作も通さない
-- そのあと、読む前に次の順で確かめる
-  1. `countMessage`: 形の正しいメッセージも含めて数え、10秒の窓で30通（`MAX_MESSAGES_PER_WINDOW`）を超えたら閉じる。窓は動かない（接続ごとに、窓が過ぎてから届いた最初のメッセージで次の窓が始まる）ので、窓の境目をまたげば短い間に最大60通近く通る。それでも続けて送れるのは毎秒3通で、1本では DO の要求の1日の枠の約13%しか使えない。正しい端末は、回答が1問に1通、ホストの進行操作が1問に5通ほどで、人が押す速さなので届かない
-  2. protocol の `isTextFrameWithinLimit`: バイナリと1,024文字を超えるフレームは、画面のコードからは送られないので、1回で閉じる。`decodeClientMessage` も同じ関数を使うので、長さの規則は protocol の1か所にある
-  3. decode の失敗（JSON として読めない、仕様に合わない）: `countInvalid` で数え、接続を開いているあいだに合わせて5回（`MAX_INVALID_MESSAGES`）で閉じる。4回までは `invalid_message` を返す。画面と API の版がずれたときは正しい端末も送りうるので、1回では閉じない
-- 形は正しいが受け付けないもの（`invalid_state`・`not_host`・`not_verified`・`already_answered` など）は違反に数えない。ボタンの2度押しや、つなぎ直した直後の古い画面からも送られるため。送り続ければ 1. で閉じる
-- 数は `RoomDurableObject` の `violations`（`Map<WebSocket, …>`）にだけ持ち、SQLite にも attachment にも書かない。書けば、数えるたびに守りたい枠を使う。休止すると消えて数え直しになるが、休止するのは要求がしばらく途切れたときだけなので、送り続ける相手には効く。attachment に持たないのは、未確認の接続の attachment が `null`（ADR 0004）で、その意味を変えずに使えないため
-- 閉じた接続の数は、`webSocketClose` と `webSocketError` で消す。部屋の DO が自分で閉じた接続（`room_ended`・`replaced` など）でも、端末が close を返すと `webSocketClose` が呼ばれる（`web_socket_auto_reply_to_close` の下で、`violations.test.ts` が確かめる）
-- 画面は 4429 でつなぎ直さず（`shouldReconnect`）、秘密も消さない（`rejectionOf`）。「ページを読み込み直してください」が出て、秘密を localStorage に保存できた端末なら、読み込み直して resume で戻れる（保存できなかった端末は戻れない。[frontend.md の「回答者の参加」](frontend.md#回答者の参加)）。版のずれなら、読み込み直すと新しい画面になって直る
-- テストの `drain` は、区切りに読めない文字列ではなく `resume` を送る（[testing.md の「HTTP と WebSocket のテストの道具」](testing.md#http-と-websocket-のテストの道具)）。読めない文字列では、5回目の `drain` で接続が閉じる
+| 届いたもの                           | 閉じるとき           |
+| ------------------------------------ | -------------------- |
+| 多すぎるメッセージ                   | 10秒に30通を超えたら |
+| 長すぎるもの、文字ではないもの       | 1回目                |
+| 読めないもの（決まった形に合わない） | 5回目                |
+
+- ボタンの2度押しのように、形は正しいが今は受け付けられない操作は、読めないものには数えない
+- 閉じられた端末は、自動ではつなぎ直さない。ページを読み込み直せば、秘密を保存できた端末は戻れる
+
+値と数え方は `room/violations.ts` にある。
 
 ## メッセージの形
 

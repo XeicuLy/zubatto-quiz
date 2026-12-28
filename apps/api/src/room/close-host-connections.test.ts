@@ -8,7 +8,7 @@ import { REFUSE_REMOVED_HOST_MS, type RoomDurableObject } from './room-do';
 
 const removed = { code: CLOSE_CODES.room_not_found, reason: 'room_not_found' };
 
-describe('部屋の DO の closeHostConnections（外したホストの接続を閉じる、所見 Z5）', () => {
+describe('部屋の DO の closeHostConnections（外したホストの接続を閉じる）', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -93,7 +93,7 @@ describe('部屋の DO の closeHostConnections（外したホストの接続を
     ]);
   });
 
-  it('ほかのホストの ID で呼ばれても、何も閉じない（S1）', async () => {
+  it('ほかのホストの ID で呼ばれても、何も閉じない', async () => {
     const stub = await newRoom('alice');
     const host = await connectHost(stub);
 

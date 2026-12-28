@@ -39,7 +39,7 @@ const readAttachments = (roomId: string) =>
 /** ない部屋として、受け付けてから閉じられたときの code と reason */
 const roomNotFound = { code: CLOSE_CODES.room_not_found, reason: 'room_not_found' };
 
-describe('ホスト用の入口 /api/rooms/:roomId/ws/host（ADR 0003）', () => {
+describe('ホスト用の入口 /api/rooms/:roomId/ws/host', () => {
   it('部屋の持ち主が同じオリジンの画面から開くと、host として受け付ける', async () => {
     const roomId = await newRoomId();
 
@@ -48,7 +48,7 @@ describe('ホスト用の入口 /api/rooms/:roomId/ws/host（ADR 0003）', () =>
     expect(await readAttachments(roomId)).toEqual([{ role: 'host', ownerId: 'alice' }]);
   });
 
-  it('部屋の持ち主でないホストは受け付けず、ない部屋と同じ 4404 で閉じる（S1）', async () => {
+  it('部屋の持ち主でないホストは受け付けず、ない部屋と同じ 4404 で閉じる', async () => {
     const roomId = await newRoomId();
 
     const ws = openSocket(await wsRequest(roomId, 'host', { as: 'mallory' }));
@@ -68,7 +68,7 @@ describe('ホスト用の入口 /api/rooms/:roomId/ws/host（ADR 0003）', () =>
   });
 });
 
-describe('回答者用の入口 /api/rooms/:roomId/ws/play（ADR 0004）', () => {
+describe('回答者用の入口 /api/rooms/:roomId/ws/play', () => {
   it('ログインしていなくても受け付け、attachment は null（未確認）にする', async () => {
     const roomId = await newRoomId();
 
@@ -77,7 +77,7 @@ describe('回答者用の入口 /api/rooms/:roomId/ws/play（ADR 0004）', () =>
     expect(await readAttachments(roomId)).toEqual([null]);
   });
 
-  it('持ち主のログイン Cookie と ownerId のヘッダーが付いていても、DO には渡らず未確認のままになる（ADR 0003）', async () => {
+  it('持ち主のログイン Cookie と ownerId のヘッダーが付いていても、DO には渡らず未確認のままになる', async () => {
     const roomId = await newRoomId();
     const headers = await loginAs('alice');
     headers.set('upgrade', 'websocket');
@@ -93,11 +93,11 @@ describe('回答者用の入口 /api/rooms/:roomId/ws/play（ADR 0004）', () =>
 describe.each(ENTRIES)('どちらの入口でも断る接続（%s）', (entry) => {
   it.each([
     ['別のサイト', 'https://evil.example'],
-    // 同じアカウントの別の Worker は、workers.dev の上で同じサイトになる。SameSite=Lax では止まらない（ADR 0003）
+    // 同じアカウントの別の Worker は、workers.dev の上で同じサイトになる。SameSite=Lax では止まらない
     ['同じサイトの別の Worker', 'https://other.example.workers.dev'],
     ['localhost の別のポート', 'http://localhost:5174'],
     ['https にしただけのオリジン', 'https://localhost:5173'],
-  ])('%sの Origin からの接続は、ログイン Cookie が付いていても 403 を返す（S1）', async (_, origin) => {
+  ])('%sの Origin からの接続は、ログイン Cookie が付いていても 403 を返す', async (_, origin) => {
     const roomId = await newRoomId();
 
     const response = await wsRequest(roomId, entry, { origin, as: 'alice' });
@@ -114,7 +114,7 @@ describe.each(ENTRIES)('どちらの入口でも断る接続（%s）', (entry) =
     expect(response.status).toBe(403);
   });
 
-  it('Origin は Cookie を読む前に確かめる。ログインしていなくても、401 ではなく 403 になる（ADR 0003）', async () => {
+  it('Origin は Cookie を読む前に確かめる。ログインしていなくても、401 ではなく 403 になる', async () => {
     const roomId = await newRoomId();
 
     const response = await wsRequest(roomId, entry, { origin: 'https://evil.example' });

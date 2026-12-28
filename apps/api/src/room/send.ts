@@ -4,21 +4,16 @@ import { getAttachment } from './attachment';
 
 type ServerMessageInput = Parameters<typeof encodeServerMessage>[0];
 
-/**
- * 1つの接続へ送る。仕様にない項目は encodeServerMessage が落とす。
- * 開いていない接続には送らない。join の await のあいだに端末が切ると、閉じた接続への送信が例外になり、
- * 続く参加者一覧の配信まで止まってしまうため
- */
+/** 1つの接続へ送る。開いていない接続には何もしない */
+// 閉じた接続への送信は例外になり、続く参加者一覧の配信まで止まってしまう。join の await のあいだに端末が切ると起きる
 export function send(ws: WebSocket, message: ServerMessageInput): void {
   if (ws.readyState === WebSocket.OPEN) {
     ws.send(encodeServerMessage(message));
   }
 }
 
-/**
- * ホストと、join か resume が通った回答者の、開いている接続のすべてへ同じ内容を送る。
- * 未確認の接続には送らない。部屋の URL を知るだけの人に、参加者の名前などを見せないため
- */
+/** ホストと、join か resume が通った回答者の、開いている接続のすべてへ送る */
+// 未確認の接続には送らない。部屋の URL を知るだけの人に、参加者の名前などを見せないため
 export function broadcast(ctx: DurableObjectState, message: ServerMessageInput): void {
   sendWhere(ctx, message, (ws) => getAttachment(ws) !== null);
 }
