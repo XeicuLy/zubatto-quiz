@@ -59,7 +59,7 @@ make guide-shots    # 使い方のページ（/guide）の画像を撮り直す
 make contract       # 契約テストをサーバーに向けて走らせる（先に別のターミナルで make e2e-serve）
 make logs-api       # 本番につなぎ、API の Worker のログを logs/ に残す（logs-web は web の Worker）
 make host-data-check  # D1 にホストの個人情報が残っていないか読む（REMOTE=1 で本番）
-make loadtest       # O2 のボット（先に make e2e-serve と、環境変数 ZUBAKUI_HOST_COOKIE）
+make loadtest       # リハーサル用のボット（先に make e2e-serve と、環境変数 ZUBAKUI_HOST_COOKIE）
 ```
 
 - E2E を初めて走らせる前に、`pnpm exec playwright install chromium` でブラウザを入れる。E2E は本番と同じビルドを `vite preview`（`http://localhost:4173`）で動かすので、CSP の `_headers` も効く。ログインは GitHub を通らず、テスト専用の API の入口（`apps/api/test/e2e-entry.ts`、`wrangler.jsonc` の `env.e2e`）で行う。本番のデプロイには入らない（ADR 0003）
@@ -113,12 +113,12 @@ make loadtest       # O2 のボット（先に make e2e-serve と、環境変数
 | [incident.md](docs/runbooks/incident.md)                     | secret が漏れた・アカウントが奪われた・部屋が荒らされている                   |
 | [secret-rotation.md](docs/runbooks/secret-rotation.md)       | secret を年に1回取り替える                                                    |
 | [dashboard-settings.md](docs/runbooks/dashboard-settings.md) | GitHub と Cloudflare の画面にしか無い設定を確かめる                           |
-| [logs.md](docs/runbooks/logs.md)                             | 本番中と本番のあとにエラーのログを見る・手元に残す（O1）                      |
+| [logs.md](docs/runbooks/logs.md)                             | 本番中と本番のあとにエラーのログを見る・手元に残す                            |
 | [branch-protection.md](docs/runbooks/branch-protection.md)   | main と `v*` のタグのルールセットを見る・作り直す・一時的に止める             |
 | [release.md](docs/runbooks/release.md)                       | 版の上がり方・CHANGELOG の PR をマージする・GitHub App を作る・鍵を入れ替える |
 | [dependencies.md](docs/runbooks/dependencies.md)             | 依存の更新の PR を読む・手で上げる・`ci` や `audit` が落ちた                  |
-| [tools/loadtest/README.md](tools/loadtest/README.md)         | 本番の前に、ボットで同時参加を再現してリハーサルする（O2）                    |
+| [tools/loadtest/README.md](tools/loadtest/README.md)         | 本番の前に、ボットで同時参加を再現してリハーサルする                          |
 
 ## コントリビュート
 
-コントリビュートは、開発者の知り合いからだけ受け付ける（M3）。進め方は [CONTRIBUTING.md](CONTRIBUTING.md) にある。
+コントリビュートは、開発者の知り合いからだけ受け付ける。進め方は [CONTRIBUTING.md](CONTRIBUTING.md) にある。
