@@ -326,74 +326,63 @@ flowchart TB
 
 ## ホストの部屋
 
-- `/rooms/$roomId/host`（`features/host/`）: 問題セットの一覧の `CreateRoomButton`（`features/admin/`）が `createRoom`（`src/api/rooms.ts`）を呼び、`roomId` を持ってそこへ移る
-- 部屋の作成の応答を待つあいだに一覧を離れたら（部品が消えたら）、できた部屋へは移さず、知らせもしない（#328）。自分で離れたのに連れ戻さないため。できた部屋は、一覧へ戻ると「進行中の部屋」に出るので、入りたければそこから入れる。部屋の ID は推測できず（S3）誰にも届かないので、使われないまま残っても害はない。移るのは `mutate(undefined, { onSuccess })` に渡したコールバックで、`useMutation` のオプションの `onSuccess` には書かない。前者は部品が消えると呼ばれず、後者は消えても呼ばれる（TanStack Query の Mutation Side Effects。2026-11-15 に確かめた）。404 で一覧を読み直す `onError` は、離れたあとでもしてよいのでオプションに残す。問題セットの保存（`use-question-set-save.ts`）も、移るのは `mutate` 側で行う
-- `beforeLoad` は、`requireHost` より先に `roomIdSchema` を確かめる。そのため、形の悪い ID で `get-session` を呼ぶことはない
-- loader は1つの `createHostRoom`（`host-room.ts`）を作り、回答者と同じく `onEnter`/`onLeave` が `connect`/`leave` を呼ぶ。ホストは最初のメッセージを送らない
-- 参加の URL は `roomJoinUrl(roomId, location)` で、API の `joinUrl` と同じ値（同じオリジン、ADR 0006）。そのため、再読み込みしても出せる
-- `JoinQrCode` は、その URL の QR を uqr の `boolean[][]`（`ecc: 'M'`、`boostEcc`、`viewBox` の中に4モジュールの余白）から描く。純粋な関数 `qrPathOf`（`qr-path.ts`）が作る1つの JSX の `<path>` にし、`innerHTML` で SVG の文字列を入れることはしない
-- 待機画面（`HostLobby`）は投影する画面で、やることは QR を読むことだけなので、QR を主役にする。1920×1080 と 1440×900 では、下の進行の帯まで含めてスクロールなしの1画面に収める（#335）
-  - QR の大きさは `clamp(12rem,min(21vw,36vh),28rem)`。幅だけで決めると、横に長い画面で高さがはみ出す
-  - 参加用の URL は64桁の ID を含んで長く、手で打つ人はいない。QR の下にカードの幅いっぱいで `text-stage-label` の補足の色で出す（1920 で2行）。人に送るときは「URL をコピー」を使う
-  - 参加者の名前は `name-clip`。30人までは、チップを `max-w-[10em]` にして折り返す。上限の幅のチップでも、投影の列に1行3人は入るので、10行で収まる。31人からは `grid-cols-[repeat(auto-fill,minmax(6em,1fr))]` の格子（1440・1920 とも5列）にし、名前の長さにかかわらず50人を10行に収める。切り替えの人数は `HostLobby` の `LOOSE_MAX_PARTICIPANTS`
-  - 少ない人数でも格子にすると、場所が余っているのに名前が約5文字で切れるので、人数で切り替える
-  - `e2e/host-lobby-fit.spec.ts` が、ふつうの名前に長い名前を1割まぜた50人と、全員が上限の32文字の名前の30人・50人で、高さを測る
-- ③ 途中経過（`StandingsRanking`）の投影の行は、見出しと同じ `text-stage-title`。列の幅（`col` の `em`）は表の文字の大きさで決まるので、大きさは表全体に付け、列の名前（`thead`）だけを `text-stage-label` に戻す。10行でも 1440×900 の1画面に収まる
-- ③ 途中経過の各行の順位の変化（▲幅・―・▼・NEW）は、順位の数字と同じセルに置く（#433）。どの印にするかは protocol の `rankChange` の `kind` だけで分け、画面は前の順位と比べない。`null`（第1問）なら何も出さない。記号は `aria-hidden`、文は `sr-only`（`MyPosition` の ▲ と同じ形）。大きさと色は `rankChangeVariants` の1つの `cva` に `variant`×`kind`×`isMe` の組で全文を書き、自分の行では色のクラスを付けない。順位の列は `w-[6.5em]` で、一番広い「10位 NEW」が回答者画面の 14px でも入る
-  - 通しの E2E は3問で、途中経過を出せるのは第1問のあとだけ（全員 `null`）なので、印は部品のテストと route のテスト（`FakeRoomServer`）で確かめる
-- ホストが持ち主でない部屋、ない部屋、終わってから7日で片づいた部屋（[backend.md](backend.md#部屋の寿命と片づけ)）は 4404 で閉じ、`HostConnectionNotice` が「部屋が見つかりません」と一覧へ戻るリンクを出す
-- `HostPage` は、映す部分（`lobby` では `HostLobby`、そのあとは `HostStage`）を、`HostControls` の帯（`sticky bottom-0`）の上に重ねる
-- 問題セットの一覧（`/admin`）の上に、`OpenRoomList`（`features/admin/`）が「進行中の部屋」を出す（#337、[ADR 0018](../adr/0018-list-open-rooms-in-d1.md)）。`GET /api/rooms`（`openRoomsQueryOptions`）を `/admin/` の loader が問題セットと並べて先に読み、行ごとに題名・段階（`参加の受付中`・`第N問 / 全M問`・`最終ランキング`）・参加者の数・作った時刻（日本の時刻）と、`/rooms/$roomId/host` への「進行に戻る」を出す。部屋の ID は文字として出さず、リンクの行き先にだけ入れる（S3）。開いている部屋が無い・読んでいるあいだは、節ごと出さない
-  - 2つの節を見分けられるよう、問題セットの並びにも「問題セットの一覧」の `h2` を付け、どちらの行の題名も `h3` にする。部屋の題名は問題セットの題名を写すので、同じ文字の見出しが2つ並ぶことがある。テストで行を探すときは、節（`region`）の中に絞る
-  - 読めなかったら、節の中に `LoadErrorCard` を出し、問題セットの一覧はそのまま出す。401 では節を出さない。問題セットの一覧が同じ「ログインが切れました」を出すので、同じ知らせを2つ並べないため
-  - 部屋の状態は API が部屋ごとに DO に尋ねて返すので、`staleTime` は既定の0のまま、一覧を開くたびに読み直す
-  - 部屋を作れたら、`CreateRoomButton` の `useMutation` 側の `onSuccess`（部品が消えても呼ばれる）で部屋の一覧を無効にする。応答を待つあいだに一覧を離れて戻ると、戻ったときの読み込みは作る前の空の一覧で、`mutate` に渡した `onSuccess` も呼ばれないため。一覧を開いたままなら移る前にもう1回読む（DO の要求を部屋の数だけ使う）が、部屋を作るのはまれなので受け入れる。読み終えるのは待たない（Promise を返すと、進行の画面へ移るのが読み終えるまで遅れる）
-  - 部屋の数の上限（409 `limit_reached`、`MAX_ROOMS_PER_HOST`）で断られたら、ボタンの下の `ActionError` で、「進行中の部屋」から使わない部屋に戻って終えるよう伝える。別のタブや端末で作った部屋もその一覧で選べるよう、`onError` で部屋の一覧を無効にする
-- 部屋が開いているうちに進行の画面を離れかけたら確かめる（#337）。`HostScreen` が `useBlocker`（`withResolver`）を持ち、止めたら操作の帯を `HostLeaveBar`（`ConfirmDialog`）に入れ替える。「進行に戻る」に初めからフォーカスし、部屋は開いたまま残って一覧から戻れることを添える。編集画面の「保存していない変更があります」と同じ形
-  - 止めるのは、接続が `open` で部屋の要約が届いているあいだだけ。届く前は帯を出す場所が無く、つなぎ直しているあいだは画面が `inert` で帯を押せない。部屋が終わったか断られて閉じたら、戻れる部屋が無いので止めない
-  - 確かめているあいだに止めなくてよくなったら、止めていた移動を `reset` で取り消し、移らずに留まる（選んでいる途中で勝手に画面を変えないため）。`useBlocker` の `disabled` も部品が消えることも、止めた移動の Promise を解かないので、放っておくと URL は戻った先、画面は進行のまま残る。画面が残る場合（最終ランキングのあとに別のタブで部屋が終わると、`HostConnectionNotice` は画面を作り直さずに残す）は、描画ですぐ確かめの帯を外して effect で取り消す。画面ごと消える場合（つなぎ直しや途中で部屋が終わると、木の形が変わって `HostScreen` が作り直される）は、`blocked` のあいだ effect の cleanup に置いた `reset` で取り消す。「離れる」のあとに cleanup の `reset` が呼ばれても、解いた Promise をもう一度解くだけで何も起きない
-  - タブを閉じる・読み込み直すときは、`useBlocker` の `enableBeforeUnload`（既定で有効）がブラウザの確かめを出す。文は変えられない
-  - TanStack Router は、ブラウザの「戻る」をブラウザの履歴の `popstate` の中で止める。メモリの履歴の `back()` は blocker を通らないので、「戻る」のテストは `createBrowserHistory`（jsdom の履歴）で書く。進行の画面へは、その履歴の `push` と `flush` で移る。`pushState` で直に積むと TanStack の履歴の番号が付かず、取り消すときに `go(0)` になって、ブラウザの履歴の位置が戻らない（`window.location` も確かめる）
+ホストは、一覧で部屋を作り、待機、進行、最終ランキングと進める。
+
+```mermaid
+flowchart TB
+  A["問題セットの一覧"] -->|部屋を作る| L
+  subgraph R["進行の画面"]
+    L["待機<br/>（QR と参加者）"] -->|第1問を出す| P["出題から結果まで"]
+    P -->|最後の問題のあと| F["最終ランキング"]
+  end
+```
+
+画面を離れても、一覧の「進行中の部屋」から、その部屋の今の段階に戻れる。
+
+- **進行の画面を離れる前に、確かめを出す。** 進行中に誤って戻るのを防ぐため。離れても部屋は開いたまま（[ADR 0018](../adr/0018-list-open-rooms-in-d1.md)）。つなぎ直しているあいだと、部屋が終わったあとは出さない
+- **待機画面は、投影でスクロールなしの1画面に収める。** 会場の全員が最初に見て、QR を読む画面なので、QR をいちばん大きくする。50人が入っても収まることを、E2E で測っている
+- **部屋を作る応答を待つあいだに一覧を離れたら、できた部屋へは移さない。** 自分で離れた人を連れ戻さないため
+
+画面は `features/host/HostPage.tsx`、一覧の側は `features/admin/` の `CreateRoomButton.tsx` と `OpenRoomList.tsx` にある。
 
 ## ホストの進行とフォーカス
 
-`features/host/` の `HostControls.tsx`、`host-commands.ts`、`HostStage.tsx` と `stage/` にある。
+画面の下の帯に、操作のボタンを出す。次へ進む操作は、今の段階で押せるものだけにする。押せるかどうかは、部屋の DO と同じ `packages/protocol` の規則で決めるので、画面とサーバーで食い違わない。
 
-- `forwardCommandsOf(room)` は、先へ進む操作をボタンの順に並べ、`canSend` が通すものだけを残す。最後のものが主ボタンになる
-- やり直しと終了はいつも出す（やり直しは締切のあとは押せない）。送る前に、その場で確かめる（`role="alertdialog"`）。`window.confirm` は残り時間と接続を止めてしまうので使わない
-- 最終ランキングのあとは進む操作がなく、右の主ボタンの場所が空になる。そこで、右に「部屋を終える」を主ボタンとして出し、左のやり直しと終了は出さない（もうやり直せず、同じ操作を2つ並べない）。説明の文は「部屋を終えても、最終ランキングは画面に残ります」。終えても `after_final` で最終ランキングが残るので（[部屋の終わり](#部屋の終わり)）、見せ続けるために終えるのを待たなくてよい。フォーカスはほかの段階と同じく見出しへ移し、この主ボタンへは移さない（#336）
-- 受付中に全員が答えたら（`progress` の `answeredCount` が `participantCount` に届き、参加者が1人以上）、説明の文を「全員が回答しました」に替える。自動では締め切らず、締め切るかはホストが決める。`HostPage` は今の問題の `progress` を `HostControls` に渡す（#336）
-- `HostPage` は `HostControls` を `phase:questionIndex` で key にする。そのため、開きかけの確認は段階が変わると残らない
-- 作り直しで押したボタンが消えるので、`HostPage` は `host.send` を包む。送れて、`stageAfter`（protocol の `transition`）が段階か問題が進むと言えば、その行き先のステージを `pendingFocus` に足す。リストにするのは、② の帯では、どちらの返事も来る前に「途中経過」と「次の問題」を押せるため
-- `phase`/`questionIndex` の `useLayoutEffect` が、純粋な関数 `settleFocus` を動かす。新しいステージに合う最後のものまで待っているステージを使い切り、その見出しにフォーカスを当てる（`headingRef`、`tabIndex={-1}`。映すので outline は出さない。出題・受付中・① の見出しは `StageHeading`（`stage/StageFrame.tsx`）の1か所で書き、結果の部品は `headingRef` を受け取れる）（#111）。最後に合ったものを使うのは、2つのステージが1回の描画にまとまったときと、同じ操作を2回送ったときのため
-- 合うものがなければ全部捨てる。こうすると、断られた操作を通ったものと取り違えず、ほかのタブのあとの操作に合ってしまうこともない。締切を過ぎた `retryQuestion` には、`invalid_state` より先に `revealed`（`closeAnsweringIfDue` から）が届く。DO は1つの接続のメッセージを順に処理するので、本当に起きたステージはいつもエラーより先に届き、`error` を扱う必要はない
-- 主ボタンにはフォーカスを当てない。Enter をもう1回押すと、① を飛ばして ② へ進んでしまう
-- alarm での締切、ホストの部屋の予備のタイマー、ほかのタブの操作では、フォーカスを動かさない
-- `reconnecting`/`closed` になったら印を消す。つなぎ直したあとの送り直しでは、ホスト自身の操作とほかのタブの操作を見分けられないため。今は `HostConnectionNotice` の木が変わることで、たまたま `HostScreen` が作り直されるが、それに頼らない
-- 確認は帯の中に `ConfirmDialog` で出す。開いたときに「やめる」にフォーカスを当て、Esc で閉じ、作り直さずに閉じたときは開いたボタンへフォーカスを戻す（`useConfirm`。[UI の部品](#ui-の部品)）
-- 一覧の「部屋を作る」で移ると、押したボタンは一覧ごと消え、「部屋につないでいます…」（`StatusScreen`）が文でフォーカスを拾う。`hostReady` で待機（`HostLobby`）に替わると、部屋の名前の見出しが拾う（#334）
-- 離れる確かめで「進行に戻る」を押すと、帯が操作に戻り、押したボタンと一緒にフォーカスが `body` へ落ちる。`HostPage` は `blocker.status` が `blocked` から戻った描画のあとで、いま映している段階の見出し（`headingRef`。待機では `HostLobby` の題名）で拾う。`reset` は止めた移動の Promise を解くだけで、帯が戻るのはそのあとの描画なので、押したときには移さない
-- 「部屋を終える」を確かめて部屋が終わると、操作の帯が `HostEndedBar`（最終ランキングのあと）か `MessageScreen`（途中で終えたとき）に替わり、フォーカスが `body` へ落ちる。どちらも「この部屋は終わりました」の文（見出し）で拾い、何が起きたかを先に読ませる。次の Tab で「問題セットの一覧に戻る」へ進む（#331。[文字と余白とフォーカス](#文字と余白とフォーカス)）
-- `HostStage` は段階を振り分けるだけにし、出題・受付中・① は `stage/` の `QuestionStage`・`AcceptingStage`・`RevealedStage` が、問題の番号の帯（`StageFrame`）の中に描く。`AcceptingStage` は `useCountdown` を呼んで残りを数えるだけで、描くのは props だけで見た目が決まる `AcceptingStageView`（ストーリーにするのはこちら）
-- ① は `AnswerDistribution`（`shared/results/`）で描く（映す画面だけなので `variant` はない。棒は回答した人のうちの割合で、回答が0なら `NaN%` にせず棒を描かない。ブラウザは `NaN%` を捨てるため）。②③ と最終順位は T28 の `projector` の部品で描く
-- 選択肢の色（省かずに書く）は `shared/results/choice-colors.ts`、`ChoiceNumber` は `shared/results/choice-style.tsx` にあり、受け付け中のステージと ① で共有する。色を JSX のないファイルに分けるのは、node で動く `test/contrast.test.ts` が棒の不透明度を読むため（`test/` の tsconfig は JSX を読まない）
+やり直しと終了は、帯の中で確かめてから送る。ブラウザの `window.confirm` は、残り時間と受信まで止めてしまうので使わない。
+
+操作を送ると段階が変わり、押したボタンは消える。何もしないとフォーカスが行き先を失うので、次のように移す。
+
+| 起きたこと                                 | フォーカスの行き先             |
+| ------------------------------------------ | ------------------------------ |
+| ホストの操作で段階が変わった               | 新しい段階の見出し             |
+| 時間切れや、別のタブの操作で段階が変わった | 動かさない                     |
+| 離れる確かめで「進行に戻る」を押した       | 今の段階の見出し               |
+| 部屋を終えた                               | 「この部屋は終わりました」の文 |
+
+**目立つボタンには移さない。** Enter を続けて押したときに、正解発表を見せないまま次へ進んでしまうため。
+
+コードは `features/host/` にあり、押せる操作は `host-commands.ts`、帯は `HostControls.tsx`、フォーカスは `HostPage.tsx` が受け持つ。
 
 ## 締切の予備のタイマー
 
-- `host-room.ts` は、`answeringStarted` のたびに、その `remainingMs` のタイマーを掛ける。時間が来て、ストアがまだその問題を受け付け中なら `closeAnswering` を送る。DO の alarm が遅れたときの予備
-- ホストは受け取ってから数え始めるので、DO の締切より前に閉じることはない。2つ目のホストのタブが重ねて送ったものは `invalid_state` になる
-- タイマーは `reconnecting`/`closed` で消す。切れている間に見逃したやり直しや最初からの出し直しで締切が動くうえ、古いタイマーが `hostReady` と送り直しの `answeringStarted` の間に動きうるため
+締切は、部屋の DO が自分のタイマーで行う。このタイマーは遅れることがあるので、ホストの画面も残り時間を数え、0になったら締切を送る。
+
+ホストの画面は、受付開始が届いてから数え始めるので、部屋の DO より早く締め切ることはない。接続が切れたらタイマーを捨て、つなぎ直したあとに届く残り時間で置き直す（`host-room.ts`）。
 
 ## 音
 
-- F18 の音（`shared/sound/`）は、Web Audio の発振器で作り、音のファイルは使わない
-- `createSoundCues`（純粋で、接続ごとに1つ）が、メッセージを合図に変える。`questionShown`（やり直しも）→ 出題、① → 締切、その 0.7 s あと（`AudioContext` の時計で）に `reveal`（ホスト）か `correct`/`incorrect`（回答者。回答していなければ締切だけ）
-- `joined`/`resumed`/`hostReady` のあとは、そのスナップショットの段階のメッセージが届くまで鳴らさない。DO が流れ全体をまとめて送り直すため。別の番号の `questionShown` が来ても、追いつきを終える
-- `host-room`/`player-room` が `onMessage` の中で `sound.play(cues.next(message))` を呼ぶ。コンポーネントの effect では呼ばない
-- `createSoundPlayer()` は1つだけルーターのコンテキストに置く。`main.tsx` が `unlockOnGestures(document, sound)` を足す（`click`/`keydown` を capture で、外さずに聞く。iOS で `interrupted` になった context も、次に触れたときに戻る）
-- その聞き手は `[data-sound-toggle]` を飛ばす。Chrome では、クリックの中で作った context はすぐに `running` になり、トグルの `onClick` より先に React が描き直す。そのため、クリックを2回扱うと、まだ鳴らせないときの「音を出す」が消音になってしまっていた（jsdom では再現できない）
-- 消音は `zubakui:sound` = `off`
-- jsdom には `AudioContext` がないので、既定のプレイヤーは `available: false` になり、トグルを隠す。テストは `test/fake-sound.ts` の `FakeAudioContext` か `recordSounds()` を渡す
+効果音は、ファイルを使わず、ブラウザの Web Audio で作る（`shared/sound/`）。
+
+```mermaid
+flowchart TB
+  M["届いたメッセージ"] --> C["鳴らす音を決める<br/>（sound-cues.ts）"]
+  C --> P["鳴らす<br/>（sound-player.ts）"]
+  G["画面のどこかを押す"] -->|音を出せるようにする| P
+```
+
+- **音は、メッセージが届いたときに鳴らす。** 画面の描画には結びつけない。つなぎ直したときに送り直されるメッセージでは鳴らさない。過ぎた音が、まとめて鳴ってしまうため
+- **ブラウザは、利用者が何か押すまで音を止めている。** だから、画面を押すたびに、鳴らせる状態にする。端末の都合で止まっても、次に押せば戻る
 
 ## ホストのログイン
 
