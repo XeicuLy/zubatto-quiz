@@ -7,6 +7,7 @@
 | 場所                                                                                                                   | 中身                                                                                                                                                                      |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [README.md](../README.md)                                                                                              | ズバクイが何か、開発環境と本番の環境の作り方、手順書の一覧                                                                                                                |
+| [architecture/overview.md](architecture/overview.md)                                                                   | 全体像。ズバクイが何か、構成図、1問の流れ、どのフォルダーに何があるか。初めて読む人の1ページ目                                                                            |
 | [requirements/zubatto-quiz.md](requirements/zubatto-quiz.md)                                                           | 要件定義書。要件の ID（`F*`・`P*` など）と、スコアの計算はここで決める                                                                                                    |
 | [adr/](#adr-の一覧)                                                                                                    | 技術の判断の記録（ADR）。下の一覧から開く                                                                                                                                 |
 | [architecture/backend.md](architecture/backend.md)                                                                     | API の Worker・部屋の DO・`packages/protocol`・`packages/scoring` の動き方と、約束をコードのどこで守っているか。CLAUDE.md の約束の行の説明                                |
@@ -30,7 +31,7 @@
 
 ### 初めて知る人
 
-1. [README.md](../README.md) で、ズバクイが何で、どこで動くかをつかむ
+1. [architecture/overview.md](architecture/overview.md) で、ズバクイが何で、どこで何が動いているかの雰囲気をつかむ
 2. [要件定義書](requirements/zubatto-quiz.md)の「機能要件」と「スコアの計算」で、何ができて、点がどう決まるかを知る
 3. [ADR 0001](adr/0001-backend-runtime-and-realtime-transport.md) で、部屋ごとの Durable Object と WebSocket を選んだ理由を読む。本番を Cloudflare に残し、Go 版を練習用の環境で作ることにした理由は [ADR 0008](adr/0008-go-migration-hosting.md) にある
 4. [ADR 0006](adr/0006-spa-and-api-worker-layout.md) で、画面の Worker と API の Worker の分け方を読む
