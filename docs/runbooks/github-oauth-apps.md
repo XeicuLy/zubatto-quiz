@@ -1,6 +1,8 @@
 # GitHub OAuth App
 
-ホストは GitHub のアカウントでログインする（ADR 0003）。GitHub から戻ってくる先（コールバック URL）が環境ごとに違うので、OAuth App をローカル用と本番用の2つ作る。
+本番やローカルの環境を初めて作るときと、Client Secret を取り替えるときに使う。
+
+ホストは GitHub のアカウントでログインする。GitHub から戻ってくる先（コールバック URL）が環境ごとに違うので、OAuth App をローカル用と本番用の2つ作る。
 
 ## 入れる値
 
@@ -11,7 +13,7 @@
 | Authorization callback URL | `http://localhost:5173/api/auth/callback/github` | `<本番の URL>/api/auth/callback/github`    |
 | Enable Device Flow         | 付けない                                         | 付けない                                   |
 
-- コールバック URL は `BETTER_AUTH_URL` + `/api/auth/callback/github` になる。`BETTER_AUTH_URL` は API の Worker ではなく、ブラウザから見える画面の Worker の URL にする（ADR 0006）
+- コールバック URL は `BETTER_AUTH_URL` + `/api/auth/callback/github` になる。`BETTER_AUTH_URL` は API の Worker ではなく、ブラウザから見える画面の Worker の URL にする
 - `http://localhost:5173` は `vite dev` の既定の URL。ポートを変えたときは、OAuth App と `.dev.vars` の `BETTER_AUTH_URL` も合わせる
 
 ### 本番の URL

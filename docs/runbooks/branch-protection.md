@@ -1,10 +1,12 @@
 # ルールセット（main と v\* のタグ）
 
-main ブランチと `v*` のタグは、リポジトリのルールセット（Settings → Rules → Rulesets）で守る。classic のブランチ保護（Settings → Branches）は使わない。
+main のルールセットを変えるとき、一時的に止めるとき、リポジトリを作り直したとき、打ち間違えたタグを消すときに使う。ルールセットは、リポジトリの Settings → Rules → Rulesets にある（classic のブランチ保護は使わない）。
 
-- main のルールセット: CI が通らないと main にマージできないようにする（M1）。設定の正本は [main-ruleset.json](main-ruleset.json)
-- main の承認のルールセット: 自分のほかが作った PR は、自分が承認しないと main にマージできないようにする（ADR 0020）。設定の正本は [main-review-ruleset.json](main-review-ruleset.json)。[下の「main の承認のルールセット」](#main-の承認のルールセット)
-- `v*` のタグのルールセット: `v*` のタグを作れる（動かせる・消せる）のを、リリースの App（deploy.yaml の `release` が使う）だけにする（ADR 0010・0012）。設定の正本は [release-tag-ruleset.json](release-tag-ruleset.json)。[下の「v\* のタグのルールセット」](#v-のタグのルールセット)
+| 名前                                      | 守ること                                                   | 正本                                                 |
+| ----------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------- |
+| main                                      | CI が通らないと、main にマージできない                     | [main-ruleset.json](main-ruleset.json)               |
+| [main の承認](#main-の承認のルールセット) | 自分のほかが作った PR は、自分が承認しないとマージできない | [main-review-ruleset.json](main-review-ruleset.json) |
+| [`v*` のタグ](#v-のタグのルールセット)    | `v*` のタグを、リリースの App だけが作れる                 | [release-tag-ruleset.json](release-tag-ruleset.json) |
 
 どれも、正本の JSON を `gh api` に渡せば一から作り直せる。main に当てた2つは重なって効き、どちらも満たさないとマージできない。
 
@@ -16,7 +18,7 @@ main ブランチと `v*` のタグは、リポジトリのルールセット（
 | 削除の禁止（`deletion`）                             | あり                                                  | main を消せないようにする                                                                                                                                                                                                                                                                                                                                            |
 | force push の禁止（`non_fast_forward`）              | あり                                                  | main の履歴を書き換えられないようにする                                                                                                                                                                                                                                                                                                                              |
 | PR 必須（`pull_request`）                            | 承認は0件                                             | 承認は、例外を持つ[もう1つのルールセット](#main-の承認のルールセット)で求める。直接 push はできない                                                                                                                                                                                                                                                                  |
-| マージの方法                                         | squash だけ                                           | PR 1つが main の1コミットになり、その題名が CHANGELOG の1行になる（ADR 0009・[release.md](release.md)）                                                                                                                                                                                                                                                              |
+| マージの方法                                         | squash だけ                                           | PR 1つが main の1コミットになり、その題名が CHANGELOG の1行になる（[release.md](release.md)）                                                                                                                                                                                                                                                                        |
 | CodeQL（`code_scanning`）                            | セキュリティの警告は high 以上、ほかは error で止める |                                                                                                                                                                                                                                                                                                                                                                      |
 | Code Quality（`code_quality`）                       | error で止める                                        |                                                                                                                                                                                                                                                                                                                                                                      |
 | 必須のステータスチェック（`required_status_checks`） | `ci`・`e2e`・`pr-title`                               | `ci` と `e2e`（通しの E2E）は `.github/workflows/ci.yaml`、`pr-title`（PR の題名の確認）は `pr-title.yaml` の job 名。どれも main への push でも動かす。デプロイの `verify-ci` が main のコミットで探すため。`storybook.yaml` の `storybook` と `audit.yaml` の `audit` は入れない（[operations.md の「ルールセット」](../architecture/operations.md#ルールセット)） |
@@ -91,7 +93,7 @@ gh api -X PUT repos/XeicuLy/zubatto-quiz/rulesets/<id> -f enforcement=active
 
 ## main の承認のルールセット
 
-コードと pull request に書き込める App（リリースの App や Renovate）は、必須のチェックさえ通れば、自分で PR を作って自分でマージできてしまう。App が乗っ取られても main に入らないように、コードオーナー（自分）の承認を求める（ADR 0020）。
+コードと pull request に書き込める App（リリースの App や Renovate）は、必須のチェックさえ通れば、自分で PR を作って自分でマージできてしまう。App が乗っ取られても main に入らないように、コードオーナー（自分）の承認を求める。
 
 ### 承認のルールセットで決めていること
 
@@ -106,7 +108,7 @@ gh api -X PUT repos/XeicuLy/zubatto-quiz/rulesets/<id> -f enforcement=active
 - `actor_id` は自分の数値の ID で、`gh api user --jq .id` で読める
 - 自分の `gh` で動くものは、手元のエージェントも含めて例外になる。App や bot の PR も、承認を押さずにマージできてしまうので、差分を読んでからマージする
 - 自分の PR でも、マージの前に、覚えのないコミットがないかを見る。App は、ほかの人の PR のブランチにもコミットを足せる。スタックした PR は、上をマージすると下の PR も一緒に入るので、下の PR も見る
-- App を自分の GitHub アカウントで認可すると、App が自分として操作でき、この例外に入ってしまう。Mend の Developer Portal にはログインしない（ADR 0020）
+- App を自分の GitHub アカウントで認可すると、App が自分として操作でき、この例外に入ってしまう。Mend の Developer Portal にはログインしない
 
 ### 承認のルールセットを作る
 
@@ -119,7 +121,7 @@ gh api repos/XeicuLy/zubatto-quiz/codeowners/errors --jq '.errors | length'
 
 1つ目の出力が、このルールセットの `id`。2つ目は `0` ならよい（CODEOWNERS に書き間違いがない）。
 
-1. CI が通っていて承認のない、App か bot の PR（CHANGELOG の PR など）がマージできないことを見る。`BLOCKED` と `REVIEW_REQUIRED` が出ればよい。自分の PR では確かめられない。CodeRabbit の承認1件だけで通ってしまう（ADR 0020）
+1. CI が通っていて承認のない、App か bot の PR（CHANGELOG の PR など）がマージできないことを見る。`BLOCKED` と `REVIEW_REQUIRED` が出ればよい。自分の PR では確かめられない。CodeRabbit の承認1件だけで通ってしまう
 
    ```sh
    gh pr view <番号> --json mergeStateStatus,reviewDecision
@@ -152,7 +154,7 @@ gh api -X PUT repos/XeicuLy/zubatto-quiz/rulesets/<id> -f enforcement=active
 
 ## v\* のタグのルールセット
 
-`v*` のタグは、本番への入口になる。production の Environment は `v*` のタグからのデプロイを許しているので（[deploy.md](deploy.md#github-の-environmentproductionを作る)）、誰でもタグを打てると、好きなコミットに `v*` を打ち、そのタグの上で deploy.yaml を動かして本番に出せてしまう。タグを作れるのを App だけにすれば、タグは「deploy.yaml がデプロイに成功した」あとの `release` でしかできない（ADR 0010・0012）。
+`v*` のタグは、本番への入口になる。production の Environment は `v*` のタグからのデプロイを許しているので（[deploy.md](deploy.md#github-の-environmentproductionを作る)）、誰でもタグを打てると、好きなコミットに `v*` を打ち、そのタグの上で deploy.yaml を動かして本番に出せてしまう。タグを作れるのを App だけにすれば、タグは「deploy.yaml がデプロイに成功した」あとの `release` でしかできない。
 
 ### タグのルールセットで決めていること
 
@@ -185,7 +187,7 @@ gh api repos/XeicuLy/zubatto-quiz/rulesets/<id> \
 
 `enforcement` が `active`、`target` が `tag`、`include` が `["refs/tags/v*"]`、`rules` が `creation`・`update`・`deletion`、`bypass` が App ID の `Integration` 1つだけになっていればよい。設定を画面やコマンドで変えたときは、main のルールセットと同じく（[上の「設定を変える」](#設定を変える)）、`release-tag-ruleset.json` もそろえる。
 
-- `update` のルールには `parameters` を付けない。API のドキュメントでは `update_allows_fetch_and_merge` が必須と書かれているが、タグのルールセットでは付けても受け付けたうえで捨てられ、書き出した設定と合わなくなる（2026-10-28 に作って確かめた）
+- `update` のルールには `parameters` を付けない。API のドキュメントでは `update_allows_fetch_and_merge` が必須と書かれているが、タグのルールセットでは付けても受け付けたうえで捨てられ、書き出した設定と合わなくなる
 - `tools/docs-check` のテストは、対象が `v*` のタグだけであること、3つの禁止がそろっていること（`parameters` がないことも）、bypass が App 1つだけであることを確かめる。App ID の値そのものは確かめないので、作り直したときは自分で見比べる
 - App ID が違っていると、`release` がタグを作れず、Release もできない（[release.md の「失敗したとき」](release.md#失敗したとき)）
 

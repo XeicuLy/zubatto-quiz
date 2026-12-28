@@ -10,7 +10,7 @@
 
 ## GitHub: コマンドで確かめるもの
 
-リポジトリのいちばん上で実行する。読むのに管理者の権限が要るものがあるので、自分のアカウントで `gh auth login` しておく。2026-12-20 に、どのコマンドも動くことを確かめた。
+リポジトリのいちばん上で実行する。読むのに管理者の権限が要るものがあるので、自分のアカウントで `gh auth login` しておく。
 
 ### ルールセットが JSON と同じか
 
@@ -139,7 +139,7 @@ gh api repos/XeicuLy/zubatto-quiz/hooks --jq length
 
 ## Cloudflare: コマンドで確かめるもの
 
-`apps/api` で実行する。先に `pnpm exec wrangler login` でログインしておく。2026-12-20 に、どのコマンドも動くことを確かめた。
+`apps/api` で実行する。先に `pnpm exec wrangler login` でログインしておく。
 
 ### 画面の Worker の preview URL が閉じているか
 
@@ -163,7 +163,7 @@ curl -s -o /dev/null -w 'preview %{http_code}\n' "https://${id%%-*}-$host/"
 curl -s -o /dev/null -w 'api %{http_code}\n' "https://$(printf %s "$host" | sed 's/^zubakui-web/zubakui-api/')/api/health"
 ```
 
-**こう出れば正しい**: `api 404`（上と同じく、本番が `200` のときだけ意味がある）。API の Worker は、画面の Worker からだけ呼ぶ（ADR 0006）。
+**こう出れば正しい**: `api 404`（上と同じく、本番が `200` のときだけ意味がある）。API の Worker は、画面の Worker からだけ呼ぶ。
 
 ### E2E の Worker が残っていないか
 
