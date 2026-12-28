@@ -38,7 +38,7 @@ function restoreFromBackForwardCache() {
 }
 
 describe('GitHub のログインのボタン', () => {
-  // 移るあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、始められなくても戻らない（#331）
+  // 移るあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、始められなくても戻らない
   it('押すと GitHub へ移り、移るあいだはフォーカスを残したまま、もう押せない', async () => {
     const api = stubFakeApi({ hostName: null });
     const { release } = api.hold('POST', '/api/auth/sign-in/social');

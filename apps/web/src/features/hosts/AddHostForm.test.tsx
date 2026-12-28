@@ -24,7 +24,7 @@ function submit(login: string) {
   fireEvent.click(screen.getByRole('button', { name: 'ホストに追加する' }));
 }
 
-describe('ホストを足す（ADR 0013）', () => {
+describe('ホストを足す', () => {
   it('GitHub のユーザー名で足すと、一覧に加わり、toast で知らせ、欄を空にする', async () => {
     const api = stubFakeApi({ isAdmin: true, hosts: [ADMIN], githubUsers: { Octocat: '583231' } });
     await openHosts();
@@ -118,7 +118,7 @@ describe('ホストを足す（ADR 0013）', () => {
     expect(screen.getByRole('link', { name: 'ログインし直す' })).toHaveAttribute('href', '/login');
   });
 
-  // オフラインで押した mutation を止めておくと、つながったときに勝手に送られ、押した覚えのない時に画面が変わる（#332）
+  // オフラインで押した mutation を止めておくと、つながったときに勝手に送られ、押した覚えのない時に画面が変わる
   it('オフラインで押したら、ボタンのそばに通信できないと知らせ、つながっても足さない', async () => {
     const api = stubFakeApi({ isAdmin: true, hosts: [ADMIN], githubUsers: { octocat: '583231' } });
     await openHosts();
@@ -136,7 +136,7 @@ describe('ホストを足す（ADR 0013）', () => {
     expect(screen.queryByRole('heading', { level: 2, name: 'octocat' })).not.toBeInTheDocument();
   });
 
-  // 送っているあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、失敗しても戻らない（#331）
+  // 送っているあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、失敗しても戻らない
   it('送っているあいだも失敗したあとも、押したボタンにフォーカスが残る。重ねて押しても送るのは1回', async () => {
     const api = stubFakeApi({ isAdmin: true, hosts: [ADMIN], githubUsers: { octocat: '583231' } });
     await openHosts();

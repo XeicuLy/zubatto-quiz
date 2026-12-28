@@ -37,7 +37,7 @@ async function openAdmin() {
   return { router, row };
 }
 
-describe('部屋を作る（F1）', () => {
+describe('部屋を作る', () => {
   it('押すと、その問題セットから部屋を作り、その部屋の進行画面へ移る', async () => {
     const api = stubFakeApi({ questionSets: [QUIZ] });
     const { router, row } = await openAdmin();
@@ -75,7 +75,7 @@ describe('部屋を作る（F1）', () => {
     expect(visited.filter((path) => path.startsWith('/rooms/'))).toEqual([secondRoom]);
   });
 
-  it('部屋の作成の応答を待つあいだに一覧を離れて戻っても、作れたら進行中の部屋に出る（#337）', async () => {
+  it('部屋の作成の応答を待つあいだに一覧を離れて戻っても、作れたら進行中の部屋に出る', async () => {
     stubFakeApi({ questionSets: [QUIZ] });
     // 部屋の作成だけ、サーバーが受け取る前で止める。一覧へ戻って部屋の一覧を読んだ時点では、まだ部屋が無い
     const fakeFetch = globalThis.fetch;
@@ -104,7 +104,7 @@ describe('部屋を作る（F1）', () => {
     expect(router.state.location.pathname).toBe('/admin');
   });
 
-  // オフラインで押した mutation を止めておくと、つながったときに勝手に送られ、押した覚えのない時に画面が変わる（#332）
+  // オフラインで押した mutation を止めておくと、つながったときに勝手に送られ、押した覚えのない時に画面が変わる
   it('オフラインで押したら、すぐ通信できないと知らせ、つながっても部屋を作らず、移らない', async () => {
     const api = stubFakeApi({ questionSets: [QUIZ] });
     const { router, row } = await openAdmin();
@@ -133,7 +133,7 @@ describe('部屋を作る（F1）', () => {
     expect(router.state.location.pathname).toBe('/admin');
   });
 
-  // 作っているあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、失敗しても戻らなかった（#331）
+  // 作っているあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、失敗しても戻らなかった
   it('作っているあいだも作れなかったあとも、押したボタンにフォーカスが残る。重ねて押しても送るのは1回', async () => {
     const api = stubFakeApi({ questionSets: [QUIZ] });
     const { row } = await openAdmin();
@@ -159,7 +159,7 @@ describe('部屋を作る（F1）', () => {
     expect(button).not.toHaveAttribute('aria-disabled');
   });
 
-  it('上限まで部屋を開いていたら、移らずに、何を終えれば作れるかを知らせ、終える部屋を一覧に出す（所見 A6）', async () => {
+  it('上限まで部屋を開いていたら、移らずに、何を終えれば作れるかを知らせ、終える部屋を一覧に出す', async () => {
     // 一覧を開いたあとに、別のタブで上限まで作ったことにする。はじめの一覧には、進行中の部屋が1つも出ていない
     const api = stubFakeApi({ questionSets: [QUIZ] });
     const { router, row } = await openAdmin();

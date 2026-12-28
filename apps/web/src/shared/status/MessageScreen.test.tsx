@@ -32,7 +32,7 @@ describe.each(variants)('知らせの画面（%s）', (variant) => {
     expect(screen.getByRole('main').lastElementChild).toBe(screen.getByRole('link', { name: '一覧へ戻る' }));
   });
 
-  // 画面ごと入れ替わると、前の画面にあったフォーカスは消えて body へ落ちる（#331）
+  // 画面ごと入れ替わると、前の画面にあったフォーカスは消えて body へ落ちる
   it('出たときにフォーカスが body に落ちていたら、見出しで拾う', () => {
     render(
       <MessageScreen variant={variant} title="この部屋は終わりました" body="一覧から新しく部屋を作ってください。" />,

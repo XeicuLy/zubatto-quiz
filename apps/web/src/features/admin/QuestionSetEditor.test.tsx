@@ -39,7 +39,7 @@ const saveButton = () => screen.getByRole('button', { name: '保存する' });
 const saveAndListButton = () => screen.getByRole('button', { name: '保存して一覧へ' });
 const toasts = () => screen.getByRole('region', { name: '通知' });
 
-describe('問題セットの編集（F4・F7・F9）', () => {
+describe('問題セットの編集', () => {
   it('開くと、保存した問題セットが入っている', async () => {
     stubFakeApi({ questionSetDetails: [SET] });
 
@@ -75,7 +75,7 @@ describe('問題セットの編集（F4・F7・F9）', () => {
     expect(within(card(1)).getByLabelText('問題文')).toHaveValue('部長の十八番は？');
   });
 
-  it('保存して開き直すと、同じ内容になる（F7）', async () => {
+  it('保存して開き直すと、同じ内容になる', async () => {
     const api = stubFakeApi({ questionSetDetails: [SET] });
     const first = await openEditor();
     await screen.findByLabelText('問題セットの名前');
@@ -178,7 +178,7 @@ describe('問題セットの編集（F4・F7・F9）', () => {
     expect(await screen.findByLabelText('問題セットの名前')).toHaveValue('別のタブの名前');
   });
 
-  it('正解を選んでいない問題があれば保存せず、直すところを示し、直すと誤りが消える（F4）', async () => {
+  it('正解を選んでいない問題があれば保存せず、直すところを示し、直すと誤りが消える', async () => {
     const api = stubFakeApi({ questionSetDetails: [SET] });
     await openEditor();
     await screen.findByLabelText('問題セットの名前');
@@ -207,7 +207,7 @@ describe('問題セットの編集（F4・F7・F9）', () => {
     expect(await within(toasts()).findByText(`「${SET.title}」を保存しました`)).toBeVisible();
   });
 
-  it('直すところがあれば、「保存して一覧へ」でも保存せず、編集画面に留まる（F4）', async () => {
+  it('直すところがあれば、「保存して一覧へ」でも保存せず、編集画面に留まる', async () => {
     const api = stubFakeApi({ questionSetDetails: [SET] });
     const { router } = await openEditor();
     await screen.findByLabelText('問題セットの名前');
@@ -220,7 +220,7 @@ describe('問題セットの編集（F4・F7・F9）', () => {
     expect(router.state.location.pathname).toBe(EDIT_PATH);
   });
 
-  it('名前を空にして保存すると、名前の欄に誤りを出して読み上げる（F4）', async () => {
+  it('名前を空にして保存すると、名前の欄に誤りを出して読み上げる', async () => {
     stubFakeApi({ questionSetDetails: [SET] });
     await openEditor();
     await screen.findByLabelText('問題セットの名前');
@@ -323,7 +323,7 @@ describe('問題セットの編集（F4・F7・F9）', () => {
     expect(screen.getByLabelText('問題セットの名前')).toHaveValue('消えては困る名前');
   });
 
-  // オフラインで押した mutation を止めておくと、つながったときに勝手に送られ、押した覚えのない時に画面が変わる（#332）
+  // オフラインで押した mutation を止めておくと、つながったときに勝手に送られ、押した覚えのない時に画面が変わる
   it('オフラインで保存したら、すぐ通信できないと知らせ、つながっても保存しない。書いた内容は残す', async () => {
     const api = stubFakeApi({ questionSetDetails: [SET] });
     const { router } = await openEditor();
@@ -371,7 +371,7 @@ describe('問題セットの編集（F4・F7・F9）', () => {
   });
 });
 
-describe('問題セットを作る（F4・F7）', () => {
+describe('問題セットを作る', () => {
   /** 空の下書きの第1問に、保存できる中身を入れる */
   function fillNewSet(title: string) {
     fireEvent.change(screen.getByLabelText('問題セットの名前'), { target: { value: title } });
@@ -519,7 +519,7 @@ describe('問題セットを作る（F4・F7）', () => {
     expect(api.requestsTo('POST', '/api/question-sets')).toHaveLength(1);
   });
 
-  it('上限まで持っているホストが作ろうとすると、上限の文と、別のタブで一覧を開くリンクを出し、下書きのまま留まる（所見 A6）', async () => {
+  it('上限まで持っているホストが作ろうとすると、上限の文と、別のタブで一覧を開くリンクを出し、下書きのまま留まる', async () => {
     const full = Array.from({ length: MAX_QUESTION_SETS_PER_HOST }, (_, i) => ({
       id: `00000000-0000-4000-9000-${String(i).padStart(12, '0')}`,
       title: `問題セット${i + 1}`,
@@ -571,8 +571,8 @@ describe('問題セットを作る（F4・F7）', () => {
   });
 });
 
-// 保存のあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、保存が終わっても戻らなかった（#331）
-describe('選択肢のコメント（F20）', () => {
+// 保存のあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、保存が終わっても戻らなかった
+describe('選択肢のコメント', () => {
   const WITH_COMMENTS: QuestionSetDetail = {
     ...SET,
     questions: [{ ...SET.questions[0]!, choiceComments: ['', '正解！入社した年のアニメ', '', ''] }, SET.questions[1]!],

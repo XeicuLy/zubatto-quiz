@@ -46,16 +46,13 @@ const choiceBadge = [
   'bg-choice-4 text-choice-4-foreground',
 ] as const;
 
-/**
- * 選択肢の欄に出す、入れる値の例（番号ごと）。問題文の例「部長の十八番は？」の答えにそろえる。
- * placeholder は名前の代わりにならないので、欄の名前は aria-label の「選択肢N」のまま
- */
+/** 選択肢の欄に出す、入れる値の例（番号ごと）。問題文の例「部長の十八番は？」の答えにそろえる */
+// placeholder は名前の代わりにならないので、欄の名前は aria-label の「選択肢N」のまま
 const choiceExamples = ['例: 演歌', '例: アニソン', '例: 洋楽ロック', '例: 歌わない'] as const;
 
-/**
- * 1問の編集（F4・F9・F20）。問題文・2〜4個の選択肢・正解・制限時間を入れ、並べ替えと消すもここから行う。
- * 選択肢のコメントは任意で、書く人は少ないので、問題ごとのボタンで欄を開く。閉じるとコメントは消える（中身があれば確かめる）
- */
+/** 1問の編集。問題文・選択肢・正解・制限時間を入れ、並べ替えと消すもここから行う */
+// 選択肢のコメントは、書く人が少ないので、問題ごとのボタンで欄を開く。
+// いつも出すと、スマホでは選択肢1つが3段になり、ふだんの問題作りが重くなる
 export function QuestionEditor({ question, index, count, errors, dispatch, ref }: QuestionEditorProps) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -340,10 +337,8 @@ export function QuestionEditor({ question, index, count, errors, dispatch, ref }
   );
 }
 
-/**
- * Field の外の誤り（選択肢・コメントと、選択肢と正解のまとまり）。aria-describedby から id で指す。見た目は Field の誤りにそろえる。
- * role="alert" は付けない。保存を押したときは帯の「直すところがあります」が知らせ、選択肢ごとに読み上げると多すぎる
- */
+/** Field の外の誤り（選択肢・コメントと、選択肢と正解のまとまり）。aria-describedby から id で指す */
+// role="alert" は付けない。保存を押したときは帯の「直すところがあります」が知らせ、選択肢ごとに読み上げると多すぎる
 function FieldError({ id, message, className }: { id: string; message: string; className?: string }) {
   return (
     <p id={id} className={cn('font-bold text-destructive', className)}>

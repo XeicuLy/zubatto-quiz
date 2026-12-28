@@ -122,7 +122,7 @@ describe('emptyDraft', () => {
 });
 
 describe('newQuestion', () => {
-  it('2択・正解なし・制限時間10秒（F9 の初期値）・コメントの欄は閉じて始まる', () => {
+  it('2択・正解なし・制限時間10秒・コメントの欄は閉じて始まる', () => {
     expect(newQuestion('k1')).toEqual({
       key: 'k1',
       text: '',
@@ -158,13 +158,13 @@ describe('editorReducer', () => {
     expect(next.questions[0]).toMatchObject({ choices: ['A', 'C'], choiceComments: ['Aの説明', 'Cの説明'] });
   });
 
-  it(`選択肢が${MAX_CHOICES}つあれば、もう足さない（F4）`, () => {
+  it(`選択肢が${MAX_CHOICES}つあれば、もう足さない`, () => {
     const state = draftWith(question({ choices: ['A', 'B', 'C', 'D'] }));
 
     expect(editorReducer(state, { type: 'addChoice', index: 0 })).toBe(state);
   });
 
-  it('選択肢が2つなら、もう消さない（F4）', () => {
+  it('選択肢が2つなら、もう消さない', () => {
     const state = draftWith(question({ choices: ['A', 'B'] }));
 
     expect(editorReducer(state, { type: 'removeChoice', index: 0, choiceIndex: 1 })).toBe(state);
@@ -299,7 +299,7 @@ describe('correctIndexAfterRemoving', () => {
   });
 });
 
-describe('validateDraft（F4・F9）', () => {
+describe('validateDraft', () => {
   it('通れば、前後の空白を除き、制限時間をミリ秒にした保存する値を返す', () => {
     const result = validateDraft(
       draftWith(question({ text: '  問題文  ', choices: [' A ', 'B'], correctIndex: 1, limitSeconds: '15' })),

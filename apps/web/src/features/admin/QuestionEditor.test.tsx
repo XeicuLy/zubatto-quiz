@@ -63,7 +63,7 @@ function question(overrides: Partial<QuestionDraft> = {}): QuestionDraft {
   };
 }
 
-describe('1問の編集（F4・F9）', () => {
+describe('1問の編集', () => {
   it('問題文・選択肢・正解・制限時間を入力できる', () => {
     render(<Harness question={question()} />);
 
@@ -80,7 +80,7 @@ describe('1問の編集（F4・F9）', () => {
     expect(screen.getByLabelText('制限時間')).toHaveValue(30);
   });
 
-  it('制限時間は、初めは10秒（F9）', () => {
+  it('制限時間は、初めは10秒', () => {
     render(<Harness question={question()} />);
 
     expect(screen.getByLabelText('制限時間')).toHaveValue(10);
@@ -177,7 +177,7 @@ describe('1問の編集（F4・F9）', () => {
   });
 });
 
-describe('選択肢のコメント（F20）', () => {
+describe('選択肢のコメント', () => {
   it('ふだんは閉じていて、ボタンでその問題の全選択肢のコメントの欄を開き、最初の欄へフォーカスを移す', () => {
     render(<Harness question={question({ choices: ['A', 'B', 'C'] })} />);
 

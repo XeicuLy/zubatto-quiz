@@ -18,7 +18,7 @@ async function redirectTarget(promise: Promise<unknown>): Promise<unknown> {
   return null;
 }
 
-describe('requireAdmin（ADR 0013）', () => {
+describe('requireAdmin', () => {
   it('管理者なら、そのまま通す', async () => {
     stubFakeApi({ isAdmin: true });
 

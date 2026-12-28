@@ -10,10 +10,7 @@ export interface GithubSignIn {
   signIn: () => Promise<void>;
 }
 
-/**
- * GitHub のログインを始める（ADR 0003）。ログインの画面と入口が使う。
- * 始められなかったときの文は、呼ぶ側が置く場所に合わせて出す
- */
+/** GitHub のログインを始める。始められなかったときの文は、呼ぶ側が置く場所に合わせて出す */
 export function useGithubSignIn(): GithubSignIn {
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<unknown>(null);

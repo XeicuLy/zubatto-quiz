@@ -51,7 +51,7 @@ const roomRowOf = async (title: string) =>
     .getByRole('heading', { level: 3, name: title })
     .closest('li')!;
 
-describe('進行中の部屋（#337・ADR 0018）', () => {
+describe('進行中の部屋', () => {
   it('開いている部屋を、題名・段階・参加者の数・作った時刻（日本の時刻）と一緒に、作った新しい順に並べる', async () => {
     stubFakeApi({ questionSets: [QUIZ], openRooms: [LOBBY, PLAYING, FINAL] });
 
@@ -78,7 +78,7 @@ describe('進行中の部屋（#337・ADR 0018）', () => {
     expect(server.latest.url).toBe(`ws://localhost:3000/api/rooms/${PLAYING.roomId}/ws/host`);
   });
 
-  it('部屋の ID を文字として出さない（S3）', async () => {
+  it('部屋の ID を文字として出さない', async () => {
     stubFakeApi({ questionSets: [QUIZ], openRooms: [LOBBY] });
 
     await openAdmin();
@@ -107,7 +107,7 @@ describe('進行中の部屋（#337・ADR 0018）', () => {
     expect(await roomRowOf(QUIZ.title)).toHaveTextContent('参加の受付中 / 0人');
   });
 
-  // 404 は、部屋の一覧を持たない API（Go の練習環境、ADR 0008）につないだときに起きる。4xx なのでやり直さずにすぐ知らせる
+  // 404 は、部屋の一覧を持たない API（Go の練習環境）につないだときに起きる。4xx なのでやり直さずにすぐ知らせる
   it('部屋の一覧を読めなかったら、問題セットの一覧はそのまま出し、節の中で知らせる', async () => {
     stubFakeApi({ questionSets: [QUIZ], openRooms: [LOBBY] });
     const fakeFetch = globalThis.fetch;

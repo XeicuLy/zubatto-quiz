@@ -349,82 +349,93 @@ flowchart TB
 
 ## ホストのログイン
 
-- `src/api/auth-client.ts` が、Better Auth（`better-auth/client`）を import する唯一のファイル。Go へ作り直すときは、このファイルだけを置き換える。出すのは `fetchHostSession`、`githubSignInUrl`、`signOut`
-- `githubSignInUrl` は `errorCallbackURL: '/login'` を送る。そのため、許可リストで断られると `/login?error=host_not_allowed` へ戻る。jsdom は移動できないので `disableRedirect` を使い、呼ぶ側が `location.assign` する
-- クライアントは `customFetchImpl` で、呼ぶたびに全体の `fetch` を引く。そうしないと、テストで差し替えた `fetch` が使われない
-- ログインを始めるのは `src/shared/auth/` の `useGithubSignIn`（hook）と `GithubSignInButton`（GitHub のマーク付きの `Button`）。ログインの画面と入口が使う（feature 同士は import できないので shared に置く）。始められなかったときは `startError` に入れ、文は呼ぶ側が出す（ログインの画面は誤りのカード、入口は `ActionError`）
-- URL を受け取るまでのあいだに別の画面へ移ったら（部品が消えたら）、届いた応答では GitHub へ移らない。`await` のあとに `mounted` の ref を確かめる
-- GitHub へ移ったあと「戻る」で bfcache からページが戻ると、`starting` が残ってボタンを押せなくなる。そのため `pageshow` の `persisted` で戻す。jsdom の `location.assign` は上書きできない（`vi.spyOn` は Cannot redefine property になる）ので、テストは `vi.stubGlobal('location', …)` で差し替える
-- 入口（`routes/index.tsx`）の `loader` も `hostSessionQueryOptions` を読むが、「GitHub でログイン」と「問題セットへ」を出し分けるためだけ。`.catch(() => null)` で包み、読めなくてもログインしていないとして入口を出す。ログイン済みでも `/admin` へは移さない
-- `routes/admin/route.tsx` の `beforeLoad` は `requireHost`（`src/shared/auth/require-host.ts`）。`queryClient.query(hostSessionQueryOptions)`（`src/api/host-session.ts`）を呼び、セッションがなければ `redirect({ to: '/login' })`。ホストだけのルートでは、これを使い回す
-- キャッシュしたセッションは信じない（既定の `staleTime: 0` で毎回読み直す）。そのため、ほかのタブやサーバーで終わったセッションのまま `/admin` の中を移り、キャッシュした一覧を見ることはできない。`/login` の `beforeLoad` も同じことをし、ログイン済みのホストを `/admin` へ送る
-- ログアウトは `queryClient.clear()` を呼ぶので、セッションも一覧も残らない
-- この確かめは画面を隠すだけで、データを守るのは API の `requireHost`（S1）
-- TanStack Query 5.104 は `fetchQuery`、`prefetchQuery`、`ensureQueryData` を非推奨にし、`queryClient.query(options)` に置き換えた（先読みには `.catch` を足し、ensure には `staleTime: 'static'` を使う）。`fetchQuery` と同じく、`query` は options に `retry` がなければやり直さない
+ホストは GitHub でログインする。パスワードは持たない。
+
+```mermaid
+sequenceDiagram
+  participant H as ホストの画面
+  participant A as API
+  participant G as GitHub
+  H->>A: 「GitHub でログイン」を押す
+  A-->>H: GitHub の URL
+  H->>G: 移る
+  G-->>A: 本人だと確かめて戻す
+  alt 許可リストにいる
+    A-->>H: 問題セットの一覧へ
+  else いない
+    A-->>H: ログイン画面へ戻し、理由を出す
+  end
+```
+
+ログインの道具（Better Auth）に触るのは `src/api/auth-client.ts` だけにする。API を Go で作り直すときに、このファイルだけを直せば済む。
+
+- **管理画面は、移るたびにログインを確かめ直す**（`requireHost`）。前に読んだ値を信じると、別のタブでログアウトしたあとも、画面の中を移れてしまう
+- **画面の確かめは、見せないためだけのもの。** データを守っているのは、[API の側の確かめ](backend.md#ホストの認証)
+- **ログアウトしたら、読んだデータを全部捨てる。** 残すと、次に使う人に前のホストの一覧が見える
 
 ## ホストの管理
 
-- `/admin/hosts`（`src/routes/admin/hosts.tsx` と `src/features/hosts/`）は、管理者が許可リストを見て、GitHub のユーザー名でホストを足し、外す画面（ADR 0013、#293）。HTTP は `src/api/hosts.ts`（`/api/admin/hosts`）と `src/api/me.ts`（`/api/me`）が呼び、応答は protocol のスキーマで読む（ADR 0011）
-- `beforeLoad` は `requireAdmin`（`src/shared/auth/require-admin.ts`）。親の `/admin` の `requireHost` のあとに動き、`queryClient.query(meQueryOptions)` で移るたびに読み直す。管理者でなければ `/admin` へ、401 なら `/login` へ移し、それ以外の失敗は投げてエラーの画面を出す。これは画面を隠すだけで、守りは API の `requireAdmin`（毎回 D1 を読む）
-- 上の帯（`AdminLayout`）のロゴは入口（`/`）へのリンクにする。帯の下の段（`<nav aria-label="管理画面">`）には、どのホストにも「問題セット」と「使い方」のリンクを出し、`useQuery(meQueryOptions)` で読んで管理者にだけ「ホストの管理」を間に足す。読めないあいだと失敗したときは出さない。「使い方」は管理画面の外へ出るので最後に置く。いまの画面のリンクには TanStack Router が `aria-current="page"` を付ける。「問題セット」は `activeOptions: { exact: true }` にし、`/admin/sets/…` では印を付けない。`features/hosts` は `features/admin` を読まず、帯からは `<Link to="/admin/hosts">` だけでつなぐ
-- 一覧は足した順（API の順）。見出しは `note`（足したときの GitHub の名前）で、コマンドで足してメモがなければ、薄い色の「メモなし」。GitHub の名前は変えられるので、どの行にも「GitHub ID ○○ / 足した日」を添える。日は日本の時刻で、年も出す。管理者の行には「管理者」の印を出し、外すボタンは出さない。読んでいる管理者自身の行（API の `isYou`、#383）には、見出しの中に「あなた」の印を出す。見出しで移る読み上げでも名前と一緒に読まれるよう、見出しの外には置かない。自分の行はメモがないこと（コマンドで足した最初の管理者）が多く、「メモなし」だけでは見分けられないため。形は最終ランキングの「あなた」（`shared/results/RankRow.tsx` の `MeChip`）にそろえるが、結果の画面の部品なので読まずに、行がカードの上にあるぶん色を反転させて `bg-primary`・`text-primary-foreground` にする。自分かどうかを画面で比べないのは、画面が自分の GitHub ID を持たず、名前やメモでは外れるため
-- 追加のフォーム（`AddHostForm`）は、`normalizeLogin` で前後の空白を除き、先頭の `@` を1つ外し、そのあとの空白（`@ octocat`）も除いてから、protocol の `githubLoginSchema` で確かめる。GitHub のページは名前を `@octocat` と出すため。送るのはこの整えた値そのもので、スキーマは確かめるだけ。欄を空にするか・誤りを出すかは、この値と送った名前を比べて決めるので、2つは同じ関数から出す。誤りは直す場所で出し分ける
-  - 入れた名前で直せるもの（空、形の誤り、GitHub にいない 404、もういる 409）: `Field` の `error`（欄の下）。入れた名前は残す
-  - やり直せば通るかもしれないもの（GitHub が答えない 502、通信の失敗、401 など）: ボタンのそばの `ActionError`。502 は本文の `code`（`github_unavailable`）を見て、「少し待ってから」と添える
-- 外すときは、行の中の `ConfirmDialog` で「その人のログインが切れ、進行中の部屋も進められなくなります。作った問題セットもすべて消えます。元に戻せません。」と添える。API はその人の `user` の行ごと消し（cascade で問題セットも消える）、足し直しても問題セットは戻らない（[ADR 0016](../adr/0016-do-not-keep-host-personal-data.md)）
-- 成功（足した、外した）は `notify` の toast で知らせる。名前は GitHub が返した書き方（`note`）で、メモがなければ GitHub ID で出す。タブのタイトルは「ホストの管理」で、名前は入れない（S3）
-- mutation の後始末で一覧を読み直すのは、サーバーの一覧が画面とずれたと分かるときだけ（足せた、外せた、外すときの 404、足すときの 409）。401 などで読み直すと、一覧の場所にも同じ誤りが出て、外すときは行ごと消えて誤りとフォーカスも流れる。問題セットの一覧の「消す」も同じにする。タブに戻ったときやつなぎ直したときの TanStack Query の読み直し（`refetchOnWindowFocus`・`refetchOnReconnect`）は残す。別のタブや別の管理者の変更を一覧に出すためで、セッションが切れていれば、一覧の場所に「ログインが切れました」とログインし直す導線が出るのは正しい知らせ
-- 足せたら欄を空にするのは、欄の値（整えたもの）が送った名前のままのときだけ。送っているあいだに打ち替えた名前は、まだ送っていないので残す
-- 欄の下の誤りも、いまの欄の名前についてのものだけを出す。形の誤りは打ったら消し、API の誤り（404・409）は、送った名前（mutation の `variables`）が欄の値（整えたもの）と同じときだけ出す。送っているあいだに打ち替えたあとで届いた誤りも出さない。ボタンのそばの `ActionError` は、次に押すまで残す
-- テストの偽の API（`test/fake-api.ts`）は `isAdmin`・`hosts`・`selfGithubUserId`・`githubUsers`・`githubUnavailable` を受け取る。一覧では、`selfGithubUserId` の行にだけ `isYou: true` を付ける（渡さなければどの行も自分でない）。管理者でなければ `/api/admin/*` は 403 `forbidden` を返す。e2e の `loginAsHost(context, { admin: true })` は管理者のホストでログインし、`a11y.spec.ts` がこの画面を両方の幅で調べる。e2e では GitHub に問い合わせないよう、足す操作は形の誤りまでにする
+`/admin/hosts` は、管理者がホストを足し、外す画面。GitHub のユーザー名で足す。管理者でない人が開くと、問題セットの一覧へ移る（`requireAdmin`）。
+
+失敗は、直す場所に出す。
+
+| 失敗                                                          | 出す場所     |
+| ------------------------------------------------------------- | ------------ |
+| 名前を直せば通る（形の誤り、GitHub にいない、もう足してある） | 入力欄の下   |
+| もう一度押せば通るかもしれない（通信の失敗など）              | ボタンのそば |
+
+- **操作のあとに一覧を読み直すのは、サーバーの一覧が画面とずれたと分かったときだけ。** ログインが切れたときに読み直すと、一覧の場所にも同じ誤りが出て、行のそばの誤りが消える。問題セットの一覧も同じ。タブに戻ったときの読み直しは、いつも行う
+- **行を消したとき、フォーカスがその行にあれば、画面の見出しへ移す。** 押したボタンが、行ごと消えるため
+
+外すと何が消えるかは、[backend.md](backend.md#ホストの認証) にある。
 
 ## 問題セットの編集
 
-- HTTP の呼び出しは `src/api/` に置く。`question-sets.ts` と `rooms.ts` は、`request.ts` を通して `/api/question-sets` と `/api/rooms` を呼び、応答を protocol のスキーマで読む。2xx 以外は `ApiError(status, code)`（`errors.ts`）を投げる。`code` は本文の `error`（protocol の `httpErrorSchema`）で、`safeParse` で読めたときだけ入り、csrf() の 403 のように本文が JSON でない応答では `null`。`questionSetsQueryOptions` は 4xx をやり直さないので、401 ならすぐに「ログインが切れました」を出す。やり直しの決まり（`retryUnlessClientError`）は `request.ts` にあり、どの `queryOptions` も `retry` にこれを渡す
-- 一覧の「問題セットを作る」は、`/admin/sets/new` への `<Link>`（`buttonVariants()`）で、何も保存しない。サーバーは空のセット（0問や空の値）を受け付けないので、保存前の新規は画面の中だけで持ち、API は変えない。作らずに離れても、一覧に仮のセットは増えない。`/admin/sets/new` は静的な経路なので、TanStack Router は `$setId` より先に一致させる（index > 静的 > 動的。2026-11-14 に確かめた）
-- `/admin/sets/new` は何も読まず、`QuestionSetEditor` に `initial={undefined}` を渡す。下書きは `emptyDraft()`（名前は空、`newQuestion` の1問）から始まり、見出しとタイトルは「問題セットを作る」
-- 編集画面（`/admin/sets/$setId`）の loader は、`questionSetQueryOptions(setId)` を読む（訪れるたびに新しく読む）。ルートには `gcTime: 0` を付け、読み終えてから画面を出す。TanStack Router は離れた match を `gcTime`（既定 5 分）のあいだ持ち、開き直すと古い loaderData で先に画面を出して、裏で読み直す（`staleTime` や `shouldReload` を変えても、裏で読む扱いは変わらない）。ほかの画面は `useQuery` で読むので古くならないが、編集画面だけは loaderData を下書きへ1回だけ写すので、保存する前の内容から編集を始めてしまう。router 全体の `defaultStaleReloadMode: 'blocking'` にしないのは、一覧やホストの管理まで移るたびに待つようになるため。`gcTime: 0` で消えるのは Router の match だけで、Query の取得は止まらない。`queryClient.query()` は実行中の同じキーの取得に合流するので、読み終える前に離れて開き直すと、そのあいだに別のタブで保存した分を拾えない。そのため loader は、`cancelQueries`（`exact: true`）で残っている取得を取り消してから `query()` を読む（初めて開くときはまだデータがなく、`cancelRefetch` は効かない）。回帰テストは、同じ router のまま一覧を経て開き直す（router を作り直すと、ページの読み込み直しと同じでキャッシュを通らない）。ルートの `errorComponent` が `LoadErrorCard` で 401/404 を出す。`QuestionSetEditor`（`setId` を key にする）は、loader のデータから下書きを1回だけ作る（`useReducer` の初期化の関数で、`initial` がなければ `emptyDraft()`、あれば `draftOf`）
-- 名前・問題文・選択肢には、入れる値の例を `placeholder`（「例: 2026 内輪クイズ」「例: 部長の十八番は？」、選択肢は番号ごとに「例: 演歌」…）で出す。placeholder は名前の代わりにならないので、選択肢の欄は `aria-label` の「選択肢N」のまま。文字の色は `muted-foreground` で、欄の背景の `card` に 4.5:1 以上（`test/contrast.test.ts` の組）
-- 下書き（`question-set-draft.ts`）は `QuestionSetInput` ではない。`correctIndex` は `null`（まだ正解を選んでいない）でもよく、制限時間は入力欄の秒の文字列。選択肢のコメント（`choiceComments`）は、欄を閉じていても、いつも `choices` と同じ長さで持つ。`draftOf` で読み込み、`addChoice`・`removeChoice` で選択肢と一緒に動かし、`validateDraft` が送る（前後の空白を除いて全部空なら送らない）。下書きで落とすと、問題を入れ直す保存（PUT）でコメントが NULL に戻り、名前だけ変えても消える。欄を開いているかは `commentsOpen` で持ち（保存しない）、`draftOf` はコメントが1つでもある問題だけ開いておく
-- 編集はすべて純粋な関数 `editorReducer` を通す。選択肢が2〜4個、問題が1〜100問の外に出る編集には、同じ状態を返す
-- `validateDraft` は protocol の `questionSetSchema` を動かし、問題の場所（`'questions.1.correctIndex'`）ごとに日本語のメッセージを1つ当てる。自分では決まりを持たない
-- エラーは最初に保存を押したときから出し、そのあとはホストが打つたびに直す。誤りがあれば、どちらのボタンでも送らず、移らない
-- 誤りで止めたときは、`flushSync` で誤りを描いてから、純粋な関数 `firstErrorFocus` が選ぶ欄へフォーカスを移す（#334）。画面の上から最初の誤りで、名前、各問の問題文・選択肢（選択肢ごとに欄、そのコメントの順）・正解・制限時間の順。正解の誤り（と選択肢の数の誤り）はまとまり（`fieldset`）の説明なので、その問題の最初のラジオへ移す。欄の誤りは `aria-describedby` でつながっているので、移った先で読まれ、そのまま直せる。帯の要約（`role="alert"`）は今のままで、要約をリンクの並びにはしない。描く前に移すと、説明がまだヒントのままで読まれる
-- 編集の操作も、純粋な関数 `focusAfter(draft, action)` が行き先を決める。足したら足した欄（問題は問題文、選択肢はその欄）、消したら同じ位置に来たもの（最後なら1つ前。問題は見出しの `h2`、選択肢は欄）、並べ替えたら動いた問題の押したボタン（端に着いて押せなくなったら反対のボタン）、コメントの欄を開いたら最初のコメントの欄、閉じたら開け閉めのボタン。問題を消したあとを「この問題を消す」にしないのは、Enter を続けて押すと次の問題まで消えるため。並べ替えでは、React が `<li>` の DOM を動かすので、押せるボタンのままでもフォーカスが外れる。行き先は位置ではなく問題の `key` で指す（`EditorFocus`）。`QuestionSetEditor` は、行き先があるときだけ `flushSync(() => dispatch(action))` で描いてから移し、欄に打つ操作では `flushSync` を通さない。`Field` は id を自分で作るので、欄は ref で持ち、`QuestionEditor` が React 19 の `ref` で `focus(field)` を出す
-- 選択肢の行は2列の grid（番号の丸、欄）で、「正解」と「消す」は md 未満では欄の下の段（左に正解、右に消す）、md からは3列目に置く。390 px でも欄が行いっぱいに広がり、入れた値を読める。2段になるぶん、md 未満では選択肢の間を段の間より広げる。選択肢の誤りとコメントの欄は、grid の中で `col-start-2` にする。前の段の2列目が埋まっていれば次の段へ送られるので、md 未満では「欄 → 正解・消す → 誤り → コメント」、md からは欄の下に「誤り → コメント」と並び、3列目の下は空く。コメントを正解・消すより上に置かないのは、選択肢の欄が2つ並んだように見えるため
-- 選択肢のコメント（F20）は、問題ごとのボタンで欄を開く。書く人は少ないので、欄をいつも出すと、スマホでは選択肢1つが3段になり、ふだんの問題作りが重くなる。ボタンは「選択肢を追加」の横（legend の行は fieldset の名前なので置けない）。閉じているときは破線の outline の「選択肢にコメントを書く」、開いたら「この問題を消す」と同じ link＋`text-destructive` の「コメントをすべて消す」。1つの `Button` の中身を入れ替えるので、押したあともフォーカスは同じ要素に残る
-- 閉じると、reducer の `toggleComments` がコメントを全部空にする。隠したまま保存され、知らないうちに投影に出ることがないようにするため。閉じているときはいつも空なので、閉じた問題にコメントの誤りは出ない。書いたものがあれば（`hasChoiceComments`。空白だけは書いていないのと同じ）、ボタンと置き換えて `ConfirmDialog`（「選択肢のコメントを消しますか？」、確定「コメントを消す」、取り消し「残す」）を出す。「残す」に初めからフォーカスし、戻るとボタンへ戻す（`useConfirm`）。確定では `confirm.close()` を先に呼んでから `toggleComments` を送る。送る側の `flushSync` で両方が一度に描かれ、戻ったボタンへフォーカスを移せる
-- コメントの欄は2行の `Textarea`（中身に合わせて伸びる）で、名前は `aria-label="選択肢Nのコメント"`。欄の下の右に字数の目安（「12/40」）を出す。数えるのは protocol の `choiceCommentLength`（前後の空白を除いたコードポイント。絵文字も1字）で、スキーマと同じ関数を使う。目安は `aria-describedby` でつなぐだけで live region にはせず、打つたびには読み上げない。誤りがあれば、誤りと目安の両方を説明にする
-- `validateDraft` の文言は、コメントでは issue の `code` で分ける。改行や制御文字は regex の `invalid_format`、長さは refine の `custom` で、どちらも `too_big` にはならない
-- 保存のボタンは「保存する」（編集画面に留まる）と「保存して一覧へ」（`/admin` へ移る）の2つ。送る PUT は同じで、違いは保存できたあとに移るかどうかだけ。書き終えて一覧で部屋を作る流れが本筋なので、「保存して一覧へ」を主（`default`）にし、「保存する」は `outline` にする。2つのボタンは1つの箱に包み、折り返してもボタンの間では割れないようにする。lg 未満では状態の文を上の段に、ボタンを幅を分け合って下の段に置く（同じ帯に出る `ConfirmDialog` と同じ形と切り替えの幅）
-- 保存の流れは `use-question-set-save.ts` の `useQuestionSetSave({ setId, draft })` が持つ。mutation、最後に保存できた下書き（`savedDraft`）、保存先の ID（`savedId`）、`dirty`、`useBlocker` をまとめ、`save(input, intent)` を返す。画面は `validateDraft` を通した `input` だけを渡す
-- `savedId` がなければ作り（`createQuestionSet` で POST）、あれば書き換える（`saveQuestionSet` で PUT）。作れたら、移る前に `savedId` を入れる。置き換えて移る先の loader を待つあいだにもう一度押されても、2つ目を作らず PUT するため
-- `/admin/sets/new` にいるあいだ（`setId` が `undefined`）は、「保存する」で `/admin/sets/$setId` へ、「保存して一覧へ」で `/admin` へ、どちらも `replace` で移る。戻る操作で空の作成画面に戻らないため。保存のあいだに打った分で確かめが出て「編集に戻る」を選んでも、押し直せば移れる
-- 作った先の編集画面は作り直され、押した「保存する」は消える。そこで `navigate` の `state: { focusSave: true }`（`router.tsx` で `HistoryState` を拡張した）を付け、移った先の `QuestionSetEditor` が `useLayoutEffect` で「保存する」にフォーカスする。続けて書け、もう一度押しても PUT するだけ。history state は再読み込みでも残るので、再読み込みしたときも「保存する」にフォーカスが行くが、害はないので受け入れた
-- toast は、作ったら「「名前」を作りました」、書き換えたら「「名前」を保存しました」
-- 保存して移るあいだ（移った先の beforeLoad と loader が読んでいるあいだ）も、元の編集画面は残る。そこで打った分は、保存済みとして移り始めたあとなので、確かめも出ずに消える。そのため、ルーターの `status` が `pending` で、行き先（`state.location.pathname`）がこの画面の match の `pathname` と違うあいだは、`<main>` と保存の帯を `inert` にして打てなくする。保存せずに離れるときも、打った分は消えるので同じにする。`pending` だけで決めないのは、移った先の新しい編集画面も、描いた時点ではまだ `pending` を読み、自分まで `inert` になるため。ブラウザは `inert` の中へフォーカスを移せないので、`focusSave` も画面を移ったあとの見出しへのフォーカスも黙って失敗する。jsdom は `inert` でも `focus()` できるので、テストは `onRendered` の時点で新しい画面が `inert` でないことを確かめる（#334）。`pendingComponent` は `pendingMs`（既定 1 秒）までは出ないので使わない
-- 「保存していない」は `draft !== savedDraft`（reducer はいつも新しいオブジェクトを返す）。`useBlocker`（`shouldBlockFn` の形で、`disabled` で切り替える）と `beforeunload` が、離れる前に確かめる
-- 保存できたら、`flushSync(() => setSavedDraft(sent))` で描いてから `notify` し、`'list'` なら `navigate` する。`useBlocker` は `disabled` を effect の中で読むので、ただの `setSavedDraft` のあとにすぐ移ると、まだ `dirty` の登録のまま止められ、確かめが出る。`flushSync` の同期の更新では、React が commit の最後に effect まで流す。`navigate({ ignoreBlocker: true })` は使わない。`sent` は送ったときの下書きなので、保存のあいだに打った分は `dirty` のまま残り、「保存して一覧へ」でも確かめが出る。`ignoreBlocker` だとその分が黙って消える。`use-question-set-save.test.tsx` がこの順序を確かめる（`flushSync` を外すと落ちる）
-- 保存できたことは toast（「「名前」を保存しました」）だけで知らせ、保存の帯には出さない。帯に `role="status"` の文も出すと2回読まれる。帯に残すのは、直すところ・「保存しています…」・失敗（`ActionError`）・「保存していない変更があります」。`Toaster` は `__root` にあるので、一覧へ移っても toast は見える
-- 管理画面の中を移るときの確かめは、保存の帯の中身を `ConfirmDialog` に入れ替えて出す（モーダルにしない）。開いたら「編集に戻る」にフォーカスし、戻ったら開く前にフォーカスのあった要素へ戻す。キーボードやスクリーンリーダーでリンクを押したときは、そのリンクへ戻る。macOS の Safari は、マウスで押したリンクにフォーカスを移さないので、直前まで打っていた入力欄へ戻る。押したリンクを別に覚えることはしない。フォーカスの位置に頼る人はどのブラウザでもリンクへ戻り、マウスの人には打っていた欄へ戻るのも「編集に戻る」として自然なため。ブラウザの「戻る」で止めたときは、押したリンクがそもそもない
-- 問題の React の key は `newQuestionKey()` で作り、`addQuestion` のアクションで渡す。こうして reducer を純粋なままにする
+書いている内容（下書き）は画面の中だけで持ち、保存を押したときに丸ごと送る。
+
+```mermaid
+flowchart TB
+  D["下書きを直す"] --> S["保存を押す"]
+  S --> V{"直すところがある？"}
+  V -->|はい| F["最初の誤りの欄へ<br/>フォーカスを移す"]
+  F --> D
+  V -->|いいえ| P["丸ごと送る"]
+  P -->|成功| N["保存できたと知らせる"]
+  P -->|失敗| E["保存の帯に理由を出す<br/>（下書きは残る）"]
+```
+
+| 役割                           | ファイル                   |
+| ------------------------------ | -------------------------- |
+| 下書きの直し方、誤りの見つけ方 | `question-set-draft.ts`    |
+| 保存と、離れる前の確かめ       | `use-question-set-save.ts` |
+| 画面                           | `QuestionSetEditor.tsx`    |
+
+- **新しい問題セットは、最初に保存するまでサーバーに作らない。** 作らずに離れても、一覧に空のセットが残らない
+- **誤りの決まりは、画面に書かない。** API と同じ protocol のスキーマで確かめ、画面は日本語の文を当てるだけ
+- **編集は、1つの関数（`editorReducer`）を通す。** 足す・消す・並べ替えのあとは、続けて触る場所へフォーカスを移す（`focusAfter`）
+- **開くたびに読み直す。** 前に読んだ内容から書き始めると、別のタブで保存した分を消してしまう
+- **保存していない変更があれば、離れる前に確かめる。**
+- **別の画面へ移っているあいだは、打てなくする。** そこで打った分は、確かめも出ずに消えてしまうため
 
 ## 読み上げ
 
-- `components/a11y/`（#110）: `__root` がいつも `Announcer` を描く。`aria-live="polite"` と `assertive` の領域が1つずつで、`sr-only`、`aria-atomic`、`role` なし。そのため、`getByRole` で見える `role="status"` の箱とぶつからない
-- 文と一緒に出てくる画面には、`role="status"` を付けない。`useAnnouncement(message, politeness)` で文を渡す。これは文が変わったときに `announce` を呼ぶ effect
-- `announce` は領域を空にし、`ANNOUNCE_DELAY_MS`（100 ms）あとに文を入れる。React は同期の2回の set を1回の描画にまとめるので、同じ文がもう一度読まれないため
-- `useAnnouncement` は、文が変わるか部品が消えたら、前の文を取り下げる（`withdraw`。#334）。まだ入れていなければ入れるのをやめ、入っていれば空にする。ほかの部品があとから渡した文は残す。見分けるのは文面ではなく、`announce` が渡すたびに振って返す番号。文面で見分けると、2つの部品が同じ文を渡したときに、先の部品が消えるとあとの部品の文まで消える。領域は目に見えないので、残すとスクリーンリーダーで下まで読んだときに、前の画面の文（部屋から一覧に戻ったあとの「部屋につないでいます…」、締切のあとの「…締切を待っています」）に当たる。経路を移ったときに領域をまとめて空にする形はとらない。移った先の画面が描いたときに渡した文まで消してしまい、回答者の画面の中の入れ替わり（経路は変わらない）も直らないため。消える前に入れていなかった文は読まれずに終わるが、次の画面がもう見えているので読まなくてよい
-- 閉じた画面、最終順位のあとの帯、`replaced` は assertive にし、ほかは polite にする
-- `useConnectionAnnouncement`（`shared/connection/use-connection-announcement.ts`。どちらの接続のお知らせも使う）は、`reconnecting` のあとだけ「つながりました」と言う
-- つなぎ直しているあいだの重ね表示は、`ReconnectingOverlay`（`shared/connection/ReconnectingOverlay.tsx`）を2つのお知らせで共有し、`variant` で大きさを変える。中身を `inert` の箱に入れて薄くし、上に回る印と文の帯を重ねる。文は呼ぶ側が渡し（ホストには「進行の操作は、つながってからできます」が付く）、部品は `role="status"` も読み上げも持たない。同じ文は `useConnectionAnnouncement` が渡す
-- `ConnectionNotice`（回答者）と `HostConnectionNotice`（ホスト）は1つにしない。閉じたときの文が相手ごとに違い（回答者は `replaced` と部屋の終わり方3通り、ホストは `room_not_found` と一覧へ戻るリンク）、最終ランキングのあとの扱いも違う（回答者は中身の上に帯を出し、ホストは `HostPage` が操作の帯を `HostEndedBar` に差し替える）。1つにすると、ホストかどうかの分かれ道が部品の中に増えるので、見た目が同じ重ね表示だけを部品にした
-- `shared/status/` の2つの画面は、進行画面と回答者画面で共有し、`variant` で大きさを変える。つなぎの `StatusScreen`（「部屋に入っています…」「結果を集計しています」など）は自分で `useAnnouncement` を呼ぶ。落ちたフォーカスを文で拾ったときは、領域には渡さない。読み上げソフトがフォーカスした文を読むので、渡すと2回読まれる。拾ったかは `usePickUpDroppedFocus` が ref で返し、`useAnnouncement` の3つ目の引数（`readByFocus`）に渡す。拾うのは layout effect なので、読み上げの effect より先に済む。文は `key={children}` で作り直す。文がフォーカスを持っていれば、作り直しで落ちたフォーカスを新しい文が拾う（フォーカスのある要素の書き換えは読まれないため）。持っていなければ、新しい文を領域に渡す。見出しと本文の `MessageScreen`（満員、部屋が見つからない、接続が閉じた）は読み上げを持たない。閉じた画面の文は接続のお知らせが assertive で渡すので、部品でも言うと2回読まれる
-- ホストの受付中の「全員が回答しました」は、見える説明の文と同じものを `HostControls` が polite で読む。`HostControls` は段階ごとに作り直されるので、次の問題へは持ち越さない
-- 回答の時間と「締切になりました」を読み上げるのは `Answering` だけ。文は `AnswerFooter.tsx` の `answerAnnouncementOf` が、見える知らせと同じ中身で作る。締切のあとの分かれ道は `AnswerFooter` を作り直すので、そこで読み上げると2回読まれる
-- toast は Base UI の Viewport が持つ `role="region"`・`aria-live="polite"` の領域（名前は「通知」）が読む。`notify` は `announce` を呼ばない。呼ぶと2回読まれる（`notify.test.ts` と `QuestionSetList.test.tsx` が確かめる）。toast を `aria-hidden` にして `announce` で読ませる形はとらない。toast 本体はフォーカスできる `role="dialog"` なので、隠すとフォーカスできる要素を読み上げから隠すことになり、キーボードで止める手段もなくなる
-- テストは `liveRegion(politeness)`（`test/live-region.ts`）で領域を探し、`setup.ts` がテストのたびに `clearAnnouncements()` を呼ぶ。toast の Viewport も `aria-live="polite"` を持つので、`liveRegion` と e2e は `role` のない領域（`[aria-live="polite"]:not([role])`）だけを Announcer とみなす
-- Playwright の `getByText` は部分一致なので、領域にも入っている見える文は、`{ exact: true }` か `getByRole('paragraph')` で探す
+画面の変化は、目で見えない人にも声で伝える。ブラウザは、「読み上げ領域」（live region）と印を付けた箱の文字が変わると、読み上げソフトに伝える。
+
+```mermaid
+flowchart TB
+  C["画面の状態が変わる"] --> Q{"フォーカスが<br/>その文へ移った？"}
+  Q -->|はい| R["読み上げソフトが<br/>その文を読む"]
+  Q -->|いいえ| A["useAnnouncement で<br/>読み上げ領域に文を入れる"]
+  A --> R
+```
+
+領域は `Announcer` が、ふつう用と急ぎ用の2つをいつも置いておく。画面は `useAnnouncement` で文を渡す。文が変わるか、渡した部品が消えると、前の文は取り下げる。
+
+この図を通らないものもある。成功の知らせ（toast）は toast の領域が、失敗の文は `role="alert"` の箱が、自分で読ませる。
+
+- **画面と一緒に現れる文には、`role="status"` を付けない。** 箱と文が同時に出ると、読まれないことがある
+- **同じことを2回読ませない。** フォーカスで読まれる文、toast や `role="alert"` の文は、`useAnnouncement` に渡さない
+- **`useAnnouncement` に渡す文は、急ぐものだけ、読んでいる途中に割り込ませる**（`assertive`）。接続が閉じたときと、部屋が終わったとき。ほかは順番を待たせる（`polite`）
 
 ## 使い方のページ
 

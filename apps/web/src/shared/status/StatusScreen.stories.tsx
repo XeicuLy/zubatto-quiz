@@ -2,10 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import { StatusScreen } from './StatusScreen';
 
-/**
- * 部屋の様子や結果が届くまでのつなぎの画面。進行画面（投影）と回答者画面で使い、どちらも暗い面に置く。
- * 画面ごと現れるので role="status" は付けず、文を読み上げ領域に渡す
- */
+/** 部屋の様子や結果が届くまでのつなぎの画面。進行画面（投影）と回答者画面で使い、どちらも暗い面に置く */
 const meta = {
   component: StatusScreen,
   argTypes: {

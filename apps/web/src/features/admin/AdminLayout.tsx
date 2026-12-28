@@ -12,11 +12,9 @@ interface AdminLayoutProps {
   host: HostSession;
 }
 
-/**
- * 管理画面（楽屋）の枠。上の帯にロゴ（入口へのリンク）・ホストの名前・ログアウトを置き、中に子の経路を出す。
- * 帯の下の段には、問題セットと使い方へのリンクを出す。管理者には、ホストの管理へのリンクも出す（ADR 0013）。読めなかったら出さない。
- * リンクを出すかは見た目だけで、/admin/hosts は requireAdmin（beforeLoad）と API の requireAdmin が守る
- */
+/** 管理画面の枠。上の帯にロゴ・ホストの名前・ログアウト・リンクを置き、中に子の経路を出す */
+// ホストの管理へのリンクは管理者にだけ出し、読めないあいだと失敗したときは出さない。
+// 出し分けは見た目だけで、守っているのは API の requireAdmin
 export function AdminLayout({ host }: AdminLayoutProps) {
   const queryClient = useQueryClient();
   const me = useQuery(meQueryOptions);
@@ -58,7 +56,7 @@ export function AdminLayout({ host }: AdminLayoutProps) {
               {host.name}
             </p>
             {/* 文字のリンクに見せるので Button の部品は使わない。Button の pending と同じく、disabled 属性ではなく aria-disabled にし、
-                押したボタンにフォーカスを残す。disabled 属性にすると、フォーカスが body へ落ちる（#331） */}
+                押したボタンにフォーカスを残す。disabled 属性にすると、フォーカスが body へ落ちる */}
             <button
               type="button"
               onClick={logout}
