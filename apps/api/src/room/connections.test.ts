@@ -22,7 +22,7 @@ async function fill(stub: RoomStub, count: number): Promise<WebSocket[]> {
   return sockets;
 }
 
-describe('1部屋の接続の上限（ADR 0004）', () => {
+describe('1部屋の接続の上限', () => {
   it('100本つないだ状態で、101本目の接続は 4503 で閉じられる', async () => {
     const stub = await newRoom();
     await fill(stub, MAX_CONNECTIONS);

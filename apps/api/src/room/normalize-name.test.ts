@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { normalizeName } from './normalize-name';
 
-describe('名前のかぶりを確かめるための正規化（F2・ADR 0004）', () => {
+describe('名前のかぶりを確かめるための正規化', () => {
   it.each([
     ['全角の英数字と半角', 'ＴＡＲＯ１', 'TARO1'],
     ['半角のカタカナと全角', 'ﾀﾛｳ', 'タロウ'],

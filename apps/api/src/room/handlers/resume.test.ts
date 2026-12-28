@@ -9,7 +9,7 @@ import { handleResume, RESUME_WINDOW_MS } from './resume';
 
 const lobby = { title: 'テストの部屋', questionCount: 1, phase: 'lobby', questionIndex: null };
 
-describe('resume（F19・ADR 0004）', () => {
+describe('resume', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -51,7 +51,7 @@ describe('resume（F19・ADR 0004）', () => {
     expect(await closed).toEqual({ code: CLOSE_CODES.room_ended, reason: 'room_ended' });
   });
 
-  // 端末は room_ended なら遊んだ人として「遊んでくれてありがとう」を出す（#338）。
+  // 端末は room_ended なら遊んだ人として「遊んでくれてありがとう」を出す。
   // 秘密は join の前に保存するので、DO に届く前に離れた人も、行のない秘密を持っている
   it('部屋が終わったあとでも、行のない秘密なら 4410 ではなく 4401 resume_failed で閉じる', async () => {
     const stub = await newRoom();
@@ -133,7 +133,7 @@ describe('resume（F19・ADR 0004）', () => {
   });
 });
 
-describe('つなぎ直し（A1・A3・ADR 0004）', () => {
+describe('つなぎ直し', () => {
   it('join の応答が届く前に接続が切れても、保存した秘密の resume で同じ participantId に戻れる', async () => {
     const stub = await newRoom();
     const { next: host } = await connectHost(stub);
@@ -168,7 +168,7 @@ describe('つなぎ直し（A1・A3・ADR 0004）', () => {
   });
 });
 
-describe('得点と部屋の今の状態（ADR 0001）', () => {
+describe('得点と部屋の今の状態', () => {
   it('resume で、その回答者の確定した得点の合計と、部屋の今の段階が返る', async () => {
     const stub = await newRoom();
     const token = newToken();

@@ -24,7 +24,7 @@ const readOpenAttachments = (stub: RoomStub) =>
       .map(getAttachment),
   );
 
-describe('同じ回答者の古い接続の置き換え（ADR 0004 の X1）', () => {
+describe('同じ回答者の古い接続の置き換え', () => {
   it('同じ participantId で2本目がつながると、古い接続だけが 4301 replaced で閉じられる', async () => {
     const stub = await newRoom();
     await connect(stub, { role: 'host', ownerId: 'alice' });

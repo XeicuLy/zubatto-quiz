@@ -21,7 +21,7 @@ async function joinedPlayer(stub: RoomStub, name: string) {
   return ws;
 }
 
-describe('未確認の接続の時間切れ（ADR 0004）', () => {
+describe('未確認の接続の時間切れ', () => {
   let now: number;
 
   beforeEach(() => {

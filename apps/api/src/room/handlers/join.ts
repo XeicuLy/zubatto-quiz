@@ -11,16 +11,9 @@ type InsertResult =
   | { ok: true; participantId: string }
   | { ok: false; reason: Extract<CloseReason, 'room_ended' | 'room_full' | 'name_taken'> };
 
-/**
- * 未確認の接続から来た join を受ける（F2・ADR 0004）。name と token は decodeClientMessage が確かめたもの。
- * token が32バイトでなければ、decode の時点で invalid_message になり、ここへは来ない。
- *
- * await は秘密のハッシュを求める1回だけで、そのあとの確認から挿入までは同期で行う。await のあとには、接続が開いていて未確認のままかを確かめ直す。
- * DO は1つのスレッドで動くので、同時に来た2件の join が、両方とも49名を見て50名を超えることがない
- */
+/** 未確認の接続から来た join を受ける。通れば回答者として登録し、通らなければ理由の code で閉じる */
 export async function handleJoin(ctx: DurableObjectState, ws: WebSocket, { name, token }: Join): Promise<void> {
-  // 見えない文字だけの名前は、画面では空に見える。protocol の検査も同じ文字の集合（removeInvisibleCharacters）を除いて断るが、
-  // 空の normalized_name を一意制約に入れないよう、ここでも仕様に合わない名前として断る
+  // 見えない文字だけの名前は protocol の検査が断るが、空の名前を保存しないよう、ここでも断る
   const normalizedName = normalizeName(name);
   if (normalizedName === '') {
     send(ws, { type: 'error', code: 'invalid_message' });
@@ -29,6 +22,7 @@ export async function handleJoin(ctx: DurableObjectState, ws: WebSocket, { name,
 
   const tokenHash = await hashToken(token);
 
+  // ここから行の追加までに await を挟まない。挟むと、閉じた接続や、同じ接続の2回目の join が通ってしまう。
   // hashToken はストレージの操作ではないので、await のあいだに alarm や新しい接続の受け付けが割り込み、
   // 時間切れでこの接続を閉じることがある。閉じた接続を登録すると、つながっていない参加者が枠と名前を使い続けるので、何もせずに終える
   if (ws.readyState !== WebSocket.OPEN) {
@@ -41,6 +35,7 @@ export async function handleJoin(ctx: DurableObjectState, ws: WebSocket, { name,
   }
 
   const { sql } = ctx.storage;
+  // 確認と追加を1つのトランザクションにする。同時に来た2件が、どちらも49名を見て50名を超えることがない
   const result = ctx.storage.transactionSync((): InsertResult => {
     const { ended_at } = sql.exec<{ ended_at: number | null }>('SELECT ended_at FROM room').one();
     if (ended_at !== null) {
@@ -78,7 +73,7 @@ export async function handleJoin(ctx: DurableObjectState, ws: WebSocket, { name,
   // 秘密は端末が持っているので返さない
   send(ws, { type: 'joined', participantId: result.participantId, room: readRoomSnapshot(sql) });
   broadcast(ctx, { type: 'participants', participants: readParticipants(sql) });
-  // 受付中に入った人も、今の問題の回答者の数に入る。分母が増えたことをホストへ知らせる
+  // 受付中に入った人も、今の問題の回答者の数に入る。知らせないと、まだ答えていない人がいるのに、進行画面が「全員が回答しました」と出す
   const progress = currentAnswerProgress(sql);
   if (progress !== null) {
     sendToHosts(ctx, progress);

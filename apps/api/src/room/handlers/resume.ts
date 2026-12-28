@@ -7,7 +7,7 @@ import { send } from '@/room/send';
 import { readParticipants, readRoomSnapshot } from '@/room/snapshot';
 import { hashToken } from '@/room/token-hash';
 
-/** resume を通す、入室からの時間（F19・ADR 0004） */
+/** resume を通す、入室からの時間 */
 export const RESUME_WINDOW_MS = 6 * 60 * 60 * 1000;
 
 type FindResult =
@@ -19,10 +19,7 @@ function sameHash(a: ArrayBuffer, b: ArrayBuffer): boolean {
   return a.byteLength === b.byteLength && crypto.subtle.timingSafeEqual(a, b);
 }
 
-/**
- * 秘密のハッシュから、戻ってよい回答者を探す。秘密が合わなければ resume_failed、
- * 合っても部屋が終わっていれば room_ended、入室から6時間を過ぎていれば resume_failed を返す
- */
+/** 秘密のハッシュから、戻ってよい回答者を探す */
 function findParticipant(sql: SqlStorage, tokenHash: ArrayBuffer): FindResult {
   // resume は participantId を持たないので、秘密のハッシュから回答者を探す。
   // WHERE で引くと、比べる時間が中身で変わる。回答者は50名までなので、全員のハッシュを timingSafeEqual で比べる
@@ -32,7 +29,7 @@ function findParticipant(sql: SqlStorage, tokenHash: ArrayBuffer): FindResult {
     )
     .toArray()
     .find((participant) => sameHash(participant.token_hash, tokenHash));
-  // 部屋の終わりより先に、秘密を確かめる。room_ended を受けた端末は、遊んだ人むけのお礼を出す（#338）。
+  // 部屋の終わりより先に、秘密を確かめる。room_ended を受けた端末は、遊んだ人むけのお礼を出す。
   // 秘密は join の前に保存するので、join が届く前に離れた人も、行のない秘密を持っている
   if (!row) {
     return { ok: false, reason: 'resume_failed' };
@@ -50,16 +47,13 @@ function findParticipant(sql: SqlStorage, tokenHash: ArrayBuffer): FindResult {
 }
 
 /**
- * 未確認の接続から来た resume を受ける（F19・ADR 0004）。token は decodeClientMessage が32バイトと確かめたもの。
- * 通れば、その接続を同じ participantId の回答者として扱い、名前・得点・部屋の要約を返す。
- * 通らなければ理由付きで閉じ、端末は保存した秘密を消して名前の入力から入り直す。
- *
- * join と同じく、await は秘密のハッシュを求める1回だけで、そのあとは同期で行う
+ * 未確認の接続から来た resume を受ける。通れば、その接続を同じ participantId の回答者として扱う。
+ * 通らなければ理由の code で閉じ、端末は保存した秘密を消して、名前の入力から入り直す
  */
 export async function handleResume(ctx: DurableObjectState, ws: WebSocket, { token }: Resume): Promise<void> {
   const tokenHash = await hashToken(token);
 
-  // await のあいだに、時間切れで閉じられたり、同じ接続から送られた join か resume が通ったりしているかもしれない（join と同じ）
+  // await は join と同じく上の1回だけにする。そのあいだに、時間切れで閉じられたり、同じ接続から送られた join か resume が通ったりしているかもしれない
   if (ws.readyState !== WebSocket.OPEN) {
     return;
   }

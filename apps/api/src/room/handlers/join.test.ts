@@ -48,7 +48,7 @@ const readParticipants = (stub: RoomStub) =>
       .toArray(),
   );
 
-describe('join（F2・ADR 0004）', () => {
+describe('join', () => {
   it('join が通ると、participantId と部屋の要約が届き、表示名で参加者の表に書かれる', async () => {
     const stub = await newRoom();
 
@@ -127,7 +127,7 @@ describe('join（F2・ADR 0004）', () => {
   });
 });
 
-describe('部屋の上限（SC1・ADR 0004）', () => {
+describe('部屋の上限', () => {
   it('49名のときに join が2件同時に来ても、受け付けるのは1件だけで50名を超えない', async () => {
     const stub = await newRoom();
     await runInDurableObject(stub, (_instance, state) => {
@@ -153,7 +153,7 @@ describe('部屋の上限（SC1・ADR 0004）', () => {
   });
 });
 
-describe('未確認の接続（ADR 0004）', () => {
+describe('未確認の接続', () => {
   it.each([
     ['回答', { type: 'answer', questionId: 'q-1', choiceIndex: 0, elapsedMs: 1_000 }],
     ['進行操作', { type: 'showQuestion', questionIndex: 0 }],
@@ -186,7 +186,7 @@ describe('未確認の接続（ADR 0004）', () => {
   });
 });
 
-describe('休止のあと（A1・ADR 0004）', () => {
+describe('休止のあと', () => {
   it('evictDurableObject で休止したあとも attachment が残り、同じ回答者として扱われる', async () => {
     const stub = await newRoom();
     const { ws, next } = await joinAs(stub, 'たろう');
@@ -203,7 +203,7 @@ describe('休止のあと（A1・ADR 0004）', () => {
   });
 });
 
-describe('秘密と個人情報（S5・ADR 0004）', () => {
+describe('秘密と個人情報', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -240,7 +240,7 @@ describe('秘密と個人情報（S5・ADR 0004）', () => {
   });
 });
 
-describe('参加者一覧（F3）', () => {
+describe('参加者一覧', () => {
   it('入室のたびに、ホストと入室した回答者の全員へ届き、未確認の接続には届かない', async () => {
     const stub = await newRoom();
     const { next: host } = await connectHost(stub);
@@ -273,7 +273,7 @@ describe('参加者一覧（F3）', () => {
   });
 });
 
-describe('受付中の参加（F9）', () => {
+describe('受付中の参加', () => {
   /** ホストとたろうを入れ、第1問の受付を始めて、たろうが答えたところまで進める。ホストへは 1 / 1 人が届いている */
   async function answeredByAll(stub: RoomStub) {
     const host = await connectHost(stub);

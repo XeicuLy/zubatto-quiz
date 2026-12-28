@@ -28,7 +28,7 @@ const harmless = () => JSON.stringify({ type: 'resume', token: newToken() });
 const trackedConnections = (stub: RoomStub) =>
   runInDurableObject(stub, (instance: RoomDurableObject) => instance.violations.size);
 
-describe('壊れたメッセージ（ADR 0017）', () => {
+describe('壊れたメッセージ', () => {
   it(`${MAX_INVALID_MESSAGES - 1}回までは invalid_message を返して開いたままにし、${MAX_INVALID_MESSAGES}回目で 4429 で閉じる`, async () => {
     const stub = await newRoom();
     const host = await connectHost(stub);
@@ -85,7 +85,7 @@ describe('壊れたメッセージ（ADR 0017）', () => {
   });
 });
 
-describe('多すぎるメッセージ（ADR 0017）', () => {
+describe('多すぎるメッセージ', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
