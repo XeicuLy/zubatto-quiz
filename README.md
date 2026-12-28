@@ -116,6 +116,7 @@ make loadtest       # O2 のボット（先に make e2e-serve と、環境変数
 | [logs.md](docs/runbooks/logs.md)                             | 本番中と本番のあとにエラーのログを見る・手元に残す（O1）                      |
 | [branch-protection.md](docs/runbooks/branch-protection.md)   | main と `v*` のタグのルールセットを見る・作り直す・一時的に止める             |
 | [release.md](docs/runbooks/release.md)                       | 版の上がり方・CHANGELOG の PR をマージする・GitHub App を作る・鍵を入れ替える |
+| [dependencies.md](docs/runbooks/dependencies.md)             | 依存の更新の PR を読む・手で上げる・`ci` や `audit` が落ちた                  |
 | [tools/loadtest/README.md](tools/loadtest/README.md)         | 本番の前に、ボットで同時参加を再現してリハーサルする（O2）                    |
 
 ## コントリビュート

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# deploy.yaml の版の判定と、デプロイのあとのタグ・Release・CHANGELOG の PR（ADR 0012）。
+# deploy.yaml の版の判定と、デプロイのあとのタグ・Release・CHANGELOG の PR。
 # 続けるか止めるかの判定と文字列づくりは tools/release/src/steps.ts（テストした純粋関数）に任せ、ここは gh で読み書きするだけにする。
 # リポジトリのルートで、ブランチの上の run でだけ動かす。
 #

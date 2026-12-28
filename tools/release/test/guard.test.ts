@@ -52,7 +52,7 @@ describe('checkDeploy（deploy の最初・Re-run failed jobs で verify-ci を�
   });
 
   it('同じコミットが先に別の番号で出されたあとの Re-run も、最新のタグが変わったので止める', () => {
-    // 祖先かだけを確かめ直すのでは、v1.4.0 を出したコミットに、古い run が v1.3.1 を作ってしまう（ADR 0012）
+    // 祖先かだけを確かめ直すのでは、v1.4.0 を出したコミットに、古い run が v1.3.1 を作ってしまう
     expect(checkDeploy({ baseTag: 'v1.3.0', latestTag: 'v1.4.0', openBranches: [] })).not.toEqual([]);
   });
 

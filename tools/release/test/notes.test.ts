@@ -29,7 +29,7 @@ const raw = (message: string, shortHash = 'abc1234'): RawGitCommit => ({
   author: { name: 'KAKI', email: '106128913+XeicuLy@users.noreply.github.com' },
 });
 
-describe('changelog.config.ts（ADR 0012）', () => {
+describe('changelog.config.ts', () => {
   it('commitlint が許すどの type も、既定の表と合わせた types に、出すか false かの決まりがある', () => {
     // 表にない type は黙って捨てられる。commitlint に type を足したら、changelog.config.ts にも足す
     expect(Object.keys(config.types)).toEqual(expect.arrayContaining(commitTypes()));

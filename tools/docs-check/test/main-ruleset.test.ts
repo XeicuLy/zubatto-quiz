@@ -65,7 +65,7 @@ describe('jobCheckNames', () => {
   });
 });
 
-describe('main のルールセット（docs/runbooks/main-ruleset.json・M1）', () => {
+describe('main のルールセット（docs/runbooks/main-ruleset.json）', () => {
   it('必須のチェックがあり、どれも1つの workflow の job が送るチェックの名前と一致する', () => {
     // job 名だけを変えると、必須のチェックがいつまでも来なくなり、どの PR もマージできなくなる。
     // 2つの workflow が同じ名前を送ると、どちらの結果で通ったのか分からなくなる

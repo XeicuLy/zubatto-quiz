@@ -1,9 +1,5 @@
-/**
- * 次の版を決める（ADR 0012）。
- *
- * changelogen の bumpVersion は使わない。上げるものがなくても patch に落ち、docs なども patch に数え、
- * 基準が package.json の version になるため。ここでは「上げる理由がなければ止める」「基準は最新の v* タグ」にする。
- */
+/** 次の版を決める。基準は最新の v* タグで、上げる理由がなければ止める */
+// changelogen の bumpVersion は使わない。上げるものがなくても patch に落ち、docs なども patch に数え、基準が package.json の version になるため
 
 /** deploy.yaml の dispatch の欄 bump の選択肢 */
 export const bumps = ['auto', 'major', 'minor', 'patch'] as const;

@@ -1,13 +1,6 @@
-/**
- * deploy.yaml の3つの job が、続けるか止めるかを決める（ADR 0012）。
- *
- * どれも、git と GitHub から読んだ事実だけを受け取る純粋関数にする。読み出しは steps.ts と .github/scripts/release.sh が行う。
- * changelogen を読み込まないので、依存パッケージを入れない release job でも node だけで動く。
- *
- * - checkPlan: verify-ci（承認の前）。だめな run は承認の画面まで来ない
- * - checkDeploy: deploy の最初。Re-run failed jobs は成功済みの verify-ci を動かし直さないので、本番に出す直前に確かめ直す
- * - checkRelease: release の最初。前の Re-run で終わっていれば飛ばし、続けられない状態なら PR を作る前に止まる
- */
+// deploy.yaml の3つの job が、続けるか止めるかを決める。git と GitHub から読んだ事実だけを受け取る純粋関数。
+// 読み出しは steps.ts と .github/scripts/release.sh が行う。
+// release job は依存パッケージを入れずに node だけで動くので、changelogen などの npm のパッケージを読み込まない
 
 /** CHANGELOG の PR のブランチは changelog/vX.Y.Z。開いた PR のうち、このブランチのものを「前の CHANGELOG の PR」として数える */
 const CHANGELOG_BRANCH_PREFIX = 'changelog/';
@@ -34,6 +27,7 @@ const openChangelogPrProblems = (openBranches: readonly string[]): string[] =>
         `前の CHANGELOG の PR（${branch}）が開いている。その版の Release ができたことを確かめてからマージし、もう一度 dispatch する`,
     );
 
+/** verify-ci で、出せない run を承認の前に止める。返すのは止める理由で、空なら続ける */
 export function checkPlan({
   baseTag,
   sha,
@@ -63,6 +57,8 @@ export function checkPlan({
   return [...problems, ...openChangelogPrProblems(openBranches)];
 }
 
+/** deploy の最初に、本番に出す直前で確かめ直す。返すのは止める理由で、空なら続ける */
+// Re-run failed jobs は、成功済みの verify-ci を動かし直さない
 export function checkDeploy({
   baseTag,
   latestTag,
@@ -86,6 +82,7 @@ export function checkDeploy({
 
 export type ReleaseDecision = { action: 'continue' } | { action: 'skip' | 'stop'; reason: string };
 
+/** release の最初に確かめる。前の Re-run で終わっていれば skip を返す */
 export function checkRelease({
   baseTag,
   latestTag,

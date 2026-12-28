@@ -34,7 +34,7 @@ const steps = release.steps ?? [];
 
 const APP_TOKEN_ACTION = 'actions/create-github-app-token@';
 
-describe('デプロイのあとのタグ・Release・CHANGELOG の PR（deploy.yaml の release・ADR 0012）', () => {
+describe('デプロイのあとのタグ・Release・CHANGELOG の PR（deploy.yaml の release）', () => {
   it('ブランチの上の run で、deploy が成功したあとにだけ動き、main だけに絞った Environment（release）を使う', () => {
     // タグの上の run（前の版に戻すとき）では、タグを作らない。verify-ci の outputs を読むので verify-ci も needs に書く
     expect(release.if).toBe("github.ref_type == 'branch'");
@@ -43,7 +43,7 @@ describe('デプロイのあとのタグ・Release・CHANGELOG の PR（deploy.y
   });
 
   it('依存パッケージを入れず、ほかの job が書き込めるキャッシュも読まない（node だけを入れる）', () => {
-    // 書き込みの token を持つ job で、依存の install スクリプトや、キャッシュの中身が動かないようにする（ADR 0012 の DD2）
+    // 書き込みの token を持つ job で、依存の install スクリプトや、キャッシュの中身が動かないようにする
     expect(steps.some(({ run }) => /\bpnpm\b|\bnpm\b/.test(run ?? ''))).toBe(false);
     expect(steps.some(({ uses }) => uses?.startsWith('actions/cache@'))).toBe(false);
     const mise = steps.filter(({ uses }) => uses?.startsWith('jdx/mise-action@'));
@@ -88,7 +88,7 @@ describe('デプロイのあとのタグ・Release・CHANGELOG の PR（deploy.y
   });
 
   it.each(workflowFiles)('%s は、どの job でも GITHUB_TOKEN に書き込みの権限を渡さない', (file) => {
-    // タグ・Release・PR を書くのは App の token だけ（ADR 0012 の DD2）
+    // タグ・Release・PR を書くのは App の token だけ
     const { permissions = {}, jobs } = workflows[file] ?? { jobs: {} };
     expect(Object.keys(permissions).length).toBeGreaterThan(0);
     const all = [permissions, ...Object.values(jobs).map((job) => job.permissions ?? {})];

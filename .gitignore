@@ -12,7 +12,7 @@ storybook-static/
 # wrangler types が作る Workers の型。中身は wrangler.jsonc と wrangler の版で決まるので、tsc のスクリプトが毎回作り直す
 # （docs/architecture/testing.md の「Workers のテスト」）。入れておくと、wrangler を上げる Dependabot の PR が毎回 tsc で落ちる
 worker-configuration.d.ts
-# ローカルのシークレット。値はリポジトリに入れない（ADR 0005）
+# ローカルのシークレット。値はリポジトリに入れない
 .dev.vars*
 # 名前だけのひな形。値は空のままにする
 !.dev.vars.example
@@ -20,7 +20,8 @@ worker-configuration.d.ts
 !.dev.vars.e2e
 # Playwright MCP のスクリーンショット・スナップショット・コンソールのログ。画面の確認だけに使う
 .playwright-mcp/
-# serena（MCP）が起動のときに作る、手元だけの設定・キャッシュ・メモ。2.x は --project-from-cwd でここに書く
+# serena（MCP）が起動のときに作る、手元だけの設定・キャッシュ・メモ。2.x は --project-from-cwd でここに書く。
+# 外すと、oxfmt が中の project.yml まで見て fmt:check が落ちる
 .serena/
 # Playwright（E2E）の結果。失敗したときのトレースとレポート
 test-results/

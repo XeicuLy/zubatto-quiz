@@ -1,16 +1,14 @@
 /**
- * 次の版とリリースノートの文面を、1つの JSON で標準出力に出す（ADR 0012）。
+ * 次の版とリリースノートの文面を、1つの JSON で標準出力に出す。基準は最新の v* タグで、そこから --to（既定は HEAD）までの commit を読む。
  *
  *   node tools/release/src/cli.ts --bump auto --to "$GITHUB_SHA"
  *   → {"baseTag":"v1.3.0","next":"1.4.0","reason":"…","notes":"## v1.4.0\n…"}
  *
- * - 基準は最新の v* タグ（plan の latestTag）。そこから --to（既定は HEAD）までの commit を読む
- * - next が null（auto で上げるものがない、タグがない）なら、notes も null にして JSON を出し、理由を標準エラーにも書いて終了コード 1。
- *   引数の誤りは JSON を出さずに終了コード 2
- * - GitHub のことは知らない。verify-ci のまとめと outputs、release job への受け渡しは、呼ぶ側のシェルが JSON から作る
- * - 基準のタグが --to の祖先であることは確かめない（verify-ci が確かめる）。changelogen の getGitDiff は
- *   `基準...to` で読むので、祖先でないと、基準の側にしかない commit も混ざる
+ * 上げるものがなければ next と notes を null にし、理由を標準エラーにも書いて 1 で終わる。引数の誤りは JSON を出さずに 2 で終わる
  */
+// 基準のタグが --to の祖先であることは、verify-ci が確かめる。changelogen の getGitDiff は `基準...to` で読むので、
+// 祖先でないと、基準の側にしかない commit も混ざる
+
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # このコミット（GITHUB_SHA）が main の履歴にあり、main のルールセットの必須のチェックがどれも成功しているかを確かめる（deploy.yaml の verify-ci）。
-# まだ終わっていないもの、check run がまだないものは、終わるまで待つ。Release の run は、main の CI が走っている間に始まるため（ADR 0010 の Q1）。
+# まだ終わっていないもの、check run がまだないものは、終わるまで待つ。マージしてすぐ動かすと、main の CI がまだ走っているため。
 # main にないとき、失敗したものがあるとき、待つ上限を過ぎたときは、1 で終わる。
 #
 # 使い方: verify-required-checks.sh <ルールセットの JSON>（docs/runbooks/main-ruleset.json）
@@ -37,7 +37,7 @@ while true; do
     # integration_id（15368 は GitHub Actions）を app_id に渡し、ルールセットと同じく GitHub Actions が付けたチェックだけを見る。
     # 動かし直すと同じ名前の check run が増えるので、いちばん新しい（ID が大きい）ものを見る。
     # 読み出しに失敗したとき（GitHub の API の 5xx など）は api_error として、次の周で確かめ直す。
-    # 30 分の間に一度失敗しただけで止めると、Release の run を動かし直すことになる。gh のエラーは stderr に出る
+    # 30 分の間に一度失敗しただけで止めると、デプロイの run を動かし直すことになる。gh のエラーは stderr に出る
     if ! result=$(gh api -X GET "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs" \
       -f check_name="$name" -F app_id="$app_id" -f filter=latest |
       jq -r '.check_runs | max_by(.id)

@@ -48,7 +48,7 @@ function expressionsInRun(text: string): string[] {
 }
 
 /**
- * gh actions-lock --verify が止めない uses: の書き方を返す（v0.4.1 で、2026-11-05 に確かめた）。
+ * gh actions-lock --verify が止めない uses: の書き方を返す。
  * 外部の再利用する workflow は lock に載らず、存在しないファイルでも通る。@main や @v7 は lock に載せると通り、動く ref を古いコミットへ戻されても気づけない。
  * コンテナは lock に載らず、タグでも警告だけで通る。digest なら内容は固まるが、使っていないので例外を作らず、同じように止める
  */
@@ -174,7 +174,7 @@ describe('actions.lock の確認（ci.yaml の ci）', () => {
 
   it('版を指定して入れた拡張の --verify で確かめる', () => {
     expect(install?.run).toMatch(/^gh extension install github\/gh-actions-lock --pin v\d+\.\d+\.\d+$/);
-    // --verify-local は、lock の commit をタグの履歴の古いコミットにすり替えても通す（operations.md の表）
+    // --verify-local は、lock の commit をタグの履歴の古いコミットにすり替えても通す
     expect(verify?.run).toBe('gh actions-lock --verify');
     expect(steps.indexOf(install ?? {})).toBeLessThan(steps.indexOf(verify ?? {}));
   });
