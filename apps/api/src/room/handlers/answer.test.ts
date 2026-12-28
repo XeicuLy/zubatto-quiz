@@ -61,7 +61,7 @@ const readAnswers = (stub: RoomStub) =>
 
 const q1 = { questionId: 'q-1', choiceIndex: 1, elapsedMs: 2_345 };
 
-describe('回答の受け付け（F10）', () => {
+describe('回答の受け付け', () => {
   it('受け付けた回答を本人に返し、ホストに回答数を知らせる', async () => {
     const stub = await newRoom();
     const { host, players } = await startAccepting(stub, ['たろう', 'はなこ']);
@@ -112,7 +112,7 @@ describe('回答の受け付け（F10）', () => {
   });
 });
 
-describe('なりすまし（S4・ADR 0004）', () => {
+describe('なりすまし', () => {
   it('他人の participantId を書いて送っても、送った接続の回答者として記録する', async () => {
     const stub = await newRoom();
     const { players } = await startAccepting(stub, ['たろう', 'はなこ']);
@@ -130,7 +130,7 @@ describe('なりすまし（S4・ADR 0004）', () => {
   });
 });
 
-describe('二重回答（S4・F10）', () => {
+describe('二重回答', () => {
   it('同じ問題への2回目は already_answered で断り、1回目の回答を残す', async () => {
     const stub = await newRoom();
     const {
@@ -161,7 +161,7 @@ describe('二重回答（S4・F10）', () => {
   });
 });
 
-describe('受付中でない問題への回答（F10）', () => {
+describe('受付中でない問題への回答', () => {
   it('受付を始める前は not_accepting で断る', async () => {
     const stub = await newRoom();
     const hostWs = await connect(stub, { role: 'host', ownerId: 'alice' });
@@ -246,7 +246,7 @@ describe('選択肢の範囲', () => {
   });
 });
 
-describe('経過時間（P2）', () => {
+describe('経過時間', () => {
   // [端末が送った elapsedMs, 保存して返す elapsedMs]。制限時間は10秒
   it.each<[number, number]>([
     [2_345, 2_340],
@@ -273,7 +273,7 @@ describe('経過時間（P2）', () => {
     expect(await answer(taro, { ...q1, elapsedMs: -1 })).toEqual({ type: 'error', code: 'invalid_message' });
   });
 
-  describe('サーバーから見た経過時間での下限（Z1）', () => {
+  describe('サーバーから見た経過時間での下限', () => {
     // 受付を始めてからの時間を、時計を進めて作る。下限は「受付を始めてからの時間 - 余裕の1秒」で、制限時間は10秒
     let now: number;
     beforeEach(() => {
@@ -336,7 +336,7 @@ describe('経過時間（P2）', () => {
   });
 });
 
-describe('50名の一斉回答（P3）', () => {
+describe('50名の一斉回答', () => {
   it('締切の直前に50名が同時に答えても、50件とも受け付ける', { timeout: MANY_PLAYERS_TIMEOUT_MS }, async () => {
     const stub = await newRoom();
     const names = Array.from({ length: 50 }, (_, i) => `回答者${i + 1}`);

@@ -33,6 +33,7 @@ export async function handleJoin(ctx: DurableObjectState, ws: WebSocket, { name,
     send(ws, { type: 'error', code: 'invalid_state' });
     return;
   }
+  // 部屋の寿命は確かめ直さない。期限の前に届いたメッセージなので受けてよく、直後の alarm か次のメッセージで部屋が終わり、この接続も閉じる
 
   const { sql } = ctx.storage;
   // 確認と追加を1つのトランザクションにする。同時に来た2件が、どちらも49名を見て50名を超えることがない

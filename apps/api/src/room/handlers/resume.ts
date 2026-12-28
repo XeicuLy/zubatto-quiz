@@ -61,6 +61,7 @@ export async function handleResume(ctx: DurableObjectState, ws: WebSocket, { tok
     send(ws, { type: 'error', code: 'invalid_state' });
     return;
   }
+  // 部屋の寿命を確かめ直さないのも、join と同じ
 
   const { sql } = ctx.storage;
   const result = findParticipant(sql, tokenHash);

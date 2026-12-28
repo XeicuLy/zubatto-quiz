@@ -32,10 +32,9 @@ const toState = (row: RoomRow): RoomFlowState => ({
 
 /**
  * 進行操作を当てて、SQLite に書き、全員に配る。受け付けない操作なら何もせずに { ok: false } を返す。
- * ホストの操作、自動の締切、寿命で部屋を終えるときの、どれもここを通る。
- *
- * await を挟まず、SQLite の読み書きだけで済ませる。D1 にも外部にも問い合わせないので、P1 の1秒の大半を配信に使える（ADR 0003）
+ * ホストの操作、自動の締切、寿命で部屋を終えるときの、どれもここを通る
  */
+// await を挟まず、D1 にも外部にも問い合わせない。押してから全員の画面が替わるまでを1秒以内にするため
 function applyHostCommand(ctx: DurableObjectState, command: HostCommand, now: number): TransitionResult {
   const { sql } = ctx.storage;
   const room = readRoomRow(sql);
@@ -45,15 +44,15 @@ function applyHostCommand(ctx: DurableObjectState, command: HostCommand, now: nu
     return result;
   }
   const { next } = result;
-  // 正解（correct_index）は締切まで DO の外へ出さないので、ここでは読まない。締切の集計（close-question.ts）でだけ読む（S2）
+  // 正解は読まない。締切の前に配るメッセージに混ざらないようにするため
   const question = next.questionIndex === null ? undefined : readQuestionRow(sql, next.questionIndex);
 
   ctx.storage.transactionSync(() => {
-    // やり直しでは、その問題の回答だけを消す。締切まで終えた問題の得点は残す（A3）
+    // やり直しでは、その問題の回答だけを消す。障害のあとに問題をやり直しても、締切まで終えた問題の得点は失わない
     if (command.type === 'retryQuestion' && question) {
       sql.exec('DELETE FROM answers WHERE question_id = ?', question.id);
     }
-    // 締切では、段階を ① に移すのと同じトランザクションで得点を確定する。alarm の締切もここを通る（A3）
+    // 締切では、段階を ① に移すのと同じトランザクションで得点を確定する。alarm の締切もここを通る
     if (command.type === 'closeAnswering' && question) {
       scoreQuestion(sql, question.id, now);
     }
@@ -74,7 +73,7 @@ function applyHostCommand(ctx: DurableObjectState, command: HostCommand, now: nu
     for (const ws of ctx.getWebSockets()) {
       ws.close(CLOSE_CODES.room_ended, 'room_ended');
     }
-    // 終わった部屋を片づける時刻を予定する（S5）
+    // 終わった部屋を片づける時刻を予定する
     scheduleAlarm(ctx);
     return result;
   }
@@ -94,24 +93,18 @@ function applyHostCommand(ctx: DurableObjectState, command: HostCommand, now: nu
   return result;
 }
 
-/**
- * ホスト用の接続から来た進行操作を受ける（F8）。role が host かどうかは、呼ぶ前に attachment で確かめておく（ADR 0003）。
- * 今の段階と合わない操作（番号の違い・2度押し・飛ばしなど）は、送った人にだけ invalid_state を返す
- */
+/** ホスト用の接続から来た進行操作を受ける。今の段階と合わない操作（2度押しなど）は、送った人にだけ invalid_state を返す */
 export function handleHostCommand(ctx: DurableObjectState, ws: WebSocket, command: HostCommand): void {
   const now = Date.now();
   // alarm は最大1分ほど遅れるので、締切を過ぎても受付中のままのことがある。操作を当てる前に締め切り、
-  // 締切までの回答をやり直しで消さないようにする（A3）。締切の時刻は SQLite にあるので、同期で確かめられる
+  // 締切までの回答をやり直しで消さないようにする
   closeAnsweringIfDue(ctx, now);
   if (!applyHostCommand(ctx, command, now).ok) {
     send(ws, { type: 'error', code: 'invalid_state' });
   }
 }
 
-/**
- * 受付中で締切を過ぎていれば、ホストの締切と同じ操作で締め切る（F9）。alarm と、進行操作を当てる前の両方で呼ぶ。
- * alarm は2回動くこともあるが、締め切ったあとは受付中でなくなるので、2回目は何もしない（ADR 0004）
- */
+/** 受付中で締切を過ぎていれば、ホストの締切と同じ操作で締め切る。2回呼んでもよい */
 export function closeAnsweringIfDue(ctx: DurableObjectState, now: number): void {
   const room = readRoomRow(ctx.storage.sql);
   // deadline_at は、受付中で部屋を終えていないときだけ値を持つ
@@ -121,11 +114,8 @@ export function closeAnsweringIfDue(ctx: DurableObjectState, now: number): void 
   applyHostCommand(ctx, { type: 'closeAnswering', questionIndex: room.current_position ?? 0 }, now);
 }
 
-/**
- * 終わらせていない部屋が寿命を過ぎていれば、ホストの「部屋を終える」と同じ操作で終える（S5）。
- * alarm と、接続を受け付ける前と、メッセージを処理する前に呼ぶ。
- * 終えたあとは寿命を過ぎた部屋と見なさないので、2回目は何もしない
- */
+/** 終わらせていない部屋が寿命を過ぎていれば、ホストの「部屋を終える」と同じ操作で終える。2回呼んでもよい */
+// alarm は遅れることがあるので、接続を受け付ける前と、メッセージを処理する前にも呼ぶ
 export function endRoomIfExpired(ctx: DurableObjectState, now: number): void {
   if (isRoomExpired(ctx.storage.sql, now)) {
     applyHostCommand(ctx, { type: 'endRoom' }, now);

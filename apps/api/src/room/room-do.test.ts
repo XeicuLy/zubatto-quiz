@@ -13,7 +13,7 @@ const readAttachments = (stub: RoomStub) =>
 
 const roomNotFound = { code: CLOSE_CODES.room_not_found, reason: 'room_not_found' };
 
-describe('ない部屋・他人の部屋への接続（S1・ADR 0004）', () => {
+describe('ない部屋・他人の部屋への接続', () => {
   it.each<[string, RoomEntry]>([
     ['ホスト用', { role: 'host', ownerId: 'alice' }],
     ['回答者用', { role: 'player' }],

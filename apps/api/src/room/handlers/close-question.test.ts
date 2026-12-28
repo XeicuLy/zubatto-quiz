@@ -74,7 +74,7 @@ const readScores = (stub: RoomStub) =>
       .toArray(),
   );
 
-describe('締切のあとの結果（F11・F13・F14・F15）', () => {
+describe('締切のあとの結果', () => {
   it('① で、ホストには正解と選択肢ごとの人数、回答者には1人ずつ自分の正誤と得点・位置が届く', async () => {
     const stub = await newRoom('alice', 3);
     const { host, players } = await enterRoom(stub, ['たろう', 'はなこ', 'じろう']);
@@ -89,7 +89,7 @@ describe('締切のあとの結果（F11・F13・F14・F15）', () => {
       choiceCounts: [2, 1],
       answeredCount: 3,
       participantCount: 3,
-      // コメントのない問題は空の配列（F20）
+      // コメントのない問題は空の配列
       choiceComments: [],
     });
     // 10秒のうち 1.23秒は 938点、0.50秒は 975点にボーナス200点で 1,175点（要件定義書「1問の得点の例」と同じ式）
@@ -121,7 +121,7 @@ describe('締切のあとの結果（F11・F13・F14・F15）', () => {
     });
   });
 
-  it('1.00秒以内（ちょうども含む）の正解にだけ早押しボーナスが足され、myResult にその点が届く（F12）', async () => {
+  it('1.00秒以内（ちょうども含む）の正解にだけ早押しボーナスが足され、myResult にその点が届く', async () => {
     const stub = await newRoom('alice', 3);
     const { host, players } = await enterRoom(stub, ['たろう', 'はなこ', 'じろう']);
     const [taro, hanako, jiro] = players;
@@ -230,7 +230,7 @@ describe('締切のあとの結果（F11・F13・F14・F15）', () => {
     expect(received).toEqual([expected, expected, expected]);
   });
 
-  it('全員が不正解なら、最速正解者は空で、正解した人数は0（F14）', async () => {
+  it('全員が不正解なら、最速正解者は空で、正解した人数は0', async () => {
     const stub = await newRoom('alice', 3);
     const { host, players } = await enterRoom(stub, ['たろう', 'はなこ']);
     await playQuestion(host, players, 0, [wrong(1230), wrong(500)]);
@@ -241,7 +241,7 @@ describe('締切のあとの結果（F11・F13・F14・F15）', () => {
   });
 });
 
-describe('途中経過の順位の変化（F15）', () => {
+describe('途中経過の順位の変化', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
   });
@@ -282,7 +282,7 @@ describe('途中経過の順位の変化（F15）', () => {
   });
 });
 
-describe('自分の位置の出し分け（F15）', () => {
+describe('自分の位置の出し分け', () => {
   it('1〜3位には順位が、4位以下には順位の数字を持たない差だけが届く', async () => {
     const stub = await newRoom('alice', 3);
     const names = ['いち', 'に', 'さん', 'よん', 'ご'];
@@ -302,7 +302,7 @@ describe('自分の位置の出し分け（F15）', () => {
   });
 });
 
-describe('最後の2問（F15）', () => {
+describe('最後の2問', () => {
   it('3問の部屋の第2問では、自分の位置と一番順位を上げた人を伏せる', async () => {
     const stub = await newRoom('alice', 3);
     const { host, players } = await enterRoom(stub, ['たろう', 'はなこ']);
@@ -330,7 +330,7 @@ describe('最後の2問（F15）', () => {
   });
 });
 
-describe('正解を配る時期（S2・ADR 0002）', () => {
+describe('正解を配る時期', () => {
   it('締切の前に回答者へ届くメッセージには正解が含まれず、締切の myResult で初めて届く', async () => {
     const stub = await newRoom('alice', 3);
     const { host, players } = await enterRoom(stub, ['たろう']);
@@ -348,7 +348,7 @@ describe('正解を配る時期（S2・ADR 0002）', () => {
     expect(firstWithCorrect).toBe(received.length - 1);
   });
 
-  it('ホストにも、正解と回答の分布は締切の前に届かず、締切の revealed で初めて届く（F13）', async () => {
+  it('ホストにも、正解と回答の分布は締切の前に届かず、締切の revealed で初めて届く', async () => {
     const stub = await newRoom('alice', 3);
     const { host, players } = await enterRoom(stub, ['たろう', 'はなこ']);
     const received: unknown[] = [];
@@ -366,7 +366,7 @@ describe('正解を配る時期（S2・ADR 0002）', () => {
   });
 });
 
-describe('得点の保存（A3）', () => {
+describe('得点の保存', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
   });
@@ -421,8 +421,8 @@ describe('得点の保存（A3）', () => {
   });
 });
 
-describe('締切から結果までの時間（P4）', () => {
-  // 上限を延ばすのは前準備の入室のため。P4 として測るのは、下の performance.now() の間だけ
+describe('締切から結果までの時間', () => {
+  // 上限を延ばすのは前準備の入室のため。測るのは、下の performance.now() の間だけ
   it(
     '50名が答えた問題を締め切ると、全員に結果が2秒よりも十分に短い時間で届く',
     { timeout: MANY_PLAYERS_TIMEOUT_MS },
@@ -449,7 +449,7 @@ describe('締切から結果までの時間（P4）', () => {
       const elapsed = performance.now() - startedAt;
 
       expect(results).toHaveLength(51);
-      // P4 の2秒の半分。テストの環境の揺れを見込んでも、集計と配信が間に合っていることを確かめる
+      // 結果を出すまでの目標（2秒）の半分。テストの環境の揺れを見込んでも、集計と配信が間に合っていることを確かめる
       expect(elapsed).toBeLessThan(1_000);
     },
   );

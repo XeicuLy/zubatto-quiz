@@ -37,20 +37,16 @@ export type RoomSummary = Pick<OpenRoom, 'room' | 'participantCount'>;
 export const REFUSE_REMOVED_HOST_MS = 60_000;
 
 /**
- * 1部屋につき1つ作る Durable Object。部屋の状態・得点・回答の唯一の正本になる（ADR 0001）。
- * 表は schema.ts、接続ごとの情報は attachment.ts にある。
- *
- * WebSocket は Hibernation API で受ける。受け付けと本数の上限は connections.ts、メッセージごとの処理は handlers/ にある。
+ * 1部屋につき1つ作る Durable Object。部屋の状態・得点・回答の唯一の正本になる。
+ * 表は schema.ts、接続の受け付けは connections.ts、メッセージごとの処理は handlers/ にある
  */
 export class RoomDurableObject extends DurableObject<Env> {
-  /** 接続ごとの違反の数（ADR 0017）。メモリにだけ持つので、休止から起きると空に戻る */
+  /** 接続ごとの違反の数。メモリにだけ持つので、休止から起きると空に戻る */
   readonly violations = new ViolationCounter();
 
-  /**
-   * ホスト用の接続を断る期限（ミリ秒の時刻）。requireHost を通った直後の接続が、外す処理とすれ違って closeHostConnections のあとに届いても断る。
-   * すれ違いはふつう一瞬で、DO が休止するのは10秒なにも届かないときなので、メモリにだけ持つ。
-   * 期限のあとの接続は、requireHost が D1 を見て断る
-   */
+  /** ホスト用の接続を断る期限（ミリ秒の時刻） */
+  // requireHost を通った直後の接続が、外す処理とすれ違って closeHostConnections のあとに届いても断る。
+  // すれ違いは一瞬で、DO が休止するのは10秒なにも届かないときなので、メモリにだけ持つ
   #refuseHostUntil = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -59,7 +55,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     // マイグレーションが終わるまで、ほかの要求を受けない。失敗すれば DO が作り直され、次の要求でやり直す
     void ctx.blockConcurrencyWhile(async () => {
       migrate(ctx.storage);
-      // 部屋があるのに予定がないのは、寿命の仕組み（S5）より前に作った部屋か、alarm が失敗し続けて再試行が尽きた部屋。
+      // 部屋があるのに予定がないのは、寿命の仕組みより前に作った部屋か、alarm が失敗し続けて再試行が尽きた部屋。
       // ここで予定し直す。alarm で起きたときも予定は空に見えるが、続く alarm() が最後に予定し直すので、重なっても結果は変わらない
       if (nextLifetimeDeadline(ctx.storage.sql) !== null && (await ctx.storage.getAlarm()) === null) {
         scheduleAlarm(ctx);
@@ -67,12 +63,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     });
   }
 
-  /**
-   * 部屋を作るときに1回だけ呼ぶ RPC（ADR 0002）。持ち主と問題セットの写しを、1つのトランザクションで書く。
-   *
-   * ここで書いた問題が、この部屋の正本になる。このあとは D1 を読まないので、元の問題セットを編集しても部屋は変わらない（F7）。
-   * 途中で失敗したら何も残らない。2回目の呼び出しは断り、1回目の持ち主と問題を書き換えさせない
-   */
+  /** 部屋を作るときに1回だけ呼ぶ RPC。持ち主と問題セットの写しを書く。失敗したら何も残らず、2回目の呼び出しは例外になる */
   initialize({ ownerId, title, questions }: RoomInit): void {
     const { sql } = this.ctx.storage;
     // 中で例外が出れば、それまでに書いた行もまとめて取り消される
@@ -107,28 +98,20 @@ export class RoomDurableObject extends DurableObject<Env> {
         );
       }
     });
-    // 終わらせないまま寿命を過ぎたら終わるよう、予定する（S5）
+    // 終わらせないまま寿命を過ぎたら終わるよう、予定する
     scheduleAlarm(this.ctx);
   }
 
-  /**
-   * initialize のあとで、部屋数の上限により断ると分かったときに呼ぶ RPC（所見 A6）。寿命（S5）を待たずに、写した問題と正解を消す。
-   * D1 に行が無く、誰も ID を知らない部屋にだけ使う。呼び間違えても他人の部屋を消さないよう、ここでも持ち主を確かめる（S1）
-   */
+  /** initialize のあとで、部屋数の上限により断ると分かったときに呼ぶ RPC。寿命を待たずに、写した問題と正解を消す */
   async discard(ownerId: string): Promise<void> {
     const room = this.ctx.storage.sql.exec<{ owner_id: string }>('SELECT owner_id FROM room').toArray()[0];
+    // 呼び間違えても、他人の部屋を消さない
     if (room?.owner_id === ownerId) {
       await purgeRoom(this.ctx);
     }
   }
 
-  /**
-   * ホストの部屋の一覧（GET /api/rooms）が、行ごとに呼ぶ RPC（ADR 0018）。部屋の状態は D1 に写さず、ここで尋ねる。
-   *
-   * Worker は D1 を owner_id で絞ってから呼ぶが、ここでも持ち主を確かめる（S1 の二重の守り）。
-   * 部屋が無い・持ち主が違う・終えた部屋は、どれも同じ null にする。Worker は null の行を D1 から消す。
-   * 読むだけで書かないので、一覧を何度開いても部屋は変わらない
-   */
+  /** 部屋の一覧（GET /api/rooms）が、行ごとに呼ぶ RPC。部屋が無い・持ち主が違う・終えた部屋は、どれも null を返す。書き込みはしない */
   summary(ownerId: string): RoomSummary | null {
     const { sql } = this.ctx.storage;
     // initialize の済んでいない ID では、room の表が空で undefined になる
@@ -137,7 +120,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       .toArray()[0];
 
     // 他人の部屋は、ない部屋と同じに見せる。終えた部屋も、もう戻れないので一覧に出さない
-    // 寿命を過ぎた部屋は、alarm が遅れてまだ終わっていなくても、開けば終わるので出さない（S5）
+    // 寿命を過ぎた部屋は、alarm が遅れてまだ終わっていなくても、開けば終わるので出さない
     if (!room || room.owner_id !== ownerId || room.ended_at !== null || isRoomExpired(sql, Date.now())) {
       return null;
     }
@@ -146,14 +129,9 @@ export class RoomDurableObject extends DurableObject<Env> {
     return { room: readRoomSnapshot(sql), participantCount: count };
   }
 
-  /**
-   * 管理者がホストを外したあとに、その人の部屋ごとに呼ぶ RPC（所見 Z5）。ホスト用の接続をすべて閉じ、進行の操作を通さなくする。
-   *
-   * ホストかどうかは接続を開くときにしか確かめない（P1）ので、外しただけでは、開いたままの接続から進行を続けられる。
-   * code はつなぎ直さない 4404 にする。持ち主でないホストに返すものと同じで、外した人はもう持ち主ではない。
-   * 回答者の接続は閉じず、部屋も終わらせない。誤って外したときに、D1 を Time Travel で戻せば続けられるようにするため。
-   * 何度呼んでも結果は同じ
-   */
+  /** 管理者がホストを外したあとに、その人の部屋ごとに呼ぶ RPC。ホスト用の接続をすべて閉じる。何度呼んでもよい */
+  // ホストかどうかは接続を開くときにしか確かめないので、外しただけでは、開いたままの接続から進行を続けられる。
+  // 回答者の接続と部屋は残す。誤って外したときに、D1 を Time Travel で戻せば続けられるようにするため
   closeHostConnections(ownerId: string): void {
     const room = this.ctx.storage.sql.exec<{ owner_id: string }>('SELECT owner_id FROM room').toArray()[0];
     if (room?.owner_id !== ownerId) {
@@ -162,6 +140,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     this.#refuseHostUntil = Date.now() + REFUSE_REMOVED_HOST_MS;
     for (const ws of this.ctx.getWebSockets()) {
       if (getAttachment(ws)?.role === 'host') {
+        // 持ち主でないホストに返すものと同じ code にする。端末はつなぎ直さない。
         // まだ何も送っていない端末には、閉じたことが数十秒遅れて届くことがある（https://github.com/cloudflare/workerd/issues/7566）。
         // 届いた操作はすぐに捨てるので、遅れるのは表示だけ
         ws.close(CLOSE_CODES.room_not_found, 'room_not_found');
@@ -169,11 +148,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     }
   }
 
-  /**
-   * WebSocket の接続を受け付ける。Worker が Origin・部屋 ID・ホストのセッションを確かめたあと、roomRequest で作った要求だけが来る。
-   *
-   * async にせず、await を1つも書かない。本数の確認から acceptWebSocket までに、別の接続が割り込まないようにするため（ADR 0004）
-   */
+  /** WebSocket の接続を受け付ける。Worker が確かめたあと、roomRequest で作った要求だけが来る */
+  // async にせず、await を1つも書かない。本数の確認から acceptWebSocket までに、別の接続が割り込まないようにするため
   override fetch(request: Request): Response {
     const entry = readRoomEntry(request);
     // roomRequest が作った要求でなければ、Worker の作りの誤り。端末からは来ないので、HTTP の 404 で断る
@@ -183,7 +159,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     // initialize の済んでいない ID でも DO はでき、room の表が空になる。ない部屋として断る。
     // HTTP の 404 で断ると、ブラウザには 1006 にしか見えず、端末がつなぎ直し続けるので、受け付けてから code で閉じる
     const { sql } = this.ctx.storage;
-    // alarm は遅れることがあるので、寿命を過ぎた部屋は、ここでも先に終える（S5）
+    // alarm は遅れることがあるので、寿命を過ぎた部屋は、ここでも先に終える
     endRoomIfExpired(this.ctx, Date.now());
     const room = sql
       .exec<{ owner_id: string; ended_at: number | null }>('SELECT owner_id, ended_at FROM room')
@@ -198,7 +174,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       scheduleAlarm(this.ctx);
       return response;
     }
-    // ホスト用の入口。Worker がセッションから決めた ownerId が、部屋の持ち主と一致したときだけ host として受け付ける（S1・ADR 0003）。
+    // ホスト用の入口。Worker がセッションから決めた ownerId が、部屋の持ち主と一致したときだけ host として受け付ける。
     // 他人の部屋は、ない部屋と同じ 4404 にする（HTTP API の 404 と同じ）。終わったかどうかも知らせないよう、先に確かめる
     // 外されたばかりのホストも、もう持ち主ではないので同じにする
     if (entry.ownerId !== room.owner_id || Date.now() < this.#refuseHostUntil) {
@@ -218,10 +194,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     return response;
   }
 
-  /**
-   * 端末からのメッセージを、protocol の zod で確かめてから、接続の attachment で振り分ける。
-   * 休止から起きたときも、attachment は残っているので、同じ接続を同じ回答者として扱える（A1）
-   */
+  /** 端末からのメッセージを確かめ、接続の attachment で振り分ける。attachment は休止のあとも残る */
   override async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
     // 部屋の DO が閉じた接続（違反・replaced・room_ended など）からも、端末が close を返すまではメッセージが届く。
     // 数えると、違反で閉じたときに消した数から数え直せてしまうので、数えずに捨てる
@@ -229,13 +202,13 @@ export class RoomDurableObject extends DurableObject<Env> {
       return;
     }
     const now = Date.now();
-    // alarm は遅れることがあるので、開いたままの接続からの操作も、寿命を過ぎていれば先に部屋を終えて受け付けない（S5）。
+    // alarm は遅れることがあるので、開いたままの接続からの操作も、寿命を過ぎていれば先に部屋を終えて受け付けない。
     // 終えると、この接続も閉じる
     endRoomIfExpired(this.ctx, now);
     if (ws.readyState !== WebSocket.OPEN) {
       return;
     }
-    // 違反は、読む前に数える。形の正しいメッセージも、多すぎれば閉じる（ADR 0017）
+    // 違反は、読む前に数える。形の正しいメッセージも、多すぎれば閉じる
     if (this.violations.countMessage(ws, now)) {
       return this.violations.close(ws);
     }
@@ -254,7 +227,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     }
     const message = decoded.data;
 
-    // 未確認の接続からは join と resume だけを受け付ける（ADR 0004）
+    // 未確認の接続からは join と resume だけを受け付ける
     const attachment = getAttachment(ws);
     if (attachment === null) {
       if (message.type === 'join') {
@@ -267,8 +240,8 @@ export class RoomDurableObject extends DurableObject<Env> {
       return;
     }
 
-    // 進行操作は、attachment の role が host の接続からだけ受け付ける（S1・ADR 0003）。
-    // 操作のたびに D1 を見ず、接続を開くときに書いた attachment だけで決める（P1）
+    // 進行操作は、attachment の role が host の接続からだけ受け付ける。
+    // 操作のたびに D1 を見ると画面に届くのが遅れるので、接続を開くときに書いた attachment だけで決める
     if (isHostCommand(message)) {
       if (attachment.role !== 'host') {
         send(ws, { type: 'error', code: 'not_host' });
@@ -278,7 +251,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     }
 
     // 回答は回答者の接続からだけ受け付け、participantId は attachment から取る。
-    // 本文に participantId を書いても decode が取り除くので、他人として答えられない（S4・ADR 0004）
+    // 本文に participantId を書いても decode が取り除くので、他人として答えられない
     if (message.type === 'answer' && attachment.role === 'player') {
       return handleAnswer(this.ctx, ws, attachment.participantId, message);
     }
@@ -286,11 +259,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     send(ws, { type: 'error', code: 'invalid_state' });
   }
 
-  /**
-   * 時間を過ぎた未確認の接続を閉じ、締切を過ぎた受付を締め切り、寿命を過ぎた部屋を終えてから、次の alarm を予定し直す（ADR 0004）。
-   * 終わってから保存の期間を過ぎた部屋は、データをすべて消して、もう予定しない（S5）。
-   * alarm は少なくとも1回動き、2回動くこともある。閉じた接続も、締め切った問題も、終えた部屋も、2回目には何もしないので、結果は変わらない
-   */
+  /** 期限の来たもの（未確認の接続、回答の締切、部屋の寿命）を片づけ、次の alarm を予定し直す */
+  // alarm は2回動くこともある。どの処理も、2回目には何もしない
   override async alarm(): Promise<void> {
     const now = Date.now();
     const { sql } = this.ctx.storage;

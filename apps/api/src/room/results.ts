@@ -18,13 +18,9 @@ import {
   type QuestionAnswer,
 } from '@zubatto-quiz/scoring';
 
-/**
- * 締切のあとに配る結果（① ② ③ と最終ランキング）を、締め切った問題の得点と回答から作る（F11・F13・F14・F15）。
- *
- * 得点は締切のときに1回だけ question_scores に書く（handlers/close-question.ts）。ここではそれを読むだけで、点を計算し直さない。
- * 順位や最速正解者は保存せず、配るたびに作り直す。正本が question_scores の1か所なので、休止のあとも同じ結果になる（A3）。
- * 順位の決め方は packages/scoring に任せ、ここでは protocol の形に詰め替えるだけにする
- */
+// 締切のあとに配る結果（① 正解と自分の結果、② 最速の人、③ 途中経過）と最終ランキングを作る。
+// 得点は締切のときに question_scores へ1回だけ書き、ここでは読むだけで計算し直さない。
+// 順位は保存せず、配るたびに得点から作り直すので、休止のあとも同じ結果になる。順位の決め方は packages/scoring にある
 
 /** 回答者1人ぶんの、ある問題の結果 */
 export type ParticipantOutcome = {
@@ -38,7 +34,7 @@ export type ParticipantOutcome = {
   previousTotal: number;
   /** この問題の得点。回答しなかった人は0 */
   points: number;
-  /** points のうちの早押しボーナス（F12）。もらえなかった人は0 */
+  /** points のうちの早押しボーナス。もらえなかった人は0 */
   bonusPoints: number;
   /** この問題の回答。時間切れ（未回答）なら null */
   answer: { choiceIndex: number; elapsedMs: number } | null;
@@ -50,10 +46,10 @@ export type QuestionOutcome = {
   /** 何問目か（0始まり） */
   questionIndex: number;
   questionCount: number;
-  /** 締切のあとにだけ読む（S2） */
+  /** 正解。締切のあとにだけ読む */
   correctIndex: number;
   choiceCount: number;
-  /** 選択肢のコメント（F20）。正解と同じく締切のあとにだけ読む（S2）。コメントのない問題と v3 までに作った部屋は空の配列 */
+  /** 選択肢のコメント。正解の手がかりになるので、締切のあとにだけ読む。コメントのない問題と v3 までに作った部屋は空の配列 */
   choiceComments: string[];
   /** 入室した順 */
   participants: ParticipantOutcome[];
@@ -62,10 +58,8 @@ export type QuestionOutcome = {
 /** ③ に出す人数 */
 const STANDINGS_COUNT = 10;
 
-/**
- * 締め切った問題の結果を SQLite から読む。questionIndex の問題は、締切の集計を終えていること。
- * SQL は問題の1本・問題数の1本・回答者の1本で、回答者の数によらない（P4）
- */
+/** 締め切った問題の結果を読む。questionIndex の問題は、締切の集計を終えていること */
+// SQL は3本で、回答者の数によらない。全員が一度に締切の結果を待つので、回答者の数だけ問い合わせを繰り返すと遅れる
 export function readQuestionOutcome(sql: SqlStorage, questionIndex: number): QuestionOutcome {
   const question = sql
     .exec<{ id: string; correct_index: number; choice_count: number; choice_comments: string | null }>(
@@ -126,7 +120,7 @@ export function readQuestionOutcome(sql: SqlStorage, questionIndex: number): Que
   };
 }
 
-/** 最後の2問か。③ を出せない問題では、② と自分の位置でも順位にかかわることを伏せる（F15）。問題が2問以下なら、どの問題も伏せる */
+/** 最後の2問か。③ を出せない問題では、② と自分の位置でも順位にかかわることを伏せる。問題が2問以下なら、どの問題も伏せる */
 const ranksHidden = (outcome: QuestionOutcome): boolean =>
   !canShowStandings(outcome.questionIndex, outcome.questionCount);
 
@@ -156,7 +150,7 @@ function byId({ participants }: QuestionOutcome): (participantId: string) => Par
   };
 }
 
-/** ① ホストへ: 正解と、選択肢ごとに選んだ人数（F13）と、選択肢のコメント（F20） */
+/** ① ホストへ: 正解と、選択肢ごとに選んだ人数と、選択肢のコメント。コメントは投影にだけ出すので、ほかのメッセージには足さない */
 export function revealedFor(outcome: QuestionOutcome): Revealed {
   const choiceCounts = Array.from({ length: outcome.choiceCount }, () => 0);
   for (const { answer } of outcome.participants) {
@@ -173,7 +167,7 @@ export function revealedFor(outcome: QuestionOutcome): Revealed {
   };
 }
 
-/** ① 回答者1人ずつへ: 正解・自分の正誤と得点（うちボーナス）・自分の位置（F11・F12・F15）。participantId ごとに返す */
+/** ① 回答者1人ずつへ: 正解・自分の正誤と得点（うちボーナス）・自分の位置。participantId ごとに返す */
 export function myResultsFor(outcome: QuestionOutcome): Map<string, MyResult> {
   const { previous, current } = rankingsOf(outcome);
   const rankUpById = rankUps(previous, current);
@@ -204,7 +198,7 @@ export function myResultsFor(outcome: QuestionOutcome): Map<string, MyResult> {
   );
 }
 
-/** ② 全員へ: 最速の3人と秒数・正解した人数・この問題で一番順位を上げた人（F14） */
+/** ② 全員へ: 最速の3人と秒数・正解した人数・この問題で一番順位を上げた人 */
 export function fastestFor(outcome: QuestionOutcome): FastestRevealed {
   const participantOf = byId(outcome);
   const answers: QuestionAnswer[] = outcome.participants.flatMap((participant) =>
@@ -241,7 +235,7 @@ export function fastestFor(outcome: QuestionOutcome): FastestRevealed {
   };
 }
 
-/** ③ 全員へ: 上位10人の途中経過（F15）。最後の2問では、進行の操作（canShowStandings）が断るので呼ばれない */
+/** ③ 全員へ: 上位10人の途中経過。最後の2問では、進行の操作（canShowStandings）が断るので呼ばれない */
 export function standingsFor(outcome: QuestionOutcome): Standings {
   const participantOf = byId(outcome);
   const { previous, current } = rankingsOf(outcome);
@@ -266,7 +260,7 @@ export function standingsFor(outcome: QuestionOutcome): Standings {
   };
 }
 
-/** 全員へ: 最終ランキング（F15）。最後の問題の結果から、全員の順位を出す */
+/** 全員へ: 最終ランキング。最後の問題の結果から、全員の順位を出す */
 export function finalRankingFor(outcome: QuestionOutcome): FinalRanking {
   const participantOf = byId(outcome);
   return {

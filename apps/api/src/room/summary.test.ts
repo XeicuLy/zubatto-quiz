@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { connectHost, exchange, joinPlayer, newRoom } from '../../test/room-socket';
 
-describe('部屋の DO の summary（ADR 0018）', () => {
+describe('部屋の DO の summary', () => {
   it('持ち主には、部屋の今の状態の要約と参加者の数を返す', async () => {
     const stub = await newRoom('alice', 2);
     await joinPlayer(stub, 'たろう');
@@ -23,7 +23,7 @@ describe('部屋の DO の summary（ADR 0018）', () => {
     expect(await stub.summary('alice')).toMatchObject({ room: { phase: 'question', questionIndex: 0 } });
   });
 
-  it('ほかのホストには、ない部屋と同じ null を返す（S1）', async () => {
+  it('ほかのホストには、ない部屋と同じ null を返す', async () => {
     const stub = await newRoom('alice');
 
     expect(await stub.summary('mallory')).toBeNull();
