@@ -108,6 +108,8 @@ Renovate を待てないときだけ。`mise-action` の `with.version` を、�
 
 バージョンは全桁で書く（npx は `名前@x.y.z`、uvx は `名前==x.y.z`）。`@latest` や git の参照にすると、レビューしていないコードが手元で動く。サーバーが中で使うパッケージまでは固定できず、これは受け入れている。
 
+serena には `--python` も書く。書かないと、uv が選んだ新しい Python に serena が対応しておらず、起動できないことがある。serena が対応する Python は、PyPI の `Requires: Python` で分かる。
+
 サーバーを足すときか、Renovate を待てないときに、`.mcp.json` を直す。確かめることは [Renovate の PR](#renovate-の-pr-を読む)と同じ。
 
 ## `ci` が落ちたとき
