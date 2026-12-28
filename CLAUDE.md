@@ -88,13 +88,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **The `release` job installs no npm package**, so what it runs in `tools/release` imports none.
 - **Keep the required job names** `ci`, `e2e`, `pr-title`, and never add a bypass to the `main` ruleset. The JSON files in `docs/runbooks/` match GitHub.
 - **Pin exact versions.** Never weaken pnpm's release age in `pnpm-workspace.yaml`, use `pnpm update -L`, or auto-merge updates. Write `uses:` as a full version tag, then run `gh actions-lock` ([dependencies.md](docs/runbooks/dependencies.md)).
+- **One tool per version**: Dependabot owns npm and `uses:`; Renovate owns only what Dependabot can't read (`.github/renovate.json`). Never let their targets overlap.
 - `wrangler.jsonc` is the only production IaC. What it can't express goes in a runbook, updated in the same change; dashboard-only settings also go in [dashboard-settings.md](docs/runbooks/dashboard-settings.md).
 - When you add, move or rename a defense or its test, update [the threat model](docs/security/threat-model.md).
 
 ## Commits
 
 - Conventional Commits: the type in English, the subject in plain-form Japanese, for example `docs: 1部屋の WebSocket 接続に100本の上限を設ける`. Split code and docs.
-- PRs are squash-merged, so **the PR title becomes the commit on `main` and its CHANGELOG line**. Only `feat`, `fix` and `perf` bump the version; `!` marks a breaking change. Translate Dependabot's titles into Japanese.
+- PRs are squash-merged, so **the PR title becomes the commit on `main` and its CHANGELOG line**. Only `feat`, `fix` and `perf` bump the version; `!` marks a breaking change. Translate Dependabot's and Renovate's titles into Japanese.
 - Don't mention the target event or its deadline.
 
 ## Writing docs and ADRs

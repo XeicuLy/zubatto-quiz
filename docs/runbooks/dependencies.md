@@ -1,12 +1,12 @@
 # 依存の更新
 
-npm のパッケージ、workflow の action、手元と CI で使う道具のバージョンを上げる。週に1回届く Dependabot の PR を読むとき、手で上げるとき、`ci` や `audit` が落ちたときに使う。
+npm のパッケージ、workflow の action、手元と CI で使う道具のバージョンを上げる。週に1回届く Dependabot と Renovate の PR を読むとき、手で上げるとき、`ci` や `audit` が落ちたときに使う。
 
 なぜ固定しているかは、[operations.md の「依存の更新」](../architecture/operations.md#依存の更新)にある。
 
-## Dependabot の PR を読む
-
 どの PR も、題名を日本語に直してからマージする（例: `chore: minor と patch の依存を更新する`）。題名がそのまま `main` のコミットになり、英語のままでもチェックは通ってしまうため。
+
+## Dependabot の PR を読む
 
 すぐ本番に出したい脆弱性の修正なら、題名を `chore:` から `fix:` に変える。`chore:` のままでは、バージョンが上がらず、デプロイが「上げるものがない」で止まる。
 
@@ -35,6 +35,31 @@ npm view @vitejs/plugin-react peerDependencies
 `ci` は最初に落ちた所で止まる。直して push したら、残りの確認が通るまで見る。
 
 PR のブランチに手で push すると、Dependabot は自動で rebase しなくなる。`pnpm-lock.yaml` を変えるほかの PR より、先にマージする。
+
+## Renovate の PR を読む
+
+App はコードと workflow に書き込めるので、`ci` が通っていても、マージの前に差分を読む。乗っ取られた App は、中身を空にした `ci` を成功させることもできる（[ADR 0020](../adr/0020-update-pinned-tools-with-renovate.md)）。
+
+1. 差分が、バージョンの行だけであることを見る。`.github/workflows/` でほかの行が変わっていたら、マージしない
+2. コミットの作者が、`renovate[bot]` か、自分で足した覚えのあるものだけであることを見る。自分の PR に、覚えのないコミットが足されていないかも見る
+
+   ```sh
+   gh pr view <PR の番号> --json commits --jq '.commits[] | "\(.oid[0:7]) \(.authors[].login) \(.messageHeadline)"'
+   ```
+
+3. PR ごとに、次を見る
+
+   | PR                        | 見ること                                                                                                              |
+   | ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+   | `.mise.toml` の道具       | 上流のリリースノート。マージしたら、手元で `make setup` を動かす                                                      |
+   | mise 本体                 | すべての workflow が同じバージョンになっていること。`deploy` での動きは PR では確かめられないので、次のデプロイで見る |
+   | node の major（LTS だけ） | `@types/node` も同じ major にそろえる（Dependabot では止めてある）。同じ PR のブランチで上げる                        |
+   | pnpm の major             | Dependabot が、その major の `pnpm-lock.yaml` を書けるか。書けないと、npm の更新の PR が届かなくなる                  |
+
+次の月曜を待たずに作り直したいときは、PR の本文か、Issue の一覧にある Dependency Dashboard のチェックを入れる。
+
+- **手で足したコミットは、作り直すと消える。** node の major の PR なら、`@types/node` のコミットを足し直す
+- **Dashboard の「Pending Status Checks」の欄は、チェックを入れない。** 公開から日が浅く、待っているバージョンが並ぶ欄で、入れると待たずに PR になる
 
 ## 手で上げる
 
@@ -71,11 +96,11 @@ action を足すとき、workflow のファイルを足すときも同じ。
 
 ### node や pnpm などの道具
 
-`.mise.toml` のバージョンを直し、`make setup` で入れ直す。node の major を上げるときは、`@types/node` も同じ major にそろえる（Dependabot では止めてある）。
+Renovate を待てないときだけ。`.mise.toml` のバージョンを直し、`make setup` で入れ直す。見ることは [Renovate の PR](#renovate-の-pr-を読む)と同じ。
 
 ### mise
 
-`mise-action` の `with.version` を、すべての workflow で同じバージョンに直す。`ci` と `e2e` が通ることは PR で分かる。`deploy` での動きは、次のデプロイで見る。
+Renovate を待てないときだけ。`mise-action` の `with.version` を、すべての workflow で同じバージョンに直す。`ci` と `e2e` が通ることは PR で分かる。`deploy` での動きは、次のデプロイで見る。
 
 ### MCP のサーバー
 
