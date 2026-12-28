@@ -18,12 +18,11 @@ interface HostRowProps {
   onRemoved: () => void;
 }
 
-/**
- * 許可リストの1行。見出しは名前のメモ（足したときの GitHub の名前）で、コマンドで足してメモがなければ「メモなし」。
- * GitHub の名前は変えられるので、どの行にも GitHub ID を添えて見分けられるようにする。
- * 管理者の行には印を出し、外すボタンは出さない（API も 409 admin_host で断る）。
- * 読んでいる管理者自身の行（isYou、比べるのはサーバー）には「あなた」の印を出す。見出しで移る読み上げでも分かるよう、見出しの中に置く
- */
+/** 許可リストの1行。見出しは名前のメモ（足したときの GitHub の名前）で、メモがなければ「メモなし」 */
+// GitHub の名前は変えられるので、どの行にも GitHub ID を添えて見分けられるようにする。
+// 管理者の行には、外すボタンを出さない（API も 409 admin_host で断る）。
+// 読んでいる管理者自身の行には「あなた」の印を出す。画面は自分の GitHub ID を知らないので、どの行かはサーバーが決める（isYou）。
+// 自分の行はメモのないことが多く、「メモなし」だけでは見分けられない。見出しで移る読み上げでも分かるよう、見出しの中に置く
 export function HostRow({ host, onRemoved }: HostRowProps) {
   const queryClient = useQueryClient();
   const confirm = useConfirm<'remove'>();
@@ -65,7 +64,7 @@ export function HostRow({ host, onRemoved }: HostRowProps) {
             }
           >
             {host.note ?? 'メモなし'}
-            {/* 形は最終ランキングの「あなた」にそろえる。見出しの色（メモなしの薄い色）によらず、印の色で出す */}
+            {/* 形は最終ランキングの「あなた」にそろえる。結果の画面の部品なので、読み込まずにここで書く。見出しの色（メモなしの薄い色）によらず、印の色で出す */}
             {host.isYou && (
               <span className="ml-2 inline-block rounded-full bg-primary px-2 align-middle text-note text-primary-foreground">
                 あなた
@@ -82,7 +81,7 @@ export function HostRow({ host, onRemoved }: HostRowProps) {
       </div>
       {host.isAdmin ? null : confirm.confirming === 'remove' ? (
         // 外すと何が起きるか（ログインと進行の接続が切れ、問題セットも消える）と、元に戻せないことを添える。
-        // API は user の行ごと消し、足し直しても問題セットは戻らない（ADR 0016）
+        // API は user の行ごと消し、足し直しても問題セットは戻らない
         <ConfirmDialog
           title="本当に外しますか？"
           detail="その人のログインが切れ、進行中の部屋も進められなくなります。作った問題セットもすべて消えます。元に戻せません。"

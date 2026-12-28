@@ -8,17 +8,15 @@ import { Button } from '@/components/ui/button';
 import { ActionError } from '@/shared/feedback/ActionError';
 import { describeApiError } from '@/shared/feedback/api-error';
 
-/**
- * 問題セットの一覧の行の「部屋を作る」（F1）。作ったら、その部屋の進行画面へ移る（応答を待つあいだに一覧を離れていたら移らない）。
- * 一覧の行の、ボタンを並べた箱（flex-wrap）の中に置く。失敗の知らせは order-last と w-full で、ボタンの下に回す
- */
+/** 問題セットの一覧の行の「部屋を作る」。作ったら、その部屋の進行画面へ移る */
+// 一覧の行の、ボタンを並べた箱（flex-wrap）の中に置く。失敗の知らせは order-last と w-full で、ボタンの下に回す
 export function CreateRoomButton({ questionSetId }: { questionSetId: string }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const create = useMutation({
     mutationFn: () => createRoom(questionSetId),
     // 一覧を読み直すのは、部品が消えたあとでもしてよいので、ここ（部品が消えても呼ばれる側）に書く。
-    // 作れたら、進行中の部屋の一覧を読み直す。応答を待つあいだに一覧を離れて戻っていると、戻ったときの読み込みは作る前の空の一覧なので（ADR 0018）。
+    // 作れたら、進行中の部屋の一覧を読み直す。応答を待つあいだに一覧を離れて戻っていると、戻ったときの読み込みは作る前の空の一覧なので。
     // 一覧を開いたままなら、進行の画面へ移る前にもう1回読む（DO の要求を部屋の数だけ使う）が、部屋を作るのはまれなので受け入れる。
     // 読み終えるのは待たない。Promise を返すと、mutate に渡した onSuccess（進行の画面へ移る）が、読み終えるまで遅れる
     onSuccess: () => {
@@ -37,11 +35,9 @@ export function CreateRoomButton({ questionSetId }: { questionSetId: string }) {
     },
   });
 
-  /**
-   * 進行画面へ移るのは mutate に渡した onSuccess で行う。こちらは部品が消えると呼ばれない（TanStack Query の Mutation Side Effects）。
-   * 応答を待つあいだに一覧を離れたら、できた部屋へは移さず、知らせもしない（#328）。自分で離れたのに連れ戻さないため。
-   * 部屋の ID は推測できず誰にも届かないので、使われないまま残っても害はない
-   */
+  // 進行画面へ移るのは mutate に渡した onSuccess で行う。こちらは部品が消えると呼ばれない。
+  // 応答を待つあいだに一覧を離れたら、できた部屋へは移さず、知らせもしない。自分で離れたのに連れ戻さないため。
+  // できた部屋は、一覧の「進行中の部屋」から開ける
   function createAndEnter() {
     create.mutate(undefined, {
       onSuccess: ({ roomId }) => navigate({ to: '/rooms/$roomId/host', params: { roomId } }),

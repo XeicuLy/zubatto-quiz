@@ -12,10 +12,7 @@ interface LoginPageProps {
   error: string | undefined;
 }
 
-/**
- * ホストのログイン（ADR 0003）。GitHub でログインし、許可リストにいる人だけがホストになれる。
- * 拒否されると Better Auth が ?error= を付けてここへ戻すので、その理由を出す
- */
+/** ホストのログイン画面。許可リストにいなくて断られると、?error= が付いてここへ戻るので、その理由を出す */
 export function LoginPage({ error }: LoginPageProps) {
   const signIn = useGithubSignIn();
   const startFailed = signIn.startError !== null;

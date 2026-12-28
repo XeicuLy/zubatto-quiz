@@ -12,12 +12,10 @@ import { notify } from '@/shared/feedback/notify';
 
 const INVALID_LOGIN = 'GitHub のユーザー名は、英数字とハイフンの39文字までです。';
 
-/**
- * GitHub のユーザー名でホストを足す（ADR 0013）。API が名前を数値の ID に変えて許可リストに入れる。
- * 誤りは、直す場所で出し分ける
- * - 入れた名前で直せるもの（形の誤り、GitHub にいない 404、もういる 409）: 欄の下
- * - やり直せば通るかもしれないもの（GitHub が答えない 502、通信の失敗、401 など）: ボタンのそばの ActionError
- */
+/** GitHub のユーザー名でホストを足す。API が名前を数値の ID に変えて、許可リストに入れる */
+// 誤りは、直す場所で出し分ける
+// - 入れた名前で直せるもの（形の誤り、GitHub にいない 404、もういる 409）: 欄の下
+// - やり直せば通るかもしれないもの（GitHub が答えない 502、通信の失敗、401 など）: ボタンのそばの ActionError
 export function AddHostForm() {
   const queryClient = useQueryClient();
   const [login, setLogin] = useState('');
@@ -100,11 +98,8 @@ export function AddHostForm() {
   );
 }
 
-/**
- * 欄の値を、送る名前の形に整える。前後の空白を除き、先頭の @ を1つだけ外す（GitHub のページでは名前が @octocat と出るため）。
- * @ のあとの空白（「@ octocat」）も除く。送る名前はこの値そのもので、成功・誤りの見分けも、この値と送った名前を比べる。
- * ほかの形の誤りは githubLoginSchema に任せる
- */
+/** 欄の値を、送る名前の形に整える。前後の空白と、先頭の @ を1つ（と、そのあとの空白）を除く */
+// GitHub のページでは名前が @octocat と出るため。ほかの形の誤りは githubLoginSchema に任せる
 function normalizeLogin(raw: string): string {
   return raw.trim().replace(/^@/, '').trim();
 }

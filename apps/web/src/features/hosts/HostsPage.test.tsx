@@ -27,7 +27,7 @@ async function openAt(path: string) {
 
 const rowOf = async (name: string) => (await screen.findByRole('heading', { level: 2, name })).closest('li')!;
 
-describe('ホストの管理の入口（ADR 0013）', () => {
+describe('ホストの管理の入口', () => {
   it('管理者でなければ、/admin/hosts を開いても問題セットの一覧へ移り、許可リストを読みにいかない', async () => {
     const api = stubFakeApi({ isAdmin: false, hosts: [ADMIN] });
 
@@ -46,7 +46,7 @@ describe('ホストの管理の入口（ADR 0013）', () => {
     expect(router.state.location.pathname).toBe('/login');
   });
 
-  it('タブのタイトルは「ホストの管理」で、ホストの名前は入れない（S3）', async () => {
+  it('タブのタイトルは「ホストの管理」で、ホストの名前は入れない', async () => {
     stubFakeApi({ isAdmin: true, hosts: [ADMIN, ALICE] });
 
     await openAt('/admin/hosts');
@@ -88,7 +88,7 @@ describe('ホストの管理の入口（ADR 0013）', () => {
   });
 });
 
-describe('ホストの一覧（ADR 0013）', () => {
+describe('ホストの一覧', () => {
   it('足した順に、名前のメモ・GitHub ID・足した日（日本の時刻）を並べる', async () => {
     stubFakeApi({ isAdmin: true, hosts: [ADMIN, NO_NOTE, ALICE] });
 
@@ -242,7 +242,7 @@ describe('ホストの一覧（ADR 0013）', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 
-  // オフラインで押した mutation を止めておくと、つながったときに勝手に送られ、押した覚えのない時に画面が変わる（#332）
+  // オフラインで押した mutation を止めておくと、つながったときに勝手に送られ、押した覚えのない時に画面が変わる
   it('オフラインで外したら、行の中に通信できないと知らせ、つながっても外さない', async () => {
     const api = stubFakeApi({ isAdmin: true, hosts: [ADMIN, ALICE] });
     await openAt('/admin/hosts');

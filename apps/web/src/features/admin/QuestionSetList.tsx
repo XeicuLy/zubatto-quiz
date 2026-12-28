@@ -17,11 +17,8 @@ import { OpenRoomList } from './OpenRoomList';
 /** 更新した日。ホストは日本にいるので、端末の時刻の設定によらず日本の時刻で出す */
 const updatedDate = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', timeZone: 'Asia/Tokyo' });
 
-/**
- * 自分の問題セットの一覧（F1・F7）。作る・部屋を作る・編集へ移る・消すができる。
- * 問題セットの前に、進行中の部屋（OpenRoomList）を出し、進行の画面を離れても戻れるようにする（ADR 0018）。
- * 2つの節を見分けられるよう、どちらにも h2 を付け、行の題名は h3 にする
- */
+/** 自分の問題セットの一覧。作る・部屋を作る・編集へ移る・消すができる。上に、進行中の部屋（OpenRoomList）も出す */
+// 2つの節を見分けられるよう、どちらにも h2 を付け、行の題名は h3 にする
 export function QuestionSetList() {
   const sets = useQuery(questionSetsQueryOptions);
   // 消した行が消えたときのフォーカスの行き先。tabIndex={-1} で Tab の順番には入れず、スクリプトからだけ受ける
@@ -77,10 +74,7 @@ export function QuestionSetList() {
   );
 }
 
-/**
- * 空の作成画面（/admin/sets/new）へ移る。何も保存しないので、作らずに離れても一覧に何も増えない。
- * サーバーは空のセットを受け付けないので、作るのは作成画面で最初に保存したとき
- */
+/** 空の作成画面へ移るリンク。何も保存しないので、作らずに離れても、一覧に何も増えない */
 function CreateLink() {
   return (
     <Link to="/admin/sets/new" className={buttonVariants()}>

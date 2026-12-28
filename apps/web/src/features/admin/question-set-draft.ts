@@ -12,13 +12,8 @@ import {
   type QuestionSetDetail,
 } from '@zubatto-quiz/protocol';
 
-/**
- * 問題セットの編集画面（F4・F7・F9）の下書き。保存する形（QuestionSetInput）とは別に持つ。
- * - 正解をまだ選んでいない問題を表すため、correctIndex は null を許す
- * - 制限時間は入力欄の文字列のまま秒で持つ。空や小数も入れられ、確かめるときにミリ秒へ直す
- *
- * 検査の規則は持たない。保存の前に protocol の questionSetSchema に通し、サーバー（T15）と同じ規則で確かめる
- */
+/** 編集画面の1問の下書き。保存する形（QuestionSetInput）と違い、正解が未選択でも、制限時間が空や小数でもよい */
+// 検査の決まりは、ここには持たない。保存の前に protocol の questionSetSchema に通し、サーバーと同じ決まりで確かめる
 export interface QuestionDraft {
   /** React の key。並べ替えても入力欄の状態がほかの問題へずれないようにする。保存はしない */
   key: string;
@@ -26,12 +21,9 @@ export interface QuestionDraft {
   choices: string[];
   correctIndex: number | null;
   limitSeconds: string;
-  /** 選択肢ごとのコメント（F20）。いつも choices と同じ長さで、空文字はコメントなし。選択肢と一緒に足し、消す */
+  /** 選択肢ごとのコメント。いつも choices と同じ長さで、空文字はコメントなし。保存は丸ごと送るので、ここで落とすと、名前だけを変えた保存でも消える。選択肢と一緒に足し、消す */
   choiceComments: string[];
-  /**
-   * コメントの欄を開いているか。書く人は少ないので、ふだんは閉じておく。保存はしない。
-   * 閉じているときは、コメントはいつも全部空にする。隠したまま保存され、知らないうちに投影に出ることがないようにするため
-   */
+  /** コメントの欄を開いているか。保存はしない。閉じているときは、コメントはいつも全部空 */
   commentsOpen: boolean;
 }
 
@@ -87,10 +79,7 @@ export function newQuestion(key: string): QuestionDraft {
   };
 }
 
-/**
- * 「問題セットを作る」（/admin/sets/new）で始める下書き。名前は空で、足したばかりと同じ1問だけを持つ。
- * サーバーは空のセットを受け付けないので、最初の保存までは画面の中だけにある
- */
+/** 新しい問題セットの、始めの下書き。名前は空で、足したばかりと同じ1問だけを持つ */
 export function emptyDraft(): QuestionSetDraft {
   return { title: '', questions: [newQuestion(newQuestionKey())] };
 }
@@ -109,10 +98,7 @@ export type EditorAction =
   | { type: 'removeQuestion'; index: number }
   | { type: 'moveQuestion'; index: number; offset: -1 | 1 };
 
-/**
- * 下書きを1操作ぶん進める。数の上限と下限（選択肢は2〜4個、問題は1〜100問）を外れる操作は、
- * 同じ state を返して何もしない。画面のボタンも押せなくするが、ここでも守る
- */
+/** 下書きを1操作ぶん進める。選択肢や問題の数の上限・下限を外れる操作は、同じ state を返して何もしない */
 export function editorReducer(state: QuestionSetDraft, action: EditorAction): QuestionSetDraft {
   switch (action.type) {
     case 'setTitle':
@@ -146,7 +132,8 @@ export function editorReducer(state: QuestionSetDraft, action: EditorAction): Qu
     case 'setLimit':
       return updateQuestion(state, action.index, (question) => ({ ...question, limitSeconds: action.limitSeconds }));
     case 'toggleComments':
-      // 閉じるときは消す。中身があるときの確かめは画面が先に済ませる
+      // 閉じるときは消す。残すと、隠れたまま保存され、知らないうちに投影に出る。
+      // 中身があるときの確かめは、画面が先に済ませる
       return updateQuestion(state, action.index, (question) =>
         question.commentsOpen
           ? { ...question, commentsOpen: false, choiceComments: question.choices.map(() => '') }
@@ -193,10 +180,7 @@ function updateQuestion(
     : { ...state, questions: state.questions.map((question, i) => (i === index ? next : question)) };
 }
 
-/**
- * removed 番目（0始まり）の選択肢を消したあとの、正解の番号。
- * 正解だった選択肢が残るなら、消したあとも同じ選択肢を正解にしておく
- */
+/** removed 番目（0始まり）の選択肢を消したあとの、正解の番号。同じ選択肢を指し続け、正解を消したら null */
 export function correctIndexAfterRemoving(correctIndex: number | null, removed: number): number | null {
   if (correctIndex === null) {
     return null;
@@ -218,10 +202,7 @@ export type DraftErrors = Record<string, string>;
 
 export type DraftValidation = { ok: true; input: QuestionSet } | { ok: false; errors: DraftErrors };
 
-/**
- * 下書きを protocol の questionSetSchema で確かめる。通れば、前後の空白を除いた保存する値を返す。
- * 通らなければ、場所ごとに最初の誤りを1つだけ、日本語にして返す
- */
+/** 下書きを確かめ、通れば保存する値を返す。通らなければ、場所ごとに最初の誤りを1つだけ、日本語で返す */
 export function validateDraft(draft: QuestionSetDraft): DraftValidation {
   const result = questionSetSchema.safeParse({
     title: draft.title,
@@ -245,10 +226,8 @@ export function validateDraft(draft: QuestionSetDraft): DraftValidation {
   return { ok: false, errors };
 }
 
-/**
- * コメントが全部空なら、choiceComments を送らない。空かどうかは、zod が前後の空白を除いたあとの値で決める。
- * サーバーも全部空なら NULL にそろえるが、コメントを書かない大半の問題で空の配列を送らずに済む
- */
+/** コメントが全部空なら、choiceComments を送らない。前後の空白を除いたあと（スキーマに通したあと）の値で決める */
+// サーバーも全部空ならコメントなしにそろえるが、コメントを書かない大半の問題で、空の配列を送らずに済む
 function withoutEmptyComments({ choiceComments, ...question }: Question): Question {
   return choiceComments?.some((comment) => comment !== '') ? { ...question, choiceComments } : question;
 }
@@ -300,9 +279,8 @@ export function errorSummaryOf(errors: DraftErrors): string | null {
 }
 
 /**
- * 1問の中の、フォーカスを移す先。choice は選択肢の欄、comment はそのコメントの欄（どちらも0始まりの番号）、
- * correct は正解のまとまりの最初のラジオ。comments はコメントの欄を開け閉めするボタン。
- * heading（第N問の見出し）と moveUp・moveDown（上へ・下へ）は、押したボタンが消えるか押せなくなったときの行き先
+ * 1問の中の、フォーカスを移す先。choice と comment は、選択肢の番号（0始まり）で指す。
+ * correct は正解の最初のラジオ、comments はコメントの欄を開け閉めするボタン、heading は「第N問」の見出し
  */
 export type QuestionField =
   | 'heading'
@@ -318,16 +296,13 @@ export type QuestionField =
 /** 編集画面の中の、フォーカスを移す先。問題は位置ではなく key で指し、並べ替えや削除のあとでも同じ問題を指す */
 export type EditorFocus = 'title' | { key: string; field: QuestionField };
 
-/**
- * 操作のあとの、フォーカスの行き先。editorReducer を通す前の下書きと、同じ操作から決める。動かさないときは null。
- * - 足したら、足した欄へ移し、続けて書けるようにする
- * - 消したら、押したボタンは行ごと消える。同じ位置に来たもの（最後なら1つ前）へ移す。問題は見出しへ移し、
- *   「この問題を消す」には移さない。Enter を続けて押すと、次の問題まで消えてしまうため
- * - 並べ替えると、React が行の DOM を動かし、中のフォーカスが外れる。動いた問題の押したボタンへ移し直す。
- *   端に着いて押せなくなったら、同じ問題の反対のボタンへ移す
- * - コメントの欄を開いたら、最初のコメントの欄へ移し、続けて書けるようにする。閉じたら、欄は消えるので開け閉めのボタンへ移す
- * 上限・下限・端の外で何も変わらない操作と、欄に打つ操作は、フォーカスを動かさない
- */
+/** 操作のあとの、フォーカスの行き先。editorReducer を通す前の下書きと、同じ操作から決める。動かさないときは null */
+// - 足したら、続けて書けるよう、足した欄へ移す
+// - 消したら、押したボタンは行ごと消えるので、同じ位置に来たもの（最後なら1つ前）へ移す。
+//   問題は見出しへ移す。「この問題を消す」へ移すと、Enter を続けて押したときに次の問題まで消える
+// - 並べ替えると、React が行の DOM を動かし、中のフォーカスが外れる。動いた問題の押したボタンへ移し直し、
+//   端に着いて押せなくなったら反対のボタンへ移す
+// - コメントの欄を開いたら最初の欄へ、閉じたら開け閉めのボタンへ移す
 export function focusAfter(state: QuestionSetDraft, action: EditorAction): EditorFocus | null {
   switch (action.type) {
     case 'addQuestion':
@@ -375,10 +350,8 @@ export function focusAfter(state: QuestionSetDraft, action: EditorAction): Edito
   }
 }
 
-/**
- * 保存を押して誤りが出たときの、フォーカスの行き先。画面の上から最初の誤りの欄を選ぶ。
- * 1問の中では、問題文・選択肢（とその下のコメント）・正解・制限時間の順。正解の誤り（と選択肢の数の誤り）はまとまりの説明なので、最初のラジオへ移す
- */
+/** 保存を押して誤りが出たときの、フォーカスの行き先。画面の上から最初の誤りの欄を選ぶ */
+// 正解の誤り（と選択肢の数の誤り）は、欄ではなくまとまりの説明なので、最初のラジオへ移す
 export function firstErrorFocus(draft: QuestionSetDraft, errors: DraftErrors): EditorFocus | null {
   if (errors.title !== undefined) {
     return 'title';

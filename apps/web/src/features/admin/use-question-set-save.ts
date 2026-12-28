@@ -22,16 +22,13 @@ interface UseQuestionSetSaveOptions {
 /** 離れるのを止めるかどうかは disabled で切り替える。関数は描くたびに作り直さない（作り直すと登録し直しになる） */
 const blockNavigation = () => true;
 
-/**
- * 問題セットの保存と、保存していない変更があるうちに離れる前の確かめ（F7）。
- *
- * まだ作っていない問題セットは、最初の保存で作り（POST）、そのあとは書き換える（PUT）。
- * 作れたら、/admin/sets/new を履歴に残さないよう置き換えて移る。戻る操作で空の作成画面に戻らないため。
- * 移った先では編集画面が作り直されるので、「保存する」を押したときは、移った先の「保存する」にフォーカスを頼む。
- *
- * 移る前には、保存済みの下書きを直しておく。useBlocker は disabled を effect の中で読むので、
- * 直した描画が commit されて effect が走る前に移ると、まだ保存していない扱いのまま止められ、確かめが出てしまう
- */
+/** 問題セットの保存と、保存していない変更があるうちに離れる前の確かめ。最初の保存で作り、そのあとは書き換える */
+// 作れたら、/admin/sets/new を履歴に残さないよう置き換えて移る。戻る操作で、空の作成画面に戻らないため。
+// 移った先では編集画面が作り直されるので、「保存する」を押したときは、移った先の「保存する」にフォーカスを頼む。
+//
+// 移る前には、保存済みの下書きを直しておく。useBlocker は disabled を effect の中で読むので、
+// 直した描画の effect が走る前に移ると、まだ保存していない扱いのまま止められる。
+// navigate の ignoreBlocker では避けない。保存のあいだに打った分が、確かめも出ずに消える
 export function useQuestionSetSave({ setId, draft }: UseQuestionSetSaveOptions) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();

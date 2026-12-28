@@ -7,10 +7,7 @@ import { LoadErrorCard } from '@/shared/feedback/LoadErrorCard';
 import { AddHostForm } from './AddHostForm';
 import { HostRow } from './HostRow';
 
-/**
- * ホストの管理（ADR 0013）。許可リストの一覧、GitHub のユーザー名での追加、外す操作を並べる。
- * 管理者の付け外しと、管理者のホストを外すことは、ここではできない（runbook のコマンドだけ）
- */
+/** ホストの管理。許可リストの一覧、追加、外す操作を並べる。管理者の付け外しは、コマンドでだけ行う */
 export function HostsPage() {
   const hosts = useQuery(hostsQueryOptions);
   // 外した行が消えたときのフォーカスの行き先。tabIndex={-1} で Tab の順番には入れず、スクリプトからだけ受ける

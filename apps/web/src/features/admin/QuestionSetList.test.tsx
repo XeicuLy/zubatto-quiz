@@ -34,7 +34,7 @@ async function openAdmin() {
 
 const rowOf = async (title: string) => (await screen.findByRole('heading', { level: 3, name: title })).closest('li')!;
 
-describe('問題セットの一覧（F7）', () => {
+describe('問題セットの一覧', () => {
   it('保存した問題セットを、問題の数と更新した日（日本の時刻）と一緒に並べる', async () => {
     stubFakeApi({ questionSets: [QUIZ, WELCOME] });
 
@@ -49,7 +49,7 @@ describe('問題セットの一覧（F7）', () => {
     );
   });
 
-  it('問題セットの並びに「問題セットの一覧」の見出しを付け、題名はその下の見出しにする（#337）', async () => {
+  it('問題セットの並びに「問題セットの一覧」の見出しを付け、題名はその下の見出しにする', async () => {
     stubFakeApi({ questionSets: [QUIZ] });
 
     await openAdmin();
@@ -151,7 +151,7 @@ describe('問題セットの一覧（F7）', () => {
     expect(api.requestsTo('GET', '/api/question-sets')).toHaveLength(listReads);
   });
 
-  // オフラインで押した mutation を止めておくと、つながったときに勝手に送られ、押した覚えのない時に画面が変わる（#332）
+  // オフラインで押した mutation を止めておくと、つながったときに勝手に送られ、押した覚えのない時に画面が変わる
   it('オフラインで消したら、すぐ通信できないと知らせ、つながっても消さない', async () => {
     const api = stubFakeApi({ questionSets: [QUIZ, WELCOME] });
     await openAdmin();
@@ -170,7 +170,7 @@ describe('問題セットの一覧（F7）', () => {
     expect(screen.getByRole('heading', { level: 3, name: QUIZ.title })).toBeInTheDocument();
   });
 
-  // 消しているあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、失敗しても戻らない（#331）
+  // 消しているあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、失敗しても戻らない
   it('消しているあいだも消せなかったあとも、押した「本当に消す」にフォーカスが残る。重ねて押しても送るのは1回', async () => {
     const api = stubFakeApi({ questionSets: [QUIZ] });
     await openAdmin();

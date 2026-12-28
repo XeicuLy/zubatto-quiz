@@ -34,14 +34,11 @@ const initialDraft = (initial: QuestionSetDetail | undefined) =>
   initial === undefined ? emptyDraft() : draftOf(initial);
 
 /**
- * 問題セットの作成と編集（F4・F7・F9）。下書きは画面の中だけで持ち、「保存する」か「保存して一覧へ」で丸ごと送る。
- * まだ作っていない問題セットは空の下書きで始め、最初の保存で作る（POST）。そのあとは書き換える（PUT）。
- * 2つのボタンの違いは、保存できたあとに一覧へ移るかどうかだけ。保存の流れと離れる前の確かめは useQuestionSetSave が持つ。
- *
- * 誤りは、初めて保存を押したときに出し、以後は直すたびに出し直す。打ち始めから赤くしないため。
- * 保存していない変更があるうちは、画面を離れる前に確かめる（経路の移動とタブを閉じる操作の両方）。
- * 管理画面の中の移動は、保存の帯の中身を ConfirmDialog に入れ替えて確かめる。画面を覆わないので、書いた内容を見ながら選べる
+ * 問題セットの作成と編集。下書きは画面の中だけで持ち、保存を押したときに丸ごと送る。
+ * 保存の流れと離れる前の確かめは useQuestionSetSave が持つ
  */
+// 誤りは、初めて保存を押したときに出し、以後は直すたびに出し直す。打ち始めから赤くしないため。
+// 離れる前の確かめは、保存の帯の中身を入れ替えて出す。画面を覆わないので、書いた内容を見ながら選べる
 export function QuestionSetEditor({ initial }: QuestionSetEditorProps) {
   const [draft, dispatch] = useReducer(editorReducer, initial, initialDraft);
   const [showErrors, setShowErrors] = useState(false);
@@ -57,7 +54,7 @@ export function QuestionSetEditor({ initial }: QuestionSetEditorProps) {
   // 確かめも出ずに消える。移り終えるまで、画面ごと inert にして打てなくする。保存せずに離れるときも、打った分は消えるので同じにする。
   // 行き先（state.location）がこの画面の経路と違うあいだだけにする。移った先の画面も、描いた時点ではまだ pending を読むので、
   // pending だけで決めると自分まで inert になる。ブラウザは inert の中へフォーカスを移せず、「保存する」へのフォーカス（focusSave）も、
-  // 画面を移ったあとの見出しへのフォーカスも黙って失敗する（#334）
+  // 画面を移ったあとの見出しへのフォーカスも黙って失敗する
   const ownPath = useMatch({ strict: false, select: (match) => match.pathname });
   const leaving = useRouterState({
     select: (state) => state.status === 'pending' && state.location.pathname !== ownPath,
@@ -177,7 +174,8 @@ export function QuestionSetEditor({ initial }: QuestionSetEditorProps) {
       >
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-start gap-x-4 gap-y-2 px-5 py-3 lg:justify-end">
           {blocker.status === 'blocked' ? (
-            // 押し間違えても書いた内容が消えない「編集に戻る」に、初めからフォーカスする
+            // 押し間違えても書いた内容が消えない「編集に戻る」に、初めからフォーカスする。戻ると、開く前の要素へ戻す。
+            // macOS の Safari は、マウスで押したリンクにフォーカスを移さないので、そのときは打っていた欄へ戻る
             <ConfirmDialog
               title="保存していない変更があります"
               detail="このまま離れると、書いた内容は消えます。"
@@ -222,10 +220,8 @@ interface SaveStatusProps {
   dirty: boolean;
 }
 
-/**
- * 保存の帯の左に出す、いまの状態。直すところ・保存中・保存の失敗・保存していない変更の順に1つだけ出す。
- * 保存できたことは toast（notify）が知らせるので、ここには出さない。出すと2回読まれる
- */
+/** 保存の帯の左に出す、いまの状態。直すところ・保存中・保存の失敗・保存していない変更の順に、1つだけ出す */
+// 保存できたことは toast（notify）が知らせるので、ここには出さない。出すと2回読まれる
 function SaveStatus({ errorSummary, isPending, error, dirty }: SaveStatusProps) {
   if (errorSummary !== null) {
     return (
