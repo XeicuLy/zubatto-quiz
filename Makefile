@@ -116,7 +116,7 @@ BOTS ?= 20
 
 # Cookie は環境変数だけで受け取る。$$ でシェルの変数として読み、make の変数・引数・出力には入れない（tools/loadtest/README.md の「秘密の扱い」）。
 # 表だけを標準出力に出すため、コマンド行を出さず（@）pnpm も黙らせる（-s）。make loadtest > result.md で表だけが残る
-loadtest: ## O2 のボット。先に make e2e-serve と、環境変数 ZUBAKUI_HOST_COOKIE。ROOMS= BOTS= ORIGIN= で変える（既定 1部屋・20体）
+loadtest: ## リハーサル用のボット。先に make e2e-serve と、環境変数 ZUBAKUI_HOST_COOKIE。ROOMS= BOTS= ORIGIN= で変える（既定 1部屋・20体）
 	@$(check_origin)
 	@test -n "$$ZUBAKUI_HOST_COOKIE" || { echo 'ZUBAKUI_HOST_COOKIE を環境変数で渡す。取り方は tools/loadtest/README.md の「手元で試す」' >&2; exit 1; }
 	@mise exec -- pnpm -s --filter @zubatto-quiz/loadtest start --origin '$(ORIGIN)' --rooms '$(ROOMS)' --bots '$(BOTS)'

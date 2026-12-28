@@ -83,10 +83,10 @@ const deploy = workflow.jobs.deploy ?? {};
 const verifyCi = workflow.jobs[VERIFY_CI] ?? {};
 const stepNamed = (job: Job, name: string) => (job.steps ?? []).find((step) => step.name === name);
 
-describe('本番のデプロイの workflow（.github/workflows/deploy.yaml・ADR 0005・0012）', () => {
+describe('本番のデプロイの workflow（.github/workflows/deploy.yaml）', () => {
   it('Environment（production）を使う job は1つだけにする', () => {
-    // 承認は production を使う job ごとに求められるので、1つにまとめて、承認を1回にする（ADR 0010 の E3）。
-    // reviewers は production に残す。承認だけの job を置いて production から外すと、トークンのそばの守りがなくなる（ADR 0009）
+    // 承認は production を使う job ごとに求められるので、1つにまとめて、承認を1回にする。
+    // reviewers は production に残す。承認だけの job を置いて production から外すと、トークンのそばの守りがなくなる
     const production = Object.entries(workflow.jobs).filter(([, job]) => job.environment === 'production');
     expect(production.map(([id]) => id)).toEqual(deployJobIds);
     expect(deployJobIds).toEqual(['deploy']);
@@ -101,7 +101,7 @@ describe('本番のデプロイの workflow（.github/workflows/deploy.yaml・AD
   });
 });
 
-describe('deploy の最初の確かめ直し（Recheck release base・ADR 0012）', () => {
+describe('deploy の最初の確かめ直し（Recheck release base）', () => {
   const steps = deploy.steps ?? [];
   const guard = stepNamed(deploy, 'Recheck release base');
   const guardIndex = steps.indexOf(guard ?? {});
@@ -135,9 +135,9 @@ describe('デプロイの前に CI の結果を確かめ、版を決める（ver
   });
 });
 
-describe('Cloudflare の API トークン（ADR 0005 の DD4）', () => {
+describe('Cloudflare の API トークン', () => {
   it('Cloudflare の secret を読むのは deploy だけ', () => {
-    // release は App の鍵だけを持ち、Cloudflare のトークンと同じ job に入れない（ADR 0012 の J2）
+    // release は App の鍵だけを持ち、Cloudflare のトークンと同じ job に入れない
     const readers = Object.entries(workflow.jobs).filter(([, job]) =>
       secretsReadBy(job).some((name) => name?.startsWith('CLOUDFLARE_')),
     );
@@ -155,9 +155,9 @@ describe('Cloudflare の API トークン（ADR 0005 の DD4）', () => {
   });
 });
 
-describe('トークンを渡す step は wrangler だけを動かす（#355、所見 S-02）', () => {
+describe('トークンを渡す step は wrangler だけを動かす', () => {
   // トークンのある step で Vite のプラグインや依存のコードが動くと、依存の1つが汚れただけで Workers と D1 を操作できるトークンを取られる。
-  // API の Worker は wrangler deploy の中で wrangler 自身の esbuild がバンドルするので、そこまでは受け入れる（operations.md）
+  // API の Worker は wrangler deploy の中で wrangler 自身の esbuild がバンドルするので、そこまでは受け入れる
   const steps = deploy.steps ?? [];
   const tokenSteps = steps.filter(readsCloudflareSecret);
   const firstTokenStep = steps.findIndex(readsCloudflareSecret);
@@ -199,7 +199,7 @@ describe('トークンを渡す step は wrangler だけを動かす（#355、�
   });
 
   it('ビルドと画面のデプロイのあいだで、ほかのビルドを動かさない（.wrangler/deploy/config.json を書き換えない）', () => {
-    // E2E のビルドが挟まると、デプロイの転送先が zubakui-api-e2e に変わる（#341 のコメント、注意点 4）
+    // E2E のビルドが挟まると、デプロイの転送先が zubakui-api-e2e に変わる
     const deployWeb = steps.findIndex((step) => rootScriptsOf(step).includes(DEPLOY_WEB));
     const between = steps.slice(steps.indexOf(build ?? {}) + 1, deployWeb);
     // あいだはトークンを読む step だけにする。トークンを読む step は wrangler だけを動かす（上のテスト）

@@ -15,7 +15,7 @@
     "react/no-danger-with-children": "error",
     // 読み合うモジュールを作らない。@/ も tsconfig の paths で解いてたどる
     "import/no-cycle": "error",
-    // ADR 0004: 名前などの入力を HTML として解釈させない。文字として描画するには textContent や JSX の {} を使う
+    // 名前などの入力を HTML として解釈させない。文字として描画するには textContent や JSX の {} を使う
     "no-restricted-properties": [
       "error",
       { "property": "innerHTML", "message": "HTML として解釈される。textContent を使う。" },
@@ -64,7 +64,7 @@
   },
   "overrides": [
     {
-      // アプリの中では、親のフォルダーのファイルを @/（そのアプリの src/）で読む（ADR 0007）。同じフォルダーの ./ はよい。
+      // アプリの中では、親のフォルダーのファイルを @/（そのアプリの src/）で読む。同じフォルダーの ./ はよい。
       // packages/* と tools/* は相対パスのまま（ソースのまま読み込まれ、読み込む側の @/ で解決されてしまう）。
       // テストのコードは下の上書きで外す。src/ の外の test/ にある道具は @/ で書けないため
       "files": ["apps/*/src/**"],
@@ -246,7 +246,7 @@
       }
     },
     {
-      // components/ui: Base UI を土台にする（ADR 0007）ので @base-ui/* の禁止を外す。lib（cn）と自分のほかは読まない
+      // components/ui: Base UI を土台にするので @base-ui/* の禁止を外す。lib（cn）と自分のほかは読まない
       "files": ["apps/web/src/components/ui/**"],
       "rules": {
         "no-restricted-imports": [

@@ -61,7 +61,7 @@ describe('開発用の MCP のサーバー（.mcp.json）', () => {
   const { mcpServers } = JSON.parse(readRepoFile('.mcp.json')) as { mcpServers: Record<string, McpServer> };
 
   it.each(Object.entries(mcpServers))('%s は、取ってくるパッケージの版を決めている', (_, server) => {
-    // 版は Dependabot が上げないので、手で上げる（operations.md の「開発用の MCP の版」）
+    // 版は Dependabot が上げないので、手で上げる（docs/runbooks/dependencies.md）
     expect(unpinnedPackage(server)).toBeUndefined();
   });
 });

@@ -151,7 +151,7 @@ describe('verify-required-checks.sh（deploy.yaml の verify-ci）', () => {
     ['まだ始まっていない', 'queued', run('ci', 'queued')],
     ['check run がまだない（CI の job が作られる前など）', 'not_found', undefined],
   ])('%s必須のチェックは、終わるまで待ち、成功すれば 0 で終わる', (_, result, pending) => {
-    // main の上で動かした run は、直前のマージで動いた main の CI がまだ走っている間に始まりうる（ADR 0010 の Q1）
+    // main の上で動かした run は、直前のマージで動いた main の CI がまだ走っている間に始まりうる
     const first = [...(pending ? [pending] : []), passed('e2e'), passed('pr-title')];
     const { status, stdout, calls } = verifyOver([first, first, allPassed()], { waitSeconds: 60 });
     expect(status).toBe(0);
@@ -217,7 +217,7 @@ describe('verify-required-checks.sh（deploy.yaml の verify-ci）', () => {
   });
 });
 
-describe('コミットが main の履歴にあるか（ADR 0010）', () => {
+describe('コミットが main の履歴にあるか', () => {
   it.each([
     ['main の先頭（手で main の上で動かしたとき）', 'identical'],
     ['main の先頭より前（dispatch のあとに別の PR が入ったとき・前の版のタグで動かしたとき）', 'behind'],

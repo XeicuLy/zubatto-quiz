@@ -1,4 +1,5 @@
-# 値を変える前に、理由を docs/architecture/operations.md の「Dependabot での更新」で読む。テストでは確かめていない
+# 依存の更新の PR を作る設定。値を変える前に、そばのコメントを読む。テストでは確かめていない。
+# PR の読み方と、手で上げる手順は docs/runbooks/dependencies.md にある
 version: 2
 updates:
   # lock に載っている workflow なら、actions.lock も同じ PR で更新される。ここに設定は要らない

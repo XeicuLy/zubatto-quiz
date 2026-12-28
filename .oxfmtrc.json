@@ -14,8 +14,8 @@
   // wrangler types が作るファイル。.gitignore に入れているが、手元にはあるので整形しない
   // routeTree.gen.ts は TanStack Router のプラグインが作り直すので、整形しても戻される
   // migrations/meta は drizzle-kit がスキーマの差分をとるための写し。手で触らないので、出力のまま置く
-  // CHANGELOG.md は deploy.yaml の release job が、oxfmt を動かさずに changelogen の文面を書き足す（ADR 0012）。v1.3.0 までの節は release-please が書いた形のまま残す
-  // デザインのモックの HTML は、T24 までの記録として直さずに残す（docs/design/README.md）。今の styles.css にない前の名前（bg-stage など）を
+  // CHANGELOG.md は deploy.yaml の release job が、oxfmt を動かさずに changelogen の文面を書き足す。v1.3.0 までの節は release-please が書いた形のまま残す
+  // デザインのモックの HTML は、検討したときの記録として直さずに残す（docs/design/README.md）。今の styles.css にない前の名前（bg-stage など）を
   // 使うので、styles.css で並べるとその class を知らない名前とみなして並べ替えてしまう
   "ignorePatterns": [
     "**/worker-configuration.d.ts",

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /**
- * API の Worker の要求の絞り込み（apps/api/src/http/throttle.ts、ADR 0017）の上限を確かめる。
+ * API の Worker の要求の絞り込み（apps/api/src/http/throttle.ts）の上限を確かめる。
  *
  * 上限の値は wrangler.jsonc の ratelimits にだけ書く。値を下げすぎても、どのテストも落ちず、本番の会場で回答者が入れなくなるだけなので、ここで止める。
  * env は ratelimits を引き継がないので、env.e2e にも同じ値を書く。ずれると、E2E が本番と違う上限で通ってしまう
@@ -25,7 +25,7 @@ const [production = [], e2e = []] = blocks;
 
 const limitOf = (name: string) => production.find((binding) => binding.name === name)?.simple;
 
-/** 1つの会場で同時に開く部屋の数（SC2）と、1部屋の回答者の数（SC1） */
+/** 1つの会場で同時に開く部屋の数と、1部屋の回答者の数 */
 const ROOMS = 5;
 const PLAYERS_PER_ROOM = 50;
 /** 1部屋のホスト用の接続の上限（apps/api/src/room/connections.ts の MAX_HOST_CONNECTIONS） */
@@ -47,7 +47,7 @@ describe('apps/api/wrangler.jsonc の ratelimits', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('部屋への接続は、1つの会場の NAT から全部屋の回答者とホストが入り、全員が1回つなぎ直しても通る（ADR 0017 の DD2）', () => {
+  it('部屋への接続は、1つの会場の NAT から全部屋の回答者とホストが入り、全員が1回つなぎ直しても通る', () => {
     const everyone = ROOMS * (PLAYERS_PER_ROOM + HOST_CONNECTIONS_PER_ROOM);
     const connect = limitOf('CONNECT_LIMITER');
 

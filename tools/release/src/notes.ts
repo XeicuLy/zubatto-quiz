@@ -1,8 +1,4 @@
-/**
- * リリースノートの文面を changelogen で作る（ADR 0012）。changelogen はライブラリとして、commit の解析と文面づくりだけに使う。
- *
- * changelogen の CLI が自分の中でしている絞り込みは、ライブラリとして呼ぶと効かないので、ここで同じことをする。
- */
+// リリースノートの文面を changelogen で作る。changelogen の CLI がする絞り込みは、ライブラリとして呼ぶと効かないので、ここで同じことをする
 import {
   generateMarkDown,
   parseCommits,
@@ -27,20 +23,17 @@ const normalizeRevert = (commit: RawGitCommit): RawGitCommit => {
   return { ...commit, message: `${prefix}${groups.inner}${groups.rest}` };
 };
 
-/**
- * 先頭が Conventional Commits の形（`type(scope)!: `）の題名。changelogen の正規表現は先頭に固定されていないので、
- * commitlint が確かめずに通す題名（`fixup! feat: x`、`Merge pull request #1 from a/feat: x` など）から、途中の feat を拾ってしまう
- */
+/** 先頭が Conventional Commits の形（`type(scope)!: `）の題名 */
+// changelogen の正規表現は先頭に固定されていないので、commitlint が確かめずに通す題名
+// （`fixup! feat: x`、`Merge pull request #1 from a/feat: x` など）から、途中の feat を拾ってしまう
 const CONVENTIONAL_HEADER_RE = /^[a-z]+(\(.+\))?!?: /i;
 
 /** 本文の行頭の `BREAKING-CHANGE:` */
 const HYPHENATED_BREAKING_RE = /^BREAKING-CHANGE:/gim;
 
-/**
- * 本文のフッターの `BREAKING-CHANGE:` を `BREAKING CHANGE:` に書き換える。
- * Conventional Commits は2つを同じ意味とするが、changelogen は本文を `/breaking change:/i` でしか調べないので、
- * そのままだとハイフン付きの破壊的変更を見落とし、major ではなく patch や minor に上げる
- */
+/** 本文のフッターの `BREAKING-CHANGE:` を `BREAKING CHANGE:` に書き換える */
+// Conventional Commits は2つを同じ意味とするが、changelogen は本文を `/breaking change:/i` でしか調べない。
+// そのままだとハイフン付きの破壊的変更を見落とし、major ではなく patch や minor に上げる
 const normalizeBreakingFooter = (commit: RawGitCommit): RawGitCommit => ({
   ...commit,
   body: commit.body.replace(HYPHENATED_BREAKING_RE, 'BREAKING CHANGE:'),
@@ -49,14 +42,7 @@ const normalizeBreakingFooter = (commit: RawGitCommit): RawGitCommit => ({
 /** changelogen の解析が Conventional Commits や GitHub の書き方とずれるところを、解析の前にそろえる */
 const normalize = (commit: RawGitCommit): RawGitCommit => normalizeBreakingFooter(normalizeRevert(commit));
 
-/**
- * 文面に出す commit。plan にも同じものを渡し、文面に出ない commit（chore! など）では版を上げない。
- *
- * - Revert・Reapply の題名と、本文の `BREAKING-CHANGE:` を、解析の前にそろえる（normalize）
- * - 先頭が Conventional Commits の形でない題名を捨てる
- * - types で false にした type と、表にない type を捨てる（changelogen の CLI と同じ）
- * - 作者を消す。generateMarkDown は noAuthors でも、名前のある作者ごとに https://ungh.cc/users/find/<メール> へ問い合わせる
- */
+/** 文面に出す commit だけを選ぶ。plan にも同じものを渡し、文面に出ない commit（chore! など）では版を上げない */
 export function selectCommits(rawCommits: readonly RawGitCommit[], config: ResolvedChangelogConfig): GitCommit[] {
   return (
     parseCommits(
@@ -65,6 +51,7 @@ export function selectCommits(rawCommits: readonly RawGitCommit[], config: Resol
     )
       // 見出し（title）を持つ type だけを出す。false と表にない type、Object の組み込みの名前（constructor など）は捨てる
       .filter(({ type }) => Object.hasOwn(config.types, type) && typeof config.types[type] === 'object')
+      // 作者を消す。generateMarkDown は noAuthors でも、名前のある作者ごとに https://ungh.cc/users/find/<メール> へ問い合わせる
       .map((commit) => ({ ...commit, author: { name: '', email: '' }, authors: [] }))
   );
 }

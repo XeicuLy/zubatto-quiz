@@ -1,5 +1,6 @@
 name: CI
 
+# pull_request_target と workflow_run は使わない。更新の PR に入った action や依存のコードに、secrets や書き込みの権限が届く
 on:
   pull_request:
     branches:
@@ -44,6 +45,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
+      # mise 本体は actions.lock では固定されない。version を書かないと、PR のレビューを通らずに新しいものへ入れ替わる
       - name: Install tools via mise
         uses: jdx/mise-action@v5.7.0
         with:
@@ -81,7 +83,7 @@ jobs:
         run: pnpm run test
 
   # 通しの E2E（Playwright）。main のルールセットで、この job 名（e2e）も必須のチェックにしている
-  # 本番と同じビルドを vite preview で動かし、API の Worker だけをテスト専用の入口で作る（ADR 0003）。シークレットは使わない
+  # 本番と同じビルドを vite preview で動かし、API の Worker だけをテスト専用の入口で作る。シークレットは使わない
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 15

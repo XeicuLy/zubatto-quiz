@@ -3,6 +3,8 @@ packages:
   - 'packages/*'
   - 'tools/*'
 
+# pnpm add に ^ を付けさせない。効くのは pnpm add だけなので、package.json を手で直すときも全桁で書く。
+# pnpm は .npmrc の設定を、認証とレジストリのほかは読まない
 saveExact: true
 
 allowBuilds:

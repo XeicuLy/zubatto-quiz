@@ -1,9 +1,5 @@
-/**
- * release job が CHANGELOG の PR と Release に書く文字列を作る（ADR 0012）。
- *
- * release job は依存パッケージを入れず、oxfmt も動かさないので、元の書式を崩さないように書き換える。
- * どれも、同じ版でもう一度呼んでも結果が変わらない（Re-run で2回足さない）。
- */
+/** release job が CHANGELOG の PR と Release に書く文字列を作る。どれも、同じ版でもう一度呼んでも結果が変わらない */
+// release job は依存パッケージを入れず、oxfmt も動かさないので、元の書式を崩さないように書き換える
 
 const HEADER = '# Changelog\n';
 
@@ -31,9 +27,9 @@ const withoutSection = (changelog: string, heading: string): string => {
 
 /**
  * CHANGELOG.md の見出しのすぐ下に、新しい版の節を置く。
- * 同じ版の節がすでにあれば、今回の文面で置き換える。中身が同じなら結果も変わらない（Re-run で2回足さない）。
- * 前の run が PR を作る前に落ちて残したブランチを、あとの run が使うときは、その run の文面で作り直す
+ * 同じ版の節がすでにあれば、今回の文面で置き換える
  */
+// 前の run が PR を作る前に落ちてブランチを残すと、あとの run がそれを使う。前の文面が残らないよう、足すのではなく置き換える
 export function prependNotes(changelog: string, notes: string): string {
   if (!changelog.startsWith(HEADER)) {
     throw new Error(`CHANGELOG.md が ${HEADER.trim()} で始まらないので、足す場所が分からない`);

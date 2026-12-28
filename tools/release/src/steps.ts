@@ -1,5 +1,5 @@
 /**
- * deploy.yaml の job が .github/scripts/release.sh から呼ぶ小さな手順（ADR 0012）。
+ * deploy.yaml の job が .github/scripts/release.sh から呼ぶ小さな手順。
  *
  *   node tools/release/src/steps.ts check-plan    --base-tag v1.3.0 --sha "$GITHUB_SHA" [--open-branch <ブランチ>]...
  *   node tools/release/src/steps.ts check-deploy  --base-tag v1.3.0 [--open-branch <ブランチ>]...
@@ -9,11 +9,10 @@
  *   node tools/release/src/steps.ts release-body  --notes-file notes.md
  *   node tools/release/src/steps.ts pr            --version 1.4.0                                            → {branch,title,body}
  *
- * - git の事実（v* のタグ・タグが指すコミット・祖先か）は、今のディレクトリのリポジトリから読む。
- *   GitHub の事実（開いている PR のブランチ）は、呼ぶ側のシェルが gh で読んで --open-branch で渡す
- * - changelogen を読み込まない。依存パッケージを入れない release job でも、node だけで動く
- * - 止めるときは、理由を ::error:: で標準出力に出して 1 で終える。引数の誤りは 2
+ * 止めるときは、理由を ::error:: で標準出力に出して 1 で終える。引数の誤りは 2
  */
+// git の事実（タグ・祖先か）は、今のディレクトリから読む。GitHub の事実（開いている PR）は、呼ぶ側のシェルが --open-branch で渡す。
+// npm のパッケージを読み込まない。release job は、依存パッケージを入れずに node だけで動く
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
