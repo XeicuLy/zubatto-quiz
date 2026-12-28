@@ -4,7 +4,7 @@ import { stubFakeApi } from '../../test/fake-api';
 import { githubSignInUrl } from './auth-client';
 
 describe('githubSignInUrl', () => {
-  it('ログインのあとは /admin へ、拒否されたら /login へ戻るよう頼み、GitHub の URL を返す（ADR 0003）', async () => {
+  it('ログインのあとは /admin へ、拒否されたら /login へ戻るよう頼み、GitHub の URL を返す', async () => {
     const api = stubFakeApi({ hostName: null });
 
     const url = await githubSignInUrl();

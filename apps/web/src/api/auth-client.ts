@@ -1,13 +1,9 @@
 import { createAuthClient } from 'better-auth/client';
 
-/**
- * ホストのログイン（ADR 0003）。画面から Better Auth に触るのはこのファイルだけにする。
- *
- * Better Auth は TypeScript 専用なので、Go へ置き換えるときはなくなる（ADR 0001・0003）。
- * 画面のほかの場所はここの3つの関数だけを使うので、置き換えのときは、このファイルの中身を直せば済む。
- */
+// 画面から Better Auth に触るのは、このファイルだけにする。Better Auth は TypeScript 専用なので、API を Go へ置き換えるとなくなる。
+// ほかの場所はここの3つの関数だけを使うので、そのときはこのファイルの中身を直せば済む
 
-// 画面と API は同じオリジンにある（ADR 0006）。baseURL を省くと、location.origin の /api/auth を使う
+// 画面と API は同じオリジンにあるので、baseURL を省く。location.origin の /api/auth が使われる
 const authClient = createAuthClient({
   // Better Auth は作った時点の fetch をつかむので、呼ぶたびにグローバルの fetch を引く。
   // テストが差し替えた fetch（test/fake-api.ts）を通すため。本番の動きは変わらない
@@ -18,10 +14,7 @@ export interface HostSession {
   name: string;
 }
 
-/**
- * ログインしているホストを返す。ログインしていなければ null。
- * 画面で確かめるのは、ホスト以外に管理画面を見せないためだけ。守りの本体は API の requireHost にある（S1）
- */
+/** ログインしているホストを返す。ログインしていなければ null */
 export async function fetchHostSession(): Promise<HostSession | null> {
   const { data, error } = await authClient.getSession();
   if (error) {
@@ -30,11 +23,9 @@ export async function fetchHostSession(): Promise<HostSession | null> {
   return data ? { name: data.user.name } : null;
 }
 
-/**
- * GitHub のログインを始め、移る先の GitHub の URL を返す。
- * 許可リストの外で拒否されると、Better Auth は /login?error=host_not_allowed へ戻す（ADR 0003）。
- * 移るのは呼ぶ側で行う。Better Auth に任せると、テストの jsdom で移れない
- */
+/** GitHub のログインを始め、移る先の GitHub の URL を返す。移るのは呼ぶ側で行う */
+// Better Auth に移らせると、テストの jsdom で移れない。
+// 許可リストにいなければ、Better Auth は errorCallbackURL に ?error=host_not_allowed を付けて戻す
 export async function githubSignInUrl(): Promise<string> {
   const { data, error } = await authClient.signIn.social({
     provider: 'github',

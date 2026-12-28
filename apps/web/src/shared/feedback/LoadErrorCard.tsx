@@ -22,13 +22,10 @@ interface LoadErrorCardProps {
 const linkClass = 'mt-3 inline-block font-bold underline';
 const buttonClass = 'mt-3 font-bold underline';
 
-/**
- * 画面の中身を読めなかったことを、中身の場所に出す。問題セットの一覧と編集画面が使う。
- * 消えない role="alert" で残し、種類（describeApiError）ごとに、ログインし直す・戻る・もう一度読む の導線を1つ出す
- */
+/** 画面の中身を読めなかったことを、中身の場所に出す。失敗の種類ごとに、次にすること（導線）を1つ添える */
 export function LoadErrorCard({ error, failed, retry, notFound, titleAs: Title, className }: LoadErrorCardProps) {
   const kind = describeApiError(error);
-  // 画面の見出し（h1）として出すときは、経路を移ったあとに落ちたフォーカスを拾えるようにする（#334）
+  // 画面の見出し（h1）として出すときは、経路を移ったあとに落ちたフォーカスを拾えるようにする
   const titleTabIndex = Title === 'h1' ? -1 : undefined;
 
   return (

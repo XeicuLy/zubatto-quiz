@@ -2,13 +2,9 @@ import { httpErrorSchema, type HttpError } from '@zubatto-quiz/protocol';
 
 import { ApiError } from './errors';
 
-/**
- * 同じオリジンの HTTP API（/api/*）を呼び、2xx 以外なら ApiError を投げる。本文のエラーのコードも読めたら持たせる。
- * 応答は呼ぶ側が protocol のスキーマで読む。Hono の RPC ではなく protocol のスキーマで読むので、
- * 画面は API の実装（Hono）に依存しない（ADR 0001）。
- *
- * Cookie は同じオリジンなので fetch が自動で付ける。csrf() は Origin と Sec-Fetch-Site で通す（ADR 0003・0006）
- */
+/** API を呼び、2xx 以外なら ApiError を投げる。応答の本文は、呼ぶ側が protocol のスキーマで読む */
+// Hono の RPC で読まないのは、画面を API の実装に依存させないため。
+// Cookie は、同じオリジンなので fetch が自動で付ける
 export async function request(method: string, path: string, body?: unknown): Promise<Response> {
   const response = await fetch(path, {
     method,
@@ -28,10 +24,8 @@ async function errorCodeOf(response: Response): Promise<HttpError['error'] | nul
   return parsed.success ? parsed.data.error : null;
 }
 
-/**
- * query の retry に渡す。4xx はやり直しても同じ答えなので、やり直さない。ログインが切れた（401）ことを、待たせずに知らせる。
- * 通信の失敗と 5xx は、TanStack Query の既定と同じく3回までやり直す
- */
+/** query の retry に渡す。4xx はやり直さず、通信の失敗と 5xx は3回までやり直す */
+// 4xx はやり直しても同じ答えなので、ログインが切れた（401）ことを、待たせずに知らせる
 export function retryUnlessClientError(failureCount: number, error: Error): boolean {
   if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
     return false;

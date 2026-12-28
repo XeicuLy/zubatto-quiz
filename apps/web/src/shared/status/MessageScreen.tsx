@@ -42,12 +42,9 @@ interface MessageScreenProps {
   children?: ReactNode;
 }
 
-/**
- * 部屋に入れない・接続が閉じたときに、中身の代わりに出す画面。見出しと本文で理由を伝える。
- * 読み上げは持たない。閉じた画面は接続のお知らせ（useConnectionAnnouncement）が文を渡すので、ここでも言うと2回読まれる。
- * 前の画面ごと入れ替わるので、そこにあったフォーカス（ホストの「部屋を終える」の確かめ、回答者の「参加する」など）は body へ落ちる。
- * 落ちていたら見出しで拾う（#331）
- */
+/** 部屋に入れない・接続が閉じたときに、中身の代わりに出す画面。見出しと本文で理由を伝える */
+// 読み上げは持たない。閉じた画面の文は useConnectionAnnouncement が渡すので、ここでも言うと2回読まれる。
+// 前の画面ごと入れ替わり、そこにあったフォーカスは body へ落ちるので、見出しで拾う
 export function MessageScreen({ variant, title, body, children }: MessageScreenProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   usePickUpDroppedFocus(heading);

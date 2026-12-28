@@ -23,7 +23,7 @@ describe.each(variants)('つなぎの画面（%s）', (variant) => {
     expect(screen.getByRole('button')).toHaveFocus();
   });
 
-  it('押したボタンと一緒に前の画面が消えてフォーカスが落ちていれば、文で拾い、同じ文は読み上げ領域に渡さない（#334）', async () => {
+  it('押したボタンと一緒に前の画面が消えてフォーカスが落ちていれば、文で拾い、同じ文は読み上げ領域に渡さない', async () => {
     render(<Announcer />);
 
     const { rerender } = render(<StatusScreen variant={variant}>部屋に入っています…</StatusScreen>);

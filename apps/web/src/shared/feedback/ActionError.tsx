@@ -22,10 +22,8 @@ interface ActionErrorProps {
   className?: string;
 }
 
-/**
- * 操作（保存・作る・消す・ログアウト）の失敗を、押したボタンのそばに出す。toast にせず、次の操作まで消えない role="alert" で残す。
- * 文と導線は呼ぶ側が渡し、どれを出すかは describeApiError の種類で選ぶ
- */
+/** 操作の失敗を、押したボタンのそばに出す。文は呼ぶ側が渡し、どれを出すかは describeApiError の種類で選ぶ */
+// toast にせず、次の操作まで消えない role="alert" で残す
 export function ActionError({ className, ...messages }: ActionErrorProps) {
   return (
     <p role="alert" className={cn('text-body font-bold text-destructive', className)}>
@@ -64,10 +62,8 @@ function messageOf({
   }
 }
 
-/**
- * ログイン画面へのリンク。newTab は、下書きを持つ画面（問題セットの編集）で使う。
- * この画面で GitHub へ移ると下書きが消えるが、別のタブでログインすれば Cookie が共有され、戻ってそのまま保存できる
- */
+/** ログイン画面へのリンク。下書きを持つ画面では newTab にする */
+// 同じタブで GitHub へ移ると下書きが消える。別のタブでログインすれば Cookie が共有され、戻ってそのまま保存できる
 export function LoginLink({ newTab = false, children }: { newTab?: boolean; children: ReactNode }) {
   if (newTab) {
     return (

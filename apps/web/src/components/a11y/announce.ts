@@ -30,7 +30,8 @@ export function announce(message: string, politeness: Politeness = 'polite'): nu
 }
 
 /** announce が返した番号の文を取り下げる。あとから別の文が渡されていれば（同じ文面でも）、そちらは残す */
-// 目には見えない領域なので、残すと、スクリーンリーダーで下まで読んだときに古い文に当たる
+// 目には見えない領域なので、残すと、スクリーンリーダーで下まで読んだときに古い文に当たる。
+// 経路を移ったときに領域をまとめて空にする形にはしない。移った先の画面が渡した文まで消えるため
 function withdraw(id: number, politeness: Politeness) {
   if (latest[politeness] !== id) {
     return;
