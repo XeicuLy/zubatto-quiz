@@ -4,7 +4,7 @@ import type { CurrentQuestion } from '@/realtime/room-store';
 
 import { QuestionStage } from './QuestionStage';
 
-/** 出題のあいだの今の問題。選択肢はまだ届いていない（P2） */
+/** 出題のあいだの今の問題。選択肢はまだ届いていない */
 const question: CurrentQuestion = {
   questionId: 'q-3',
   questionIndex: 2,
@@ -20,10 +20,7 @@ const question: CurrentQuestion = {
   standings: null,
 };
 
-/**
- * 出題（F8）。ホストが読み上げるあいだ、問題文だけを大きく出し、選択肢はまだ出さない。
- * 投影する進行画面なので、暗い面に置き、投影の大きさで見る
- */
+/** 出題。ホストが読み上げるあいだ、問題文だけを大きく出し、選択肢はまだ出さない */
 const meta = {
   component: QuestionStage,
   args: { question, questionCount: 10 },

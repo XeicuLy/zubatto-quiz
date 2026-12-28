@@ -14,7 +14,7 @@ interface RevealedStageProps {
   headingRef?: Ref<HTMLHeadingElement>;
 }
 
-/** ① 正解と回答の分布（F13）。問題文の下に、選択肢ごとの人数を出す */
+/** ① 正解と回答の分布。問題文の下に、選択肢ごとの人数を出す */
 export function RevealedStage({ question, revealed, questionCount, headingRef }: RevealedStageProps) {
   return (
     <StageFrame

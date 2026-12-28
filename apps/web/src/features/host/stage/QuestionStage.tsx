@@ -11,7 +11,7 @@ interface QuestionStageProps {
   headingRef?: Ref<HTMLHeadingElement>;
 }
 
-/** 出題。読み上げのあいだは問題文だけを大きく出す（F8） */
+/** 出題。読み上げのあいだは問題文だけを大きく出す */
 export function QuestionStage({ question, questionCount, headingRef }: QuestionStageProps) {
   return (
     <StageFrame

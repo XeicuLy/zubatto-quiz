@@ -27,12 +27,8 @@ const sound: SoundPlayer = {
 };
 
 /**
- * 進行の操作の帯（F8・F14・F15・A3）。今の段階で押せる進む操作だけを右に出し、最後のものをいちばん目立たせる。
- * やり直しと終了は、押すと帯の中で確かめる（確かめる表示は ConfirmDialog の Host のストーリーにある）。
- * やり直せるのは出題と受付中だけで（protocol の room-flow.ts）、ほかの段階ではやり直しのボタンが薄くなって押せない。
- * 最終ランキングのあとは、右の主ボタンの場所に「部屋を終える」を出す。
- * onSend は送れたことにして true を返すので、確かめる表示を開いて「やり直す」まで押せる。
- * 進行画面の下に固定するので、暗い面に置き、投影の大きさで見る。ホストがスマホで進めるときの並びは Mobile で見る
+ * 進行の操作の帯。今の段階で押せる進む操作だけを右に出し、最後のものをいちばん目立たせる。
+ * やり直しと終了は、押すと帯の中で確かめる。やり直せるのは出題と受付中だけで、ほかの段階ではボタンが薄くなって押せない
  */
 const meta = {
   component: HostControls,
@@ -63,7 +59,7 @@ export const AcceptingAllAnswered: Story = {
   args: { room: room('accepting', 2), progress: { answeredCount: 4, participantCount: 4 } },
 };
 
-/** ① のあと。② の発表だけ（F14） */
+/** ① のあと。② の発表だけ */
 export const Revealed: Story = {
   args: { room: room('revealed', 2) },
 };
@@ -73,7 +69,7 @@ export const Fastest: Story = {
   args: { room: room('fastest', 2) },
 };
 
-/** 最後から2問目の ② のあと。最後の2問は順位を伏せるので、③ を出さない（F15） */
+/** 最後から2問目の ② のあと。最後の2問は順位を伏せるので、③ を出さない */
 export const FastestBeforeLast: Story = {
   args: { room: room('fastest', 8) },
 };

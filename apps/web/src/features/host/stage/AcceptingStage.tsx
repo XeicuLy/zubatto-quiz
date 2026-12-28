@@ -19,10 +19,8 @@ interface AcceptingStageProps {
   headingRef?: Ref<HTMLHeadingElement>;
 }
 
-/**
- * 受付中（F9）。残り時間を数え、描くのは AcceptingStageView に任せる。
- * 受付中だけ作るので、やり直しで出題に戻ると捨てられ、次の受付で数え直す
- */
+/** 受付中。残り時間を数え、描くのは AcceptingStageView に任せる。やり直しで出題に戻ると捨てられ、次の受付で数え直す */
+// 数える側と描く側を分けるのは、Storybook で残り時間を固定して描けるようにするため
 export function AcceptingStage(props: AcceptingStageProps) {
   const { question } = props;
   const { leftMs, bar } = useCountdown(question.limitMs, question.remainingMs ?? question.limitMs);

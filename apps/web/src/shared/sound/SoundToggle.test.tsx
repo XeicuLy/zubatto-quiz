@@ -13,7 +13,7 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-describe('音の切り替え（F18）', () => {
+describe('音の切り替え', () => {
   it('鳴らせるときは「音を止める」を出し、押すと止めて「音を出す」に変わる', () => {
     const sound = soundWith(new FakeAudioContext());
     act(() => sound.unlock());

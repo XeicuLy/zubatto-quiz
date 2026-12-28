@@ -6,12 +6,10 @@ import { usePickUpDroppedFocus } from '@/components/a11y/focus';
 
 import { JoinUrlCard } from './JoinUrlCard';
 
-/**
- * 名前の長さに合わせたチップを折り返して並べる人数の上限。
- * 幅の上限（10em）のチップは、投影（1920×1080・1440×900）の参加者の列に、どの名前でも1行に3人は入る。
- * 30人なら10行で、1440×900 の一覧に入る11行に収まる。それより多いと、名前の長さで行の数が決まらないので、
- * 幅のそろった格子（1440・1920 とも5列）にする。50人なら10行になる
- */
+/** 名前の長さに合わせたチップを折り返して並べる人数の上限。これより多いと、幅のそろった格子にする */
+// 折り返しでは、幅の上限のチップでも1行に3人は入るので、30人なら10行で、投影の1画面に収まる。
+// それより多いと、名前の長さで行の数が決まらない。格子なら5列になり、50人でも10行に収まる。
+// 少ない人数でも格子にしないのは、場所が余っているのに名前が短く切れるため
 const LOOSE_MAX_PARTICIPANTS = 30;
 
 // Tailwind はクラス名を文字列のまま探すので、並べ方ごとのクラスは組み立てずに書いておく。
@@ -43,16 +41,10 @@ interface HostLobbyProps {
   headingRef?: RefObject<HTMLHeadingElement | null>;
 }
 
-/**
- * ホストの待機画面（F1・F3）。投影する画面なので、文字と余白は vw で伸びるトークンを使う。
- * md 以上は URL と参加者を横に並べ（投影）、それより狭いと縦に積む（ホストのスマホ）。
- * 投影（1920×1080・1440×900）では、進行の帯まで含めてスクロールなしの1画面に収める。
- * 名前は JSX の {name} で文字として描画する。innerHTML 系の API は使わない（ADR 0004）。
- * 参加者のチップは幅に上限を付け、長い名前は1行で省略して title で全文を見せる。
- * 折り返すと、長い名前の人が多いときに行が増えて、50人で1画面に収まらない。
- * 30人を超えたら、幅のそろった格子に並べる（LOOSE_MAX_PARTICIPANTS）。
- * 「部屋につないでいます…」の画面と入れ替わって現れるので、一覧の「部屋を作る」から来たフォーカスは body へ落ちる。部屋の名前の見出しで拾う（#334）
- */
+/** ホストの待機画面。投影ではスクロールなしの1画面に収め、狭い画面（ホストのスマホ）では縦に積む */
+// 名前は {name} で文字として出す。innerHTML 系の API は使わない（名前に書いたタグが動いてしまうため）。
+// 長い名前は1行で省略し、title で全文を見せる。折り返すと行が増え、50人で1画面に収まらない。
+// 「部屋につないでいます…」の画面と入れ替わって現れ、そこにあったフォーカスは body へ落ちるので、部屋の名前の見出しで拾う
 export function HostLobby({ room, participants, joinUrl, headingRef }: HostLobbyProps) {
   // 外から見出しの ref を渡されたら（HostPage）、それを使う。どちらでも、待機画面が出たときに落ちたフォーカスを拾う
   const ownHeading = useRef<HTMLHeadingElement>(null);
@@ -72,7 +64,7 @@ export function HostLobby({ room, participants, joinUrl, headingRef }: HostLobby
       <div className="grid flex-1 grid-cols-1 content-start gap-stage md:grid-cols-2">
         <div className="flex flex-col gap-4 self-start">
           <JoinUrlCard joinUrl={joinUrl} />
-          {/* F2: ホストも同じ URL から回答者として入れる。この画面は進行に使うので、別のタブで開く */}
+          {/* ホストも同じ URL から回答者として入れる。この画面は進行に使うので、別のタブで開く */}
           <p className="text-note text-muted-foreground">
             ホストも回答者として遊ぶときは、別のタブで参加用の URL
             を開き、名前を入れてください。このタブは進行に使います。
@@ -111,7 +103,7 @@ export function HostLobby({ room, participants, joinUrl, headingRef }: HostLobby
       </div>
 
       <footer className="border-t border-border pt-4">
-        {/* ADR 0002: 部屋は作ったときの問題セットを写して使う。投影では1行に収め、待機画面の高さを増やさない */}
+        {/* 部屋は作ったときの問題セットを写して使う。投影では1行に収め、待機画面の高さを増やさない */}
         <p className="text-note text-muted-foreground">
           部屋を作ったあとに問題セットを編集しても、この部屋には反映されません。直したいときは、部屋を作り直してください。
         </p>

@@ -24,7 +24,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('ホスト用の接続（ADR 0003）', () => {
+describe('ホスト用の接続', () => {
   it('connect でホスト用の入口を開き、最初のメッセージは送らない', () => {
     const { server, host } = setup();
 
@@ -37,7 +37,7 @@ describe('ホスト用の接続（ADR 0003）', () => {
     expect(server.latest.received).toEqual([]);
   });
 
-  it('hostReady と participants を部屋の store に写す（F3）', () => {
+  it('hostReady と participants を部屋の store に写す', () => {
     const { server, host, state } = setup();
 
     host.connect();
@@ -61,7 +61,7 @@ describe('ホスト用の接続（ADR 0003）', () => {
     expect(server.sockets).toHaveLength(1);
   });
 
-  it('切れたらつなぎ直す（A1）', () => {
+  it('切れたらつなぎ直す', () => {
     const { server, host, state } = setup();
 
     host.connect();
@@ -108,7 +108,7 @@ describe('ホスト用の接続（ADR 0003）', () => {
   });
 });
 
-describe('進行の操作（T32）', () => {
+describe('進行の操作', () => {
   const QUESTION = {
     type: 'questionShown',
     questionId: 'q-1',
@@ -181,7 +181,7 @@ describe('進行の操作（T32）', () => {
     expect(closeCommands(server)).toEqual([]);
   });
 
-  it('受付中にやり直したら（出題に戻った）、締切を送らない（A3）', () => {
+  it('受付中にやり直したら（出題に戻った）、締切を送らない', () => {
     const { server } = startAccepting();
 
     vi.advanceTimersByTime(4_000);
@@ -227,7 +227,7 @@ describe('進行の操作（T32）', () => {
   });
 });
 
-describe('効果音（F18）', () => {
+describe('効果音', () => {
   function question(index: number) {
     return {
       type: 'questionShown',
@@ -262,7 +262,7 @@ describe('効果音（F18）', () => {
     expect(sound.cues).toEqual(['question', 'closed', 'reveal']);
   });
 
-  it('つなぎ直したときの送り直しでは鳴らさない（A1）', () => {
+  it('つなぎ直したときの送り直しでは鳴らさない', () => {
     const server = new FakeRoomServer();
     const sound = recordSounds();
     const host = createHostRoom({ url: URL, createSocket: server.createSocket, sound });

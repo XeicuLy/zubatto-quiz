@@ -20,11 +20,8 @@ interface TimeBarProps extends TimeBarValue {
   variant: Variant;
 }
 
-/**
- * 残り時間の棒。進行画面（投影）と回答者画面で使う。
- * 値は useCountdown の bar をそのまま渡す。部品は数えないので、タイマーなしで描ける。
- * 締切を過ぎた負の割合は0にする。残りは数字でも出しているので、棒は読み上げない
- */
+/** 残り時間の棒。値は useCountdown の bar をそのまま渡す。締切を過ぎた負の割合は0にする */
+// 残りは数字でも出しているので、棒は読み上げない。components/ui に Progress を足して使わないのも、必ず読み上げの対象になるため
 export function TimeBar({ ratio, transitionMs, variant }: TimeBarProps) {
   return (
     <div className={trackVariants({ variant })} aria-hidden="true">

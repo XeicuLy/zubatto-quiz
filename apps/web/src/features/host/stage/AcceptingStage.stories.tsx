@@ -22,12 +22,7 @@ const question: CurrentQuestion = {
   standings: null,
 };
 
-/**
- * 受付中（F9）。残りの秒と棒・回答した人数・選択肢を出す。
- * 画面では AcceptingStage が useCountdown で数えて AcceptingStageView に渡す。ストーリーでは数えず、
- * 描く側の AcceptingStageView に残り（leftMs）と棒（bar）を固定の値で渡し、棒の transitionMs は0にして止めておく。
- * 投影する進行画面なので、暗い面に置き、投影の大きさで見る
- */
+/** 受付中。残りの秒と棒・回答した人数・選択肢を出す。ストーリーでは数えず、固定の値で止めておく */
 const meta = {
   component: AcceptingStageView,
   args: {

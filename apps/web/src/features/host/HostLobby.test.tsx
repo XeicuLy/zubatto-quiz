@@ -8,7 +8,7 @@ const ROOM = { title: '内輪クイズ', questionCount: 10, phase: 'lobby', ques
 const TARO = { participantId: '6f1c1c2e-2b8a-4c55-9d5e-1a2b3c4d5e61', name: 'たろう' };
 const HANAKO = { participantId: '6f1c1c2e-2b8a-4c55-9d5e-1a2b3c4d5e62', name: 'はなこ' };
 
-describe('ホストの待機画面（F1・F3）', () => {
+describe('ホストの待機画面', () => {
   it('問題セットの題名と問題の数を出す', () => {
     render(<HostLobby room={ROOM} participants={[]} joinUrl={JOIN_URL} />);
 
@@ -40,7 +40,7 @@ describe('ホストの待機画面（F1・F3）', () => {
     expect(screen.getByText('まだだれも入っていません')).toBeInTheDocument();
   });
 
-  // 50人で収まるかは e2e/host-lobby-fit.spec.ts が測る（#335）
+  // 50人で収まるかは e2e/host-lobby-fit.spec.ts が測る
   it('長い名前は1行で省略し、title で全文を見せる', () => {
     const name = 'ながいながいなまえのさんじゅうもじくらいあるひとです';
     render(<HostLobby room={ROOM} participants={[{ ...TARO, name }]} joinUrl={JOIN_URL} />);
@@ -49,7 +49,7 @@ describe('ホストの待機画面（F1・F3）', () => {
     expect(within(chip).getByTitle(name)).toHaveClass('name-clip');
   });
 
-  it('名前を HTML として読まず、文字のまま出す（ADR 0004）', () => {
+  it('名前を HTML として読まず、文字のまま出す', () => {
     const name = '<img src=x onerror=alert(1)>';
     const { container } = render(<HostLobby room={ROOM} participants={[{ ...TARO, name }]} joinUrl={JOIN_URL} />);
 
@@ -57,7 +57,7 @@ describe('ホストの待機画面（F1・F3）', () => {
     expect(container.querySelector('img')).toBeNull();
   });
 
-  it('部屋を作ったあとの編集は、この部屋に反映されないと出す（ADR 0002）', () => {
+  it('部屋を作ったあとの編集は、この部屋に反映されないと出す', () => {
     render(<HostLobby room={ROOM} participants={[]} joinUrl={JOIN_URL} />);
 
     expect(
@@ -65,7 +65,7 @@ describe('ホストの待機画面（F1・F3）', () => {
     ).toBeInTheDocument();
   });
 
-  it('ホストも回答者として遊べるよう、参加用の URL を別のタブで開くリンクを出す（F2）', () => {
+  it('ホストも回答者として遊べるよう、参加用の URL を別のタブで開くリンクを出す', () => {
     render(<HostLobby room={ROOM} participants={[]} joinUrl={JOIN_URL} />);
 
     const link = screen.getByRole('link', { name: '回答者としても参加する' });

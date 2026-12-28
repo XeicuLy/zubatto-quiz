@@ -15,11 +15,9 @@ import { HostLeaveBar } from './HostLeaveBar';
 import { HostLobby } from './HostLobby';
 import { HostStage } from './HostStage';
 
-/**
- * ホストの進行画面（F1・F3・F8・F16）。部屋の段階で出し分け、ここは描くだけ。
- * 上に投影する部分（待機・出題から最終ランキングまで）を、下に進行の操作の帯を置く。
- * 接続の開け閉めは route の onEnter・onLeave が行うので、ここでは effect を使わない
- */
+// ホストの進行画面。上に投影する部分（待機・出題から最終ランキングまで）を、下に進行の操作の帯を置く。
+// 接続の開け閉めは route の onEnter・onLeave が行うので、ここでは effect を使わない
+
 /** 離れるのを止めるかどうかは disabled で切り替える。関数は描くたびに作り直さない（作り直すと登録し直しになる） */
 const blockLeaving = () => true;
 
@@ -52,7 +50,7 @@ function HostScreen({
   const phase = room?.phase;
   const questionIndex = room?.questionIndex;
 
-  // 部屋が開いているうちに離れかけたら確かめる（#337・ADR 0018）。経路の移動とブラウザの「戻る」は帯で、タブを閉じるのは beforeunload で。
+  // 部屋が開いているうちに離れかけたら確かめる。経路の移動とブラウザの「戻る」は帯で、タブを閉じるのは beforeunload で。
   // 部屋が届く前は帯を出す場所が無く、つなぎ直しているあいだは画面が inert で帯を押せないので、止めない。
   // 部屋が終わったか断られて閉じたら、戻れる部屋が無いので止めない
   const leaveUnguarded = connection !== 'open' || room === null;

@@ -11,10 +11,10 @@ const room = (phase: RoomPhase, questionIndex: number | null): RoomSnapshot => (
   questionIndex,
 });
 
-describe('forwardCommandsOf: 今の段階で押せる、進む操作（F8・F14・F15）', () => {
+describe('forwardCommandsOf: 今の段階で押せる、進む操作', () => {
   it.each<[string, RoomSnapshot, HostCommand[]]>([
     ['待機', room('lobby', null), [{ type: 'showQuestion', questionIndex: 0 }]],
-    ['出題（F8: 受付は別に始める）', room('question', 0), [{ type: 'startAnswering', questionIndex: 0 }]],
+    ['出題（受付は別に始める）', room('question', 0), [{ type: 'startAnswering', questionIndex: 0 }]],
     ['受付中', room('accepting', 0), [{ type: 'closeAnswering', questionIndex: 0 }]],
     ['① のあとは ② だけ', room('revealed', 0), [{ type: 'revealFastest', questionIndex: 0 }]],
     [
@@ -26,7 +26,7 @@ describe('forwardCommandsOf: 今の段階で押せる、進む操作（F8・F14�
       ],
     ],
     ['③ のあとは次の問題', room('standings', 2), [{ type: 'showQuestion', questionIndex: 3 }]],
-    ['最後から2問目の ② は ③ を出さない（F15）', room('fastest', 3), [{ type: 'showQuestion', questionIndex: 4 }]],
+    ['最後から2問目の ② は ③ を出さない', room('fastest', 3), [{ type: 'showQuestion', questionIndex: 4 }]],
     ['最後の問題の ② のあとに押せる操作は、最終ランキングだけ', room('fastest', 4), [{ type: 'showFinalRanking' }]],
     ['最終ランキングのあとは、進む操作がない', room('final', 4), []],
   ])('%s', (_case, snapshot, expected) => {

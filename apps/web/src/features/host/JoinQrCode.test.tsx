@@ -11,7 +11,7 @@ const joinUrl = (id: string) => `https://zubakui.example/r/${id.repeat(64)}`;
 const qrImage = () => screen.getByRole('img', { name: '参加用 URL の QR コード' });
 const pathOf = (svg: Element) => svg.querySelector('path')?.getAttribute('d') ?? '';
 
-describe('参加用 URL の QR コード（F1）', () => {
+describe('参加用 URL の QR コード', () => {
   beforeEach(() => {
     vi.mocked(encode).mockClear();
   });

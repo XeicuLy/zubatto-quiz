@@ -43,7 +43,7 @@ function forwardButtonNames() {
     .filter((name) => name !== 'この問題をやり直す' && name !== '部屋を終える');
 }
 
-describe('進行の操作のボタン（F8・F14・F15）', () => {
+describe('進行の操作のボタン', () => {
   it('待機では「第1問を出す」を押せる', () => {
     const { onSend } = renderControls(room('lobby', null));
 
@@ -52,7 +52,7 @@ describe('進行の操作のボタン（F8・F14・F15）', () => {
     expect(onSend).toHaveBeenCalledWith({ type: 'showQuestion', questionIndex: 0 });
   });
 
-  it('出題のあいだは受付を始めるだけで、締切は押せない（F8）', () => {
+  it('出題のあいだは受付を始めるだけで、締切は押せない', () => {
     const { onSend } = renderControls(room('question', 2));
 
     expect(forwardButtonNames()).toEqual(['受付を始める']);
@@ -69,10 +69,10 @@ describe('進行の操作のボタン（F8・F14・F15）', () => {
   });
 
   it.each<[string, RoomSnapshot, string[]]>([
-    ['① のあとは ② だけ（F14）', room('revealed', 0), ['最速正解を発表する']],
+    ['① のあとは ② だけ', room('revealed', 0), ['最速正解を発表する']],
     ['② のあとは ③ か次の問題', room('fastest', 0), ['途中経過を出す', '第2問を出す']],
     ['③ のあとは次の問題', room('standings', 0), ['第2問を出す']],
-    ['最後から2問目の ② は ③ を出さない（F15）', room('fastest', 3), ['第5問を出す']],
+    ['最後から2問目の ② は ③ を出さない', room('fastest', 3), ['第5問を出す']],
     ['最後の問題の ② のあとは最終ランキング', room('fastest', 4), ['最終ランキングを出す']],
   ])('締切のあと: %s', (_case, snapshot, names) => {
     renderControls(snapshot);
@@ -81,7 +81,7 @@ describe('進行の操作のボタン（F8・F14・F15）', () => {
   });
 });
 
-describe('やり直し（A3）', () => {
+describe('やり直し', () => {
   it('押すと確かめ、「やり直す」で今の問題のやり直しを送る', () => {
     const { onSend } = renderControls(room('accepting', 2));
 
@@ -114,7 +114,7 @@ describe('やり直し（A3）', () => {
   });
 });
 
-describe('受付中の説明（F9）', () => {
+describe('受付中の説明', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -216,7 +216,7 @@ describe('確かめる表示のフォーカス', () => {
   });
 });
 
-describe('効果音の切り替え（F18）', () => {
+describe('効果音の切り替え', () => {
   it('やり直しと終了の並びに「音を止める」を出し、押すと音を止める', () => {
     const sound = recordSounds();
     render(<HostControls room={room('accepting', 0)} progress={null} onSend={() => true} sound={sound} />);

@@ -102,7 +102,7 @@ function renderStage(
   );
 }
 
-describe('出題と受付中（F8・F9）', () => {
+describe('出題と受付中', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -150,7 +150,7 @@ describe('出題と受付中（F8・F9）', () => {
   });
 });
 
-describe('締切のあと（F13・F14・F15）', () => {
+describe('締切のあと', () => {
   it('① 正解と、選択肢ごとの人数を出す', () => {
     renderStage(
       room('revealed'),
@@ -199,7 +199,7 @@ describe('締切のあと（F13・F14・F15）', () => {
   });
 });
 
-describe('問題文の改行（F5）', () => {
+describe('問題文の改行', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });

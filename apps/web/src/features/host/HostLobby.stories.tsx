@@ -5,7 +5,7 @@ import { HostLobby } from './HostLobby';
 
 const id = (n: number) => `6f1c1c2e-2b8a-4c55-9d5e-1a2b3c4d5e${String(n).padStart(2, '0')}`;
 
-/** 部屋の ID は推測できない64桁なので（S3）、参加用の URL は長い */
+/** 部屋の ID は推測できない64桁なので、参加用の URL は長い */
 const joinUrl = `https://zubakui.example/r/${'9e57c391'.repeat(8)}`;
 
 /** ふだんの名前に、上限の32文字の名前を1割まぜる。上限の名前は、チップの幅で省略される */
@@ -20,10 +20,7 @@ const names = Array.from({ length: MAX_PARTICIPANTS }, (_, i) => {
 const participants = (count: number): Participants['participants'] =>
   names.slice(0, count).map((name, i) => ({ participantId: id(i), name }));
 
-/**
- * ホストの待機画面（F1・F3）。投影する画面で、やることは QR を読むことだけなので、QR を主役にし、URL は下に小さく出す。
- * 進行の帯（HostControls）は進行画面が下に足すので、ここにはない。1画面に収まるかは、帯まで含めて e2e/host-lobby-fit.spec.ts で測る
- */
+/** ホストの待機画面。QR を主役にし、URL は下に小さく出す。進行の帯（HostControls）は進行画面が下に足すので、ここにはない */
 const meta = {
   component: HostLobby,
   args: {
