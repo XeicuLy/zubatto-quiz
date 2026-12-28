@@ -6,6 +6,8 @@ dist/
 # storybook build の出力と、失敗したときのログ。公開しない（docs/architecture/frontend.md の Storybook）
 storybook-static/
 *storybook.log
+# Storybook が、初めて動いたときのバージョンを記録するファイル。Storybook はコミットを勧めるが、使わないので入れない
+apps/web/.storybook/storybook.lock
 
 # wrangler のローカルの状態（ローカルの D1・DO のデータなど）
 .wrangler/
