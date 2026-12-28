@@ -54,6 +54,7 @@ App はコードと workflow に書き込めるので、`ci` が通っていて�
    | `.mise.toml` の道具                     | 上流のリリースノート。マージしたら、手元で `make setup` を動かす                                                                                                                                                                                                                 |
    | mise 本体                               | すべての workflow が同じバージョンになっていること。`deploy` での動きは PR では確かめられないので、次のデプロイで見る                                                                                                                                                            |
    | `gh-actions-lock`（mise 本体と同じ PR） | `ci.yaml` とこの手順書の両方が上がっていること。リリースノートで、`actions.lock` の形が変わっていないこと。マージしたら、手元の拡張を `gh extension remove actions-lock` で外し、[action](#action) の手順1で入れ直す（`--force` で上書きすると、`--pin` のバージョンにならない） |
+   | MCP と Swagger UI                       | `ci` では動きを確かめきれないので、PR のブランチを手元で動かす。Claude Code の `/mcp` で3つともつながるか、`make dev` で `/api/docs` が開くか。serena は起動のしかたが変わることがあるので、上流の Claude Code の設定の例も読む                                                  |
    | node の major（LTS だけ）               | `@types/node` も同じ major にそろえる（Dependabot では止めてある）。同じ PR のブランチで上げる                                                                                                                                                                                   |
    | pnpm の major                           | Dependabot が、その major の `pnpm-lock.yaml` を書けるか。書けないと、npm の更新の PR が届かなくなる                                                                                                                                                                             |
 
@@ -107,8 +108,7 @@ Renovate を待てないときだけ。`mise-action` の `with.version` を、�
 
 バージョンは全桁で書く（npx は `名前@x.y.z`、uvx は `名前==x.y.z`）。`@latest` や git の参照にすると、レビューしていないコードが手元で動く。サーバーが中で使うパッケージまでは固定できず、これは受け入れている。
 
-1. `.mcp.json` のバージョンを直す。serena は起動のしかたが変わることがあるので、上流の Claude Code の設定の例も読む
-2. Claude Code の `/mcp` で、つながることを確かめる
+サーバーを足すときか、Renovate を待てないときに、`.mcp.json` を直す。確かめることは [Renovate の PR](#renovate-の-pr-を読む)と同じ。
 
 ## `ci` が落ちたとき
 

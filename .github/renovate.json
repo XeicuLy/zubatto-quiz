@@ -27,6 +27,28 @@
       "matchStrings": ["gh extension install github/gh-actions-lock --pin (?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "github/gh-actions-lock",
       "datasourceTemplate": "github-releases"
+    },
+    {
+      "description": "npx で動かす MCP のサーバー（名前@x.y.z）",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.mcp\\.json$/"],
+      "matchStrings": ["\"(?<depName>(?:@[\\w.-]+/)?[\\w.-]+)@(?<currentValue>\\d+\\.\\d+\\.\\d+)\""],
+      "datasourceTemplate": "npm"
+    },
+    {
+      "description": "uvx で動かす MCP のサーバー（名前==x.y.z）",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.mcp\\.json$/"],
+      "matchStrings": ["\"(?<depName>[\\w.-]+)==(?<currentValue>\\d+\\.\\d+\\.\\d+)\""],
+      "datasourceTemplate": "pypi"
+    },
+    {
+      "description": "CDN から読む Swagger UI。CDN は npm の swagger-ui-dist をそのまま配る。",
+      "customType": "regex",
+      "managerFilePatterns": ["/^apps/api/test/swagger-routes\\.ts$/"],
+      "matchStrings": ["version: '(?<currentValue>\\d+\\.\\d+\\.\\d+)'"],
+      "depNameTemplate": "swagger-ui-dist",
+      "datasourceTemplate": "npm"
     }
   ],
   "packageRules": [
@@ -54,6 +76,12 @@
       "separateMajorMinor": false,
       "groupName": "mise and gh-actions-lock",
       "semanticCommitType": "ci"
+    },
+    {
+      "description": "CI では動きを確かめきれず、マージの前に手元で動かすものを、1つの PR にまとめる。",
+      "matchFileNames": [".mcp.json", "apps/api/test/swagger-routes.ts"],
+      "separateMajorMinor": false,
+      "groupName": "MCP servers and Swagger UI"
     }
   ]
 }

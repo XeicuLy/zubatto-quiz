@@ -22,7 +22,7 @@ function unpinnedPackage(server: McpServer): string | null | undefined {
   if (command === 'uvx') {
     const from = args.indexOf('--from');
     const spec = (from >= 0 ? args[from + 1] : positional[0]) ?? '';
-    return /^[\w.-]+(==|@)\d+\.\d+\.\d+$/.test(spec) ? undefined : spec;
+    return /^[\w.-]+==\d+\.\d+\.\d+$/.test(spec) ? undefined : spec;
   }
   throw new Error(`知らない command: ${command}`);
 }
@@ -35,7 +35,8 @@ describe('unpinnedPackage', () => {
     ['npx の版のない名前は止める', { command: 'npx', args: ['-y', '@a/b'] }, '@a/b'],
     ['npx の範囲の指定は止める', { command: 'npx', args: ['@a/b@^1.2.3'] }, '@a/b@^1.2.3'],
     ['uvx の --from の全桁の版はよい', { command: 'uvx', args: ['--from', 'a-b==2.1.0', 'a', 'start'] }, undefined],
-    ['uvx の名前@版はよい', { command: 'uvx', args: ['a@2.1.0'] }, undefined],
+    // npx と同じ形なので、Renovate が npm の同じ名前のパッケージのバージョンに上げてしまう
+    ['uvx の名前@版は止める（== で書く）', { command: 'uvx', args: ['a@2.1.0'] }, 'a@2.1.0'],
     [
       'uvx の版のない git の参照は止める',
       { command: 'uvx', args: ['--from', 'git+https://github.com/a/b', 'b'] },
@@ -61,7 +62,7 @@ describe('開発用の MCP のサーバー（.mcp.json）', () => {
   const { mcpServers } = JSON.parse(readRepoFile('.mcp.json')) as { mcpServers: Record<string, McpServer> };
 
   it.each(Object.entries(mcpServers))('%s は、取ってくるパッケージの版を決めている', (_, server) => {
-    // 版は Dependabot が上げないので、手で上げる（docs/runbooks/dependencies.md）
+    // 版は Renovate が上げる（.github/renovate.json）。全桁で書いていないものは、見つけられずに古いまま残る
     expect(unpinnedPackage(server)).toBeUndefined();
   });
 });
