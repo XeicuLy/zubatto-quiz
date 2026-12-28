@@ -11,10 +11,8 @@ interface LandingPageProps {
   signedIn: boolean;
 }
 
-/**
- * ゲームの早押しパネルと同じ4色。飾りなので読み上げには入れないが、決まりどおり色と番号を一緒に出す
- * （docs/design/README.md の choice-1〜choice-4）。Tailwind は文字のままの class しか読まないので、組を書き下す
- */
+/** ゲームの早押しパネルと同じ4色。飾りなので読み上げには入れない */
+// Tailwind は文字のままの class しか読まないので、組を書き下す
 const PANELS = [
   { number: 1, className: 'bg-choice-1 text-choice-1-foreground' },
   { number: 2, className: 'bg-choice-2 text-choice-2-foreground' },
@@ -38,10 +36,8 @@ const FEATURES = [
   },
 ] as const;
 
-/**
- * 入口のページ（#294）。何ができるかを伝え、ホストのログインと使い方へつなぐ。
- * 回答者は QR か URL から部屋に直接入るので、部屋の ID を入れる欄は置かない
- */
+/** 入口のページ。何ができるかを伝え、ホストのログインと使い方へつなぐ */
+// 回答者は QR か URL から部屋に直接入るので、部屋の ID を入れる欄は置かない
 export function LandingPage({ signedIn }: LandingPageProps) {
   const signIn = useGithubSignIn();
 

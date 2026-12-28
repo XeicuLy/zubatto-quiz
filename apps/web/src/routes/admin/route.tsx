@@ -4,10 +4,7 @@ import { AdminLayout } from '@/features/admin/AdminLayout';
 import { pageTitle } from '@/lib/page-title';
 import { requireHost } from '@/shared/auth/require-host';
 
-/**
- * ホストの管理画面（T29）。/admin の下の経路は、すべてここでログインを確かめる（S1）。
- * ログインしていなければ、子の経路の loader が動く前にログイン画面へ移る
- */
+/** ホストの管理画面。/admin の下の経路は、子の loader が動く前に、すべてここでログインを確かめる */
 export const Route = createFileRoute('/admin')({
   head: () => pageTitle('問題セット'),
   beforeLoad: requireHost,

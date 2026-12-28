@@ -2,11 +2,8 @@ import type { Preview } from '@storybook/react-vite';
 
 import './preview.css';
 
-/**
- * ストーリーの共通の設定。test/stories.test.tsx の煙テストも、これを setProjectAnnotations で読む。
- * 色は役割の名前で選び、面（明るい・暗い）で値が入れ替わる（docs/design/README.md の面）。
- * 部品は面を variant に持たないので、面はストーリーの外側の箱で決める
- */
+/** ストーリーの共通の設定。test/stories.test.tsx も読む */
+// 部品は面（明るい・暗い）を variant に持たないので、面はストーリーの外側の箱で決める
 const preview: Preview = {
   // すべてのストーリーに autodocs（props の表と、ストーリーの一覧のページ）を付ける
   tags: ['autodocs'],

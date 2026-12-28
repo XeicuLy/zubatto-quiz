@@ -1,10 +1,8 @@
-# 静的アセット（SPA の index.html を含む）に付けるヘッダー。Worker のコードが返す /api/* の応答には付かない（ADR 0006）
-# CSP は ADR 0004 の XSS 対策の1つ目。script-src にインラインと eval を許さない。
-# connect-src の 'self' は、同じホストへの ws:・wss: も含む（WebSocket は /api/ の下につなぐ）
-# X-Robots-Tag は、全ページと画像を検索エンジンに載せない。/api/* は JSON と WebSocket だけなので付けない。
-# robots.txt の Disallow は使わない。クロールを止めると noindex が読まれず、URL だけ載ることがある
-# Referrer-Policy は、部屋の URL（部屋の ID、S3）を外へのリンクの Referer に載せない。画面の書き込みは fetch（mode: cors）なので、
-# no-referrer でも Origin は付き、API の Origin の確認（ADR 0017）を通る。フォームで API へ POST すると Origin: null になり、断られる
+# 静的アセット（SPA の index.html を含む）に付けるヘッダー。Worker が返す /api/* の応答には付かない
+# CSP は XSS の守り。script-src に、インラインと eval を許さない。connect-src の 'self' は、同じホストの WebSocket も含む
+# X-Robots-Tag は、検索エンジンに載せない。検索から部屋やログインの画面に来ても、使い道がないため。robots.txt で止めると、これが読まれず、URL だけ載ることがある
+# Referrer-Policy は、部屋の ID が入った URL を、外へのリンクの Referer に載せない。
+# このもとで API へフォームを送ると Origin: null になり、断られる。書き込みは fetch（mode: cors）で送る
 # Permissions-Policy は、使わない機能を切る。clipboard-write（参加の URL のコピー）と autoplay（音）は使うので書かない
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'

@@ -1,3 +1,5 @@
+// 秒は、ここに関数を作らず scoring の formatSeconds で書く。画面ごとに桁がずれないようにするため
+
 const pointsFormat = new Intl.NumberFormat('ja-JP');
 
 /** 点数を3桁ごとに区切って出す（例: 2410 → "2,410"） */

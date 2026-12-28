@@ -1,11 +1,11 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // 画面の Worker。SPA を静的アセットで配り、/api/* だけを API の Worker へ転送する（ADR 0006）
+  // 画面の Worker。SPA を静的アセットで配り、/api/* だけを API の Worker へ転送する
   "name": "zubakui-web",
   "main": "src/server.ts",
   "compatibility_date": "2026-10-01",
   // 画面は *.workers.dev の URL で配るので workers_dev は切らない。版ごとのプレビューの URL は出さない。
-  // プレビューの URL は画面と別のオリジンなので、Origin の確認（ADR 0017）とログインの戻り先（BETTER_AUTH_URL）に合わず、使えない
+  // プレビューの URL は画面と別のオリジンなので、Origin の確認とログインの戻り先（BETTER_AUTH_URL）に合わず、使えない
   "preview_urls": false,
   "assets": {
     // directory は書かない。Cloudflare の Vite プラグインが、ビルドした画面の出力先を入れる
@@ -14,7 +14,7 @@
     // /api/* だけが Worker のコードを通る。ほかは静的アセットが返すので、public/_headers の CSP が付く
     "run_worker_first": ["/api/*"],
   },
-  // API の Worker への転送。ブラウザからは同じオリジンに見えるので、CORS は要らない（ADR 0006）
+  // API の Worker への転送。ブラウザからは同じオリジンに見えるので、CORS は要らない
   "services": [{ "binding": "API", "service": "zubakui-api" }],
   "observability": {
     "enabled": true,

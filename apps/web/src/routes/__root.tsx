@@ -12,12 +12,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   component: RootLayout,
 });
 
-/**
- * HeadContent は <title> を React の要素として描き、React 19 がそれを <head> へ移す。
- * index.html の <title> より前に入るので、document.title はルートのタイトルになる。index.html の方は JS が動く前の代わり。
- * 読み上げ領域（Announcer）と toast（Toaster）はどの画面にも1つずつ置く。画面が替わっても作り直さないよう、経路の外側に置く。
- * 保存して一覧へ移るときも、出した toast は移った先に残る
- */
+// HeadContent は <title> を描き、React 19 がそれを <head> の、index.html の <title> より前へ移す。index.html の方は JS が動く前の代わり。
+// 読み上げ領域（Announcer）と toast（Toaster）は、画面が替わっても作り直さないよう、経路の外側に1つずつ置く
 function RootLayout() {
   return (
     <>

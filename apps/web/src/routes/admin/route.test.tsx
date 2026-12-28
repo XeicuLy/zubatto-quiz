@@ -34,7 +34,7 @@ describe('管理画面のタイトル', () => {
   });
 });
 
-describe('管理画面のログインの確認（S1）', () => {
+describe('管理画面のログインの確認', () => {
   it.each(['/admin', '/admin/sets/11111111-1111-4111-8111-111111111111'])(
     'ログインしていないと、%s を開いてもログイン画面へ移り、問題セットを読みにいかない',
     async (path) => {
@@ -111,7 +111,7 @@ describe('管理画面のログインの確認（S1）', () => {
     expect(router.state.location.pathname).toBe('/login');
   });
 
-  // ログアウトのあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、失敗しても戻らない（#331）
+  // ログアウトのあいだボタンを disabled 属性にすると、フォーカスが body へ落ち、失敗しても戻らない
   it('ログアウトしているあいだは、押したボタンにフォーカスを残したまま、もう押せない', async () => {
     const api = stubFakeApi({ hostName: 'XeicuLy' });
     const { release } = api.hold('POST', '/api/auth/sign-out');

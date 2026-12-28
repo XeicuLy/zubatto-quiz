@@ -39,7 +39,7 @@ function acceptHost(server: FakeRoomServer, participants = [TARO]) {
   });
 }
 
-describe('ホストの待機画面の入口（F1・F3・ADR 0003）', () => {
+describe('ホストの待機画面の入口', () => {
   it('ホスト用の入口でつなぎ、参加用の URL と参加者を出す', async () => {
     stubFakeApi();
     const { server } = await openHostPage();
@@ -64,7 +64,7 @@ describe('ホストの待機画面の入口（F1・F3・ADR 0003）', () => {
     expect(screen.getByRole('button', { name: '第1問を出す' }).closest('.stage')).not.toBeNull();
   });
 
-  it('タブのタイトルは画面の名前だけで、部屋の名前や ID は入れない（S3）', async () => {
+  it('タブのタイトルは画面の名前だけで、部屋の名前や ID は入れない', async () => {
     stubFakeApi();
     const { server } = await openHostPage();
     acceptHost(server);
@@ -73,7 +73,7 @@ describe('ホストの待機画面の入口（F1・F3・ADR 0003）', () => {
     await waitFor(() => expect(document.title).toBe('部屋の進行 | ズバクイ'));
   });
 
-  it('入室のたびに届く参加者一覧で、表示を置き換える（F3）', async () => {
+  it('入室のたびに届く参加者一覧で、表示を置き換える', async () => {
     stubFakeApi();
     const { server } = await openHostPage();
     acceptHost(server, []);
@@ -94,7 +94,7 @@ describe('ホストの待機画面の入口（F1・F3・ADR 0003）', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('ログインしていなければ、ログイン画面へ移り、接続を開かない（S1）', async () => {
+  it('ログインしていなければ、ログイン画面へ移り、接続を開かない', async () => {
     stubFakeApi({ hostName: null });
     const { server, router } = await openHostPage();
 
@@ -115,7 +115,7 @@ describe('ホストの待機画面の入口（F1・F3・ADR 0003）', () => {
     },
   );
 
-  it('切れたら、画面を残したまま、つなぎ直していることを出す（A1）', async () => {
+  it('切れたら、画面を残したまま、つなぎ直していることを出す', async () => {
     stubFakeApi();
     const { server } = await openHostPage();
     acceptHost(server);
@@ -153,7 +153,7 @@ describe('ホストの待機画面の入口（F1・F3・ADR 0003）', () => {
     );
   });
 
-  it('ない部屋・他人の部屋なら「部屋が見つかりません」を出し、つなぎ直さない（S1）', async () => {
+  it('ない部屋・他人の部屋なら「部屋が見つかりません」を出し、つなぎ直さない', async () => {
     stubFakeApi();
     const { server } = await openHostPage();
 
@@ -165,14 +165,14 @@ describe('ホストの待機画面の入口（F1・F3・ADR 0003）', () => {
 
     // 閉じた画面は、connectRoom がつなぎ直さずに止まった（closed）ときだけ出る。1006 なら「つなぎ直しています」になる
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('部屋が見つかりません');
-    // 終わってから7日で片づいた部屋（S5）も、ない部屋と同じ code で閉じられる
+    // 終わってから7日で片づいた部屋も、ない部屋と同じ code で閉じられる
     expect(screen.getByText(/終わってから時間がたった部屋も開けません/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '問題セットの一覧に戻る' })).toHaveAttribute('href', '/admin');
     expect(server.sockets).toHaveLength(1);
     await waitFor(() => expect(liveRegion('assertive')).toHaveTextContent(/^部屋が見つかりません。URL が正しいか/));
   });
 
-  it('画面を離れたら接続を閉じる。部屋が開いているうちは、離れる前に確かめる（#337）', async () => {
+  it('画面を離れたら接続を閉じる。部屋が開いているうちは、離れる前に確かめる', async () => {
     stubFakeApi();
     const { server, router } = await openHostPage();
     acceptHost(server);
@@ -186,7 +186,7 @@ describe('ホストの待機画面の入口（F1・F3・ADR 0003）', () => {
   });
 });
 
-describe('ホストの進行画面（T32）', () => {
+describe('ホストの進行画面', () => {
   const ROOM_3 = { title: '内輪クイズ', questionCount: 3, phase: 'lobby', questionIndex: null } as const;
   const HANAKO = { participantId: '6f1c1c2e-2b8a-4c55-9d5e-1a2b3c4d5e62', name: 'はなこ' };
 
@@ -203,7 +203,7 @@ describe('ホストの進行画面（T32）', () => {
 
   const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
-  it('出題と受付開始を別々に送り、締切のあとを ①・②・③ の順に1段ずつ進める（F8・F14・F15）', async () => {
+  it('出題と受付開始を別々に送り、締切のあとを ①・②・③ の順に1段ずつ進める', async () => {
     const server = await openStartedRoom();
     const socket = server.latest;
 
@@ -287,7 +287,7 @@ describe('ホストの進行画面（T32）', () => {
     ]);
   });
 
-  it('締切の前の問題を、確かめてからやり直す（A3）', async () => {
+  it('締切の前の問題を、確かめてからやり直す', async () => {
     const server = await openStartedRoom();
     act(() => {
       server.latest.emit({
@@ -306,7 +306,7 @@ describe('ホストの進行画面（T32）', () => {
     expect(server.latest.received).toEqual([{ type: 'retryQuestion', questionIndex: 0 }]);
   });
 
-  it('つなぎ直しているあいだは、進行の操作を押せない（A1）', async () => {
+  it('つなぎ直しているあいだは、進行の操作を押せない', async () => {
     const server = await openStartedRoom();
 
     act(() => server.latest.closeFromServer(1006));
@@ -314,7 +314,7 @@ describe('ホストの進行画面（T32）', () => {
     expect(screen.getByRole('button', { name: '第1問を出す', hidden: true }).closest('[inert]')).not.toBeNull();
   });
 
-  it('最終ランキングのあとに部屋を終えたら、最終ランキングを映したまま、操作の代わりに終わったことと一覧への道を出す（#97）', async () => {
+  it('最終ランキングのあとに部屋を終えたら、最終ランキングを映したまま、操作の代わりに終わったことと一覧への道を出す', async () => {
     const server = await openStartedRoom();
     act(() =>
       server.latest.emit({
@@ -343,7 +343,7 @@ describe('ホストの進行画面（T32）', () => {
     expect(screen.queryByRole('button', { hidden: true })).toBeNull();
   });
 
-  it('問題の途中で部屋を終えたら、映していた問題の代わりに終わったことを出す（#97）', async () => {
+  it('問題の途中で部屋を終えたら、映していた問題の代わりに終わったことを出す', async () => {
     const server = await openStartedRoom();
     act(() =>
       server.latest.emit({
@@ -398,7 +398,7 @@ describe('ホストの操作のあとのフォーカス', () => {
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: '日本一高い山は？' }));
   });
 
-  it('受付中のやり直しを確かめて送ったら、出題に戻った見出しへフォーカスを移す（A3）', async () => {
+  it('受付中のやり直しを確かめて送ったら、出題に戻った見出しへフォーカスを移す', async () => {
     stubFakeApi();
     const { server } = await openHostPage();
     acceptHost(server);
@@ -485,7 +485,7 @@ describe('ホストの操作のあとのフォーカス', () => {
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: '日本一長い川は？' }));
   });
 
-  it('送った操作が断られ、先に別の段階へ移ったときは、フォーカスを動かさない（A3）', async () => {
+  it('送った操作が断られ、先に別の段階へ移ったときは、フォーカスを動かさない', async () => {
     stubFakeApi();
     const { server } = await openHostPage();
     acceptHost(server);
@@ -568,7 +568,7 @@ describe('ホストの操作のあとのフォーカス', () => {
     act(() => server.latest.closeFromServer(CLOSE_CODES.room_ended));
   }
 
-  // 押した確かめのボタンは、操作の帯ごと消え、フォーカスが body へ落ちる（#331）。何が起きたかを先に読めるよう、終わったことの文で拾う
+  // 押した確かめのボタンは、操作の帯ごと消え、フォーカスが body へ落ちる。何が起きたかを先に読めるよう、終わったことの文で拾う
   it('問題の途中で部屋を終えたら、消えた帯にあったフォーカスを、終わったことの見出しで拾う', async () => {
     stubFakeApi();
     const { server } = await openHostPage();
@@ -599,7 +599,7 @@ describe('ホストの操作のあとのフォーカス', () => {
   });
 });
 
-describe('効果音（F18）', () => {
+describe('効果音', () => {
   it('出題が届くと出題の音を鳴らし、進行の帯から音を消せる', async () => {
     stubFakeApi();
     const { server, sound } = await openHostPage();
@@ -622,7 +622,7 @@ describe('効果音（F18）', () => {
   });
 });
 
-describe('進行の画面を離れるとき（#337・ADR 0018）', () => {
+describe('進行の画面を離れるとき', () => {
   const HOST_PATH = `/rooms/${ROOM_ID}/host`;
 
   /**

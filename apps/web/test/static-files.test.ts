@@ -10,6 +10,7 @@ async function readAppFile(path: string): Promise<string> {
 /** public/_headers から、すべての経路（/*）に付けるヘッダーの行を取り出す */
 async function readAllPathsRules(): Promise<string> {
   const headers = await readAppFile('public/_headers');
+  // /* の行で分けて読むので、_headers の /* のブロックは1つにまとめておく
   const [, rules = ''] = headers.split(/^\/\*$/m);
   return rules;
 }
@@ -30,7 +31,7 @@ async function readCsp(): Promise<Map<string, string[]>> {
   );
 }
 
-describe('public/_headers の CSP（ADR 0004）', () => {
+describe('public/_headers の CSP', () => {
   it.each([
     ['default-src', ["'self'"]],
     // インラインのスクリプトと eval を許さない。XSS で差し込まれたスクリプトを動かさない
@@ -48,10 +49,10 @@ describe('public/_headers の CSP（ADR 0004）', () => {
   });
 });
 
-// 静的ファイルの応答に付ける守り（#349）。API の応答のヘッダーは apps/api の http/guards.ts が付ける
+// 静的ファイルの応答に付ける守り。API の応答のヘッダーは apps/api の http/guards.ts が付ける
 describe('public/_headers のほかの守り', () => {
   it('Referrer-Policy で、部屋の URL（部屋の ID）をリンク先へ送らない', async () => {
-    // 部屋の ID は推し量れない値で、知っていれば参加できる（S3）。外へのリンクの Referer に載せない
+    // 部屋の ID は推し量れない値で、知っていれば参加できる。外へのリンクの Referer に載せない
     expect(await readAllPathsRules()).toMatch(/^\s+Referrer-Policy: no-referrer$/m);
   });
 
@@ -165,7 +166,7 @@ describe('index.html', () => {
     expect(hasInlineStyleOrHandler(await readAppFile('index.html'))).toBe(false);
   });
 
-  it('言語を日本語にし、タイトルを日本語にする（SC3）', async () => {
+  it('言語を日本語にし、タイトルを日本語にする', async () => {
     const html = await readAppFile('index.html');
 
     expect(html).toMatch(/<html lang="ja">/);

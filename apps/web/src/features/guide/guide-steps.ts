@@ -1,13 +1,7 @@
-/**
- * 使い方のページ（/guide）の手順。画面の文と画像の組を、ここだけに書く。
- * DOM にも Vite にも頼らない値だけにしている。撮影のスクリプト（e2e/guide-screenshots/capture.ts）と、
- * 画像がそろっているかを確かめるテスト（test/guide-images.test.ts）が、node からこのファイルを読む
- */
+// 使い方のページ（/guide）の手順。画面の文と画像の組を、ここだけに書く。
+// 撮影のスクリプト（e2e/guide-screenshots/capture.ts）と node のテストも読むので、DOM にも Vite にも頼らない値だけにする
 
-/**
- * 画像を撮る画面の大きさ。<img> の width・height にもこの値を書き、読み込む前から縦横比ぶんの場所を取る。
- * 管理画面は PC、投影はプロジェクター（16:9）、回答者はスマホの縦向き（docs/design/README.md）
- */
+/** 画像を撮る画面の大きさ。<img> の width・height にも書き、読み込む前から場所を取る */
 export const GUIDE_VIEWPORTS = {
   pc: { width: 1280, height: 800 },
   projector: { width: 1920, height: 1080 },

@@ -73,10 +73,7 @@ export class FakeAudioContext implements SoundContext {
   }
 }
 
-/**
- * 鳴らすよう頼まれた音を cues に、消す・出すの切り替えを muted に記録する、偽の sound-player。部屋の操作役（host-room・player-room）のテストで使う。
- * どの音をどう合成するかは sound-player.test.ts で確かめるので、ここは頼まれた音の名前だけを並べる
- */
+/** 頼まれた音の名前を cues に、消す・出すの切り替えを muted に記録する、偽の sound-player */
 export function recordSounds(): SoundPlayer & { cues: SoundCue[]; muted: boolean[] } {
   const cues: SoundCue[] = [];
   const muted: boolean[] = [];

@@ -1,17 +1,7 @@
-/**
- * 画面の Worker の入口（ADR 0006）。
- *
- * wrangler.jsonc の run_worker_first で /api/* だけがここを通り、ほかの経路は静的アセット（SPA）が返す。
- * /api/ の下の要求は、Service binding で API の Worker へそのまま転送する。ブラウザからは同じオリジンに見えるので、
- * Cookie と Origin がそのまま届き、CORS は要らない。Go + Cloud Run へ移すときは、転送先だけを替える。
- */
+// 画面の Worker の入口。wrangler.jsonc の run_worker_first で /api/* だけがここを通り、ほかの経路は静的アセット（SPA）が返す。
+// ブラウザからは同じオリジンに見えるので、Cookie と Origin がそのまま届き、CORS は要らない
 
-/**
- * API の Worker へ転送する経路かを返す。
- *
- * API と WebSocket の経路は、すべて /api/ の下に置く（ADR 0006）。
- * /apis/health や /api-docs のように、/api で始まるだけの経路は転送しない。
- */
+/** API の Worker へ転送する経路か。/apis/health や /api-docs のように、/api で始まるだけの経路は転送しない */
 function isApiPath(pathname: string): boolean {
   // 末尾の / まで含めて比べる。'/api' で比べると '/apis/health' や '/api-docs' まで転送してしまう。
   // '/api' そのものも転送しない。run_worker_first（'/api/*'）も Worker に通さず、Hono の basePath('/api') にもその経路はない。

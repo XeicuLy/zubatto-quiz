@@ -36,7 +36,7 @@ describe('画面の Worker の入口', () => {
     expect(await response.text()).toBe('from api');
   });
 
-  it('転送した要求に、URL・メソッド・本文・Cookie・Origin がそのまま残る（ADR 0003・0006）', async () => {
+  it('転送した要求に、URL・メソッド・本文・Cookie・Origin がそのまま残る', async () => {
     const { received } = await send('/api/question-sets?page=2', {
       method: 'POST',
       headers: { Cookie: 'session=abc', Origin: 'https://zubakui.example.workers.dev' },

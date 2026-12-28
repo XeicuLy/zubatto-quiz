@@ -13,7 +13,7 @@ async function openAt(path: string) {
   return router;
 }
 
-describe('ホストのログイン画面（ADR 0003）', () => {
+describe('ホストのログイン画面', () => {
   it('GitHub でログインするボタンを出す', async () => {
     stubFakeApi({ hostName: null });
 
@@ -35,7 +35,7 @@ describe('ホストのログイン画面（ADR 0003）', () => {
     expect(screen.getByText(/ホストから届いた QR コードか URL を開いてください。/)).toBeInTheDocument();
   });
 
-  it('許可リストの外で拒否されて戻ってきたら、ホストとして登録されていないことを知らせる（S1）', async () => {
+  it('許可リストの外で拒否されて戻ってきたら、ホストとして登録されていないことを知らせる', async () => {
     stubFakeApi({ hostName: null });
 
     await openAt('/login?error=host_not_allowed');
