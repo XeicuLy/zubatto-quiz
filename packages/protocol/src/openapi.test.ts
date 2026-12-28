@@ -9,7 +9,7 @@ import { buildOpenApiDocument } from './openapi.ts';
 const readCommitted = () => JSON.parse(readFileSync(new URL('../schema/openapi.json', import.meta.url), 'utf8'));
 
 describe('schema/openapi.json', () => {
-  it('zod のスキーマから書き出したものと同じ（ADR 0001）', () => {
+  it('zod のスキーマから書き出したものと同じ', () => {
     expect(
       readCommitted(),
       'HTTP の要求と応答の形と openapi.json がずれている。pnpm --filter @zubatto-quiz/protocol run schema で書き出し直す',
@@ -34,7 +34,7 @@ describe('buildOpenApiDocument', () => {
     expect(Object.keys(responses.BadRequest.content).sort()).toEqual(['application/json', 'text/plain']);
   });
 
-  describe('API の全体の守り（ADR 0017）。Go 版にも同じ守りを求める（ADR 0008）', () => {
+  describe('API の全体の守り。Go 版にも同じ守りを求める', () => {
     /** 非 GET の操作。全体の守りが Origin と本文の大きさを確かめる */
     const writeOperations = Object.entries(document.paths).flatMap(([path, item]) =>
       (['post', 'put', 'delete'] as const)
@@ -63,11 +63,11 @@ describe('buildOpenApiDocument', () => {
     });
   });
 
-  it('外すホストの githubUserId は、数字だけの形にする（所見 A11）', () => {
+  it('外すホストの githubUserId は、数字だけの形にする', () => {
     expect(document.components.parameters.GithubUserId.schema).toEqual({ type: 'string', pattern: '^[0-9]+$' });
   });
 
-  it('管理者だけの経路の 403 は、forbidden の JSON と Origin の確認のテキストの両方を書く（ADR 0014）', () => {
+  it('管理者だけの経路の 403 は、forbidden の JSON と Origin の確認のテキストの両方を書く', () => {
     expect(Object.keys(document.components.responses.AdminForbidden.content).sort()).toEqual([
       'application/json',
       'text/plain',
@@ -84,13 +84,13 @@ describe('buildOpenApiDocument', () => {
   });
 
   it.each(['forbidden', 'already_exists', 'admin_host', 'github_unavailable'])(
-    '管理者だけの経路が返す %s を、エラーのコードに持つ（ADR 0013）',
+    '管理者だけの経路が返す %s を、エラーのコードに持つ',
     (code) => {
       expect(JSON.stringify(document.components.schemas.HttpError)).toContain(`"${code}"`);
     },
   );
 
-  it('作成と更新の本文は入力の形で、limitMs を省ける（F9）', () => {
+  it('作成と更新の本文は入力の形で、limitMs を省ける', () => {
     const { QuestionSetInput, QuestionSetDetail } = document.components.schemas;
     expect(JSON.stringify(QuestionSetInput)).toContain('"required":["text","choices","correctIndex"]');
     expect(JSON.stringify(QuestionSetDetail)).toContain('"required":["text","choices","correctIndex","limitMs"]');

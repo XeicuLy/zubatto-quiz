@@ -11,8 +11,8 @@ export type RankedCompetitor = Competitor & { rank: number };
 const byJoinOrder = (a: { joinOrder: number }, b: { joinOrder: number }): number => a.joinOrder - b.joinOrder;
 
 /**
- * 点の高い順に並べて順位を付ける（F15）。
- * 同点は同じ順位にし（1位・2位・2位・4位）、回答時間や正解数では比べない。同じ順位の人は入室した順に並べる
+ * 点の高い順に並べて順位を付ける。同点は同じ順位にし（1位・2位・2位・4位）、同じ順位の人は入室した順に並べる。
+ * 回答時間や正解数では比べない
  */
 export const rankByScore = (competitors: readonly Competitor[]): RankedCompetitor[] => {
   const sorted = [...competitors].sort((a, b) => b.score - a.score || byJoinOrder(a, b));
@@ -37,13 +37,10 @@ export type QuestionAnswer = {
 
 export type FastAnswer = { participantId: string; elapsedMs: number };
 
-/** 最速正解者として出す人数（F14） */
+/** 最速正解者として出す人数 */
 const FASTEST_COUNT = 3;
 
-/**
- * 最速で正解した人を速い順に3人まで求め、正解した人数も数える（F14）。
- * 全員が不正解なら fastest は空。経過時間が同じ人は入室した順に並べる
- */
+/** 最速で正解した人を速い順に3人まで求め、正解した人数も数える。経過時間が同じ人は入室した順に並べる */
 export const findFastest = (answers: readonly QuestionAnswer[]): { fastest: FastAnswer[]; correctCount: number } => {
   const correct = answers.filter((answer) => answer.correct);
   const fastest = [...correct]
@@ -53,13 +50,7 @@ export const findFastest = (answers: readonly QuestionAnswer[]): { fastest: Fast
   return { fastest, correctCount: correct.length };
 };
 
-/**
- * 途中経過の1行に出す、前の問題の締切からの順位の変化（F15）。形は packages/protocol の rankChange に合わせる。
- * - up: 上がった。上げた幅を持つ
- * - same: 変わらない
- * - down: 下がった。下がった幅は持たない（順位の見せ方: ▼ に幅を付けない）
- * - new: 前のランキングにいない（途中で入った人）
- */
+/** 前の問題の締切からの順位の変化。new は途中で入った人。形は packages/protocol の rankChange に合わせる */
 export type RankChange = { kind: 'up'; by: number } | { kind: 'same' } | { kind: 'down' } | { kind: 'new' };
 
 const changeOf = (previousRank: number | undefined, rank: number): RankChange => {
@@ -69,10 +60,7 @@ const changeOf = (previousRank: number | undefined, rank: number): RankChange =>
   return { kind: 'same' };
 };
 
-/**
- * 前の問題までのランキングと比べた順位の変化を、回答者ごとに求める。順位は数字で比べるので、同点に並べばその順位で比べる。
- * 前のランキングが空（第1問）なら、比べる相手がいないので全員 null（何も出さない）
- */
+/** 前の問題までのランキングと比べた順位の変化を、回答者ごとに求める。第1問は比べる相手がいないので、全員 null */
 export const rankChanges = (
   previous: readonly RankedCompetitor[],
   current: readonly RankedCompetitor[],
@@ -86,10 +74,7 @@ export const rankChanges = (
   );
 };
 
-/**
- * 前の問題までのランキングと比べて、この問題で順位をいくつ上げたかを回答者ごとに求める。
- * rankChanges の up だけを幅にし、それ以外（変わらない・下がった・途中で入った・第1問）は0（順位の見せ方: 自分の位置と一番順位を上げた人の矢印は、上がったときだけ）
- */
+/** この問題で順位をいくつ上げたかを、回答者ごとに求める。上がっていなければ0 */
 export const rankUps = (
   previous: readonly RankedCompetitor[],
   current: readonly RankedCompetitor[],
@@ -104,9 +89,8 @@ export const rankUps = (
 export type Climber = { participantId: string; rankUp: number };
 
 /**
- * この問題で一番順位を上げた人を求める（F14）。
- * 第1問（previous が空）や、誰も順位を上げなかったときは null。
- * 上げた幅が同じ人が複数いるときは、今の順位が上の人。順位も同じなら入室した順で先の人
+ * この問題で一番順位を上げた人を求める。誰も上げなかったときは null。
+ * 上げた幅が同じなら、今の順位が上の人、それも同じなら先に入室した人
  */
 export const findBiggestClimber = (
   previous: readonly RankedCompetitor[],
@@ -127,7 +111,7 @@ export const findBiggestClimber = (
 };
 
 /**
- * 回答者画面に出す自分の位置（F15）。形は packages/protocol の playerPosition に合わせ、rankUp は rankUps で別に求める。
+ * 回答者画面に出す自分の位置。形は packages/protocol の playerPosition に合わせ、rankUp は rankUps で別に求める。
  * - leader: 1位。自分以外で一番点の高い人との差。1位が同点なら0、ほかに回答者がいなければ null
  * - podium: 2位・3位。順位と、1つ上の人との差
  * - chasing: 4位以下。順位の数字は持たず、1つ上の人との差とトップとの差

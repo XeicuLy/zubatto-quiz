@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { buildWsJsonSchema } from './json-schema.ts';
 
 describe('schema/ws.schema.json', () => {
-  it('zod のスキーマから書き出したものと同じ（ADR 0001）', () => {
+  it('zod のスキーマから書き出したものと同じ', () => {
     const committed: unknown = JSON.parse(readFileSync(new URL('../schema/ws.schema.json', import.meta.url), 'utf8'));
     expect(
       committed,

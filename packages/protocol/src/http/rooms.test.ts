@@ -10,7 +10,7 @@ const openRoom = {
   createdAt: '2026-11-29T11:00:00.000Z',
 };
 
-describe('listRoomsResponseSchema（ADR 0018）', () => {
+describe('listRoomsResponseSchema', () => {
   it('部屋の ID・部屋の今の状態の要約・参加者の数・作った時刻を持つ', () => {
     expect(listRoomsResponseSchema.parse({ rooms: [openRoom] })).toEqual({ rooms: [openRoom] });
   });

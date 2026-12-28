@@ -29,7 +29,7 @@ describe('questionSchema', () => {
     expect(questionSchema.safeParse({ ...validQuestion, correctIndex: -1 }).success).toBe(false);
   });
 
-  it('制限時間は5〜60秒の1秒単位だけを受け付ける（F9）', () => {
+  it('制限時間は5〜60秒の1秒単位だけを受け付ける', () => {
     expect(questionSchema.safeParse({ ...validQuestion, limitMs: 5_000 }).success).toBe(true);
     expect(questionSchema.safeParse({ ...validQuestion, limitMs: 60_000 }).success).toBe(true);
     expect(questionSchema.safeParse({ ...validQuestion, limitMs: 4_000 }).success).toBe(false);
@@ -37,7 +37,7 @@ describe('questionSchema', () => {
     expect(questionSchema.safeParse({ ...validQuestion, limitMs: 10_500 }).success).toBe(false);
   });
 
-  it('制限時間を省くと10秒にする（F9 の初期値）', () => {
+  it('制限時間を省くと10秒にする', () => {
     const { limitMs: _, ...withoutLimit } = validQuestion;
     expect(questionSchema.parse(withoutLimit).limitMs).toBe(DEFAULT_LIMIT_MS);
     expect(DEFAULT_LIMIT_MS).toBe(10_000);

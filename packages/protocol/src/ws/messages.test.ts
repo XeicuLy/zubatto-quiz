@@ -31,7 +31,7 @@ function makeToken(bytes = 32): string {
   return Buffer.from(crypto.getRandomValues(new Uint8Array(bytes))).toString('base64url');
 }
 
-describe('clientMessageSchema: 入室（ADR 0004）', () => {
+describe('clientMessageSchema: 入室', () => {
   it('join { name, token } を受け付ける', () => {
     const token = makeToken();
     expect(clientMessageSchema.parse({ type: 'join', name: 'たろう', token })).toEqual({
@@ -53,7 +53,7 @@ describe('clientMessageSchema: 入室（ADR 0004）', () => {
   });
 });
 
-describe('clientMessageSchema: 不正な入力を拒む（S4・ADR 0004）', () => {
+describe('clientMessageSchema: 不正な入力を拒む', () => {
   it('長すぎる名前を拒む', () => {
     const token = makeToken();
     expect(clientMessageSchema.safeParse({ type: 'join', name: 'あ'.repeat(NAME_MAX_LENGTH), token }).success).toBe(
@@ -186,7 +186,7 @@ describe('clientMessageSchema: 不正な入力を拒む（S4・ADR 0004）', () 
   });
 });
 
-describe('clientMessageSchema: participantId を本文に持たせない（S4・ADR 0004）', () => {
+describe('clientMessageSchema: participantId を本文に持たせない', () => {
   it('どのメッセージの型にも participantId がない', () => {
     expectTypeOf<Extract<ClientMessage, { participantId: unknown }>>().toBeNever();
   });
@@ -270,7 +270,7 @@ function sent(message: Parameters<typeof encodeServerMessage>[0]): Record<string
   return JSON.parse(encodeServerMessage(message));
 }
 
-describe('serverMessageSchema: 入室の応答（ADR 0004）', () => {
+describe('serverMessageSchema: 入室の応答', () => {
   it('joined { participantId, room } と resumed { participantId, name, score, room } を送れる', () => {
     expect(sent({ type: 'joined', participantId, room })).toEqual({ type: 'joined', participantId, room });
     expect(sent({ type: 'resumed', participantId, name: 'たろう', score: 2_410, room })).toEqual({
@@ -287,7 +287,7 @@ describe('serverMessageSchema: 入室の応答（ADR 0004）', () => {
   });
 });
 
-describe('serverMessageSchema: 出題に正解を含めない（S2・ADR 0002）', () => {
+describe('serverMessageSchema: 出題に正解を含めない', () => {
   it('出題と受付開始のメッセージの型に、正解のフィールドがない', () => {
     expectTypeOf<QuestionShown>().not.toHaveProperty('correctIndex');
     expectTypeOf<AnsweringStarted>().not.toHaveProperty('correctIndex');
@@ -333,7 +333,7 @@ const baseResult = {
   remainingMaxPoints: 8_400,
 } as const;
 
-describe('serverMessageSchema: 早押しボーナス（F12）', () => {
+describe('serverMessageSchema: 早押しボーナス', () => {
   it('① 自分の結果に、この問題の得点のうちのボーナスの点を持たせる', () => {
     const position = { kind: 'leader', rankUp: 0, leadOverNext: 135 } as const;
     expect(sent({ ...baseResult, points: 1_175, bonusPoints: 200, position })).toMatchObject({
@@ -355,7 +355,7 @@ describe('serverMessageSchema: 早押しボーナス（F12）', () => {
   });
 });
 
-describe('serverMessageSchema: 自分の位置（F15）', () => {
+describe('serverMessageSchema: 自分の位置', () => {
   it('1〜3位には順位を持たせる', () => {
     expect(sent({ ...baseResult, position: { kind: 'leader', rankUp: 0, leadOverNext: 135 } })).toMatchObject({
       position: { kind: 'leader', leadOverNext: 135 },
@@ -396,7 +396,7 @@ describe('serverMessageSchema: 自分の位置（F15）', () => {
   });
 });
 
-describe('serverMessageSchema: 最後の2問は順位を伏せる（F15）', () => {
+describe('serverMessageSchema: 最後の2問は順位を伏せる', () => {
   it('伏せた位置の型は、順位にかかわる項目を持たない', () => {
     expectTypeOf<Extract<PlayerPosition, { kind: 'hidden' }>>().toEqualTypeOf<{ kind: 'hidden' }>();
   });
@@ -464,7 +464,7 @@ describe('serverMessageSchema: 最後の2問は順位を伏せる（F15）', () 
   });
 });
 
-describe('serverMessageSchema: ① 正解発表の選択肢のコメント（F20）', () => {
+describe('serverMessageSchema: ① 正解発表の選択肢のコメント', () => {
   const revealed = {
     type: 'revealed' as const,
     questionId: 'q3',

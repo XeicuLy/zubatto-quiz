@@ -3,7 +3,7 @@
   "info": {
     "title": "ズバクイの HTTP API",
     "version": "1.0.0",
-    "description": "ホストだけが使う HTTP API（S1）。/api/admin/ の下は、ホストのうち管理者だけが使える（ADR 0013）。部屋の進行は WebSocket で、その仕様は ws.schema.json にある。\n\nJSON Schema に出ない条件は、packages/protocol の zod のコードも合わせて読む。\n- 文字列は前後の空白を取り除いてから長さを数え、取り除いた値を保存する\n- 正解の番号は選択肢の数より小さい（Question の description にも書く）\n- 選択肢のコメントは、あるなら選択肢と同じ数（Question の description にも書く）。全部が空文字のコメントは保存せず、読み出すと欄ごと省く\n\nすべての経路の前に、次の守りを置く（ADR 0017）。\n- すべての応答に X-Content-Type-Options: nosniff と Cache-Control: no-store を付ける（WebSocket の握手の 101 は除く）\n- GET・HEAD でない要求は、Origin が画面と同じオリジンでなければ 403（テキスト）で断る。Origin のない要求も断る\n- 本文が操作の x-body-limit-bytes を超えたら 413（テキスト）で断る\n\n要求の数も絞る（ADR 0017）。上限の値は約束に含めない。\n- GET・HEAD でない操作は、ログインのあと、同じホストの書き込みが短い時間に多すぎれば 429（too_many_requests）で断る\n- 部屋の WebSocket の入口は、同じ IP からの接続が多すぎれば、受け入れてから connection_limit（4503）で閉じる（ws.schema.json）"
+    "description": "ホストだけが使う HTTP API。/api/admin/ の下は、ホストのうち管理者だけが使える。部屋の進行は WebSocket で、その仕様は ws.schema.json にある。\n\nJSON Schema に出ない条件は、packages/protocol の zod のコードも合わせて読む。\n- 文字列は前後の空白を取り除いてから長さを数え、取り除いた値を保存する\n- 正解の番号は選択肢の数より小さい（Question の description にも書く）\n- 選択肢のコメントは、あるなら選択肢と同じ数（Question の description にも書く）。全部が空文字のコメントは保存せず、読み出すと欄ごと省く\n\nすべての経路の前に、次の守りを置く。\n- すべての応答に X-Content-Type-Options: nosniff と Cache-Control: no-store を付ける（WebSocket の握手の 101 は除く）\n- GET・HEAD でない要求は、Origin が画面と同じオリジンでなければ 403（テキスト）で断る。Origin のない要求も断る\n- 本文が操作の x-body-limit-bytes を超えたら 413（テキスト）で断る\n\n要求の数も絞る。上限の値は約束に含めない。\n- GET・HEAD でない操作は、ログインのあと、同じホストの書き込みが短い時間に多すぎれば 429（too_many_requests）で断る\n- 部屋の WebSocket の入口は、同じ IP からの接続が多すぎれば、受け入れてから connection_limit（4503）で閉じる（ws.schema.json）"
   },
   "servers": [
     {
@@ -20,7 +20,7 @@
     "/api/me": {
       "get": {
         "operationId": "getMe",
-        "summary": "ログインしているホストが管理者かを返す（ADR 0013）。画面が管理者向けのリンクを出すかを決めるのに使う",
+        "summary": "ログインしているホストが管理者かを返す。画面が管理者向けのリンクを出すかを決めるのに使う",
         "responses": {
           "200": {
             "description": "自分のこと",
@@ -41,7 +41,7 @@
     "/api/admin/hosts": {
       "get": {
         "operationId": "listHosts",
-        "summary": "許可リストのホストを、足した順に返す（ADR 0013）。管理者だけが使える",
+        "summary": "許可リストのホストを、足した順に返す。管理者だけが使える",
         "responses": {
           "200": {
             "description": "一覧",
@@ -63,7 +63,7 @@
       },
       "post": {
         "operationId": "addHost",
-        "summary": "GitHub の名前でホストを足す（ADR 0013）。サーバーが api.github.com で数値の ID に変えて許可リストに入れ、名前は note にメモとして入れる",
+        "summary": "GitHub の名前でホストを足す。サーバーが api.github.com で数値の ID に変えて許可リストに入れ、名前は note にメモとして入れる",
         "requestBody": {
           "required": true,
           "content": {
@@ -142,7 +142,7 @@
       ],
       "delete": {
         "operationId": "removeHost",
-        "summary": "ホストを許可リストから外し、その人のセッションも一緒に消す（ADR 0013）。管理者の行は外せない",
+        "summary": "ホストを許可リストから外し、その人の問題セットなどのデータも一緒に消す。管理者の行は外せない",
         "x-body-limit-bytes": 4096,
         "responses": {
           "204": {
@@ -205,7 +205,7 @@
       },
       "post": {
         "operationId": "createQuestionSet",
-        "summary": "問題セットを作る（F4）。1人のホストが持てるのは 50 個まで",
+        "summary": "問題セットを作る。1人のホストが持てるのは 50 個まで",
         "requestBody": {
           "required": true,
           "content": {
@@ -264,7 +264,7 @@
       ],
       "get": {
         "operationId": "getQuestionSet",
-        "summary": "正解を含む問題セットの全体を返す。ホストの編集画面だけが使う（S2）",
+        "summary": "正解を含む問題セットの全体を返す。ホストの編集画面だけが使う",
         "responses": {
           "200": {
             "description": "問題セット",
@@ -286,7 +286,7 @@
       },
       "put": {
         "operationId": "updateQuestionSet",
-        "summary": "問題セットを丸ごと置き換える（F7）",
+        "summary": "問題セットを丸ごと置き換える",
         "requestBody": {
           "required": true,
           "content": {
@@ -351,7 +351,7 @@
     "/api/rooms": {
       "get": {
         "operationId": "listRooms",
-        "summary": "自分の部屋のうち、終わっていないものを作った新しい順に 20 部屋まで返す（ADR 0018）。部屋の状態は、部屋ごとに今の値を尋ねて入れる",
+        "summary": "自分の部屋のうち、終わっていないものを作った新しい順に 20 部屋まで返す。部屋の状態は、部屋ごとに今の値を尋ねて入れる",
         "responses": {
           "200": {
             "description": "開いている部屋",
@@ -370,7 +370,7 @@
       },
       "post": {
         "operationId": "createRoom",
-        "summary": "自分の問題セットから部屋を作る（F1・ADR 0002）。セットは作ったときの中身が部屋に写る。1人のホストが同時に持てるのは 20 部屋まで",
+        "summary": "自分の問題セットから部屋を作る。セットは作ったときの中身が部屋に写る。1人のホストが同時に持てるのは 20 部屋まで",
         "requestBody": {
           "required": true,
           "content": {
@@ -431,7 +431,7 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "__Secure-better-auth.session_token",
-        "description": "GitHub でログインしたホストのセッションの Cookie（ADR 0003）。http の手元では __Secure- が付かない"
+        "description": "GitHub でログインしたホストのセッションの Cookie。http の手元では __Secure- が付かない"
       }
     },
     "parameters": {
@@ -842,7 +842,7 @@
         }
       },
       "Forbidden": {
-        "description": "Origin が画面と同じオリジンでない（Origin がない要求も含む）。本文の形を問わず、ログインより前にテキストで断る（ADR 0017）。同じオリジンの画面からの要求では起きない",
+        "description": "Origin が画面と同じオリジンでない（Origin がない要求も含む）。本文の形を問わず、ログインより前にテキストで断る。同じオリジンの画面からの要求では起きない",
         "content": {
           "text/plain": {
             "schema": {
@@ -852,7 +852,7 @@
         }
       },
       "AdminForbidden": {
-        "description": "管理者でないホストには forbidden の JSON を返す（ADR 0013）。Origin が画面と同じオリジンでないときは、テキストで返す（ADR 0014・0017）",
+        "description": "管理者でないホストには forbidden の JSON を返す。Origin が画面と同じオリジンでないときは、テキストで返す",
         "content": {
           "application/json": {
             "schema": {
@@ -867,7 +867,7 @@
         }
       },
       "PayloadTooLarge": {
-        "description": "本文が x-body-limit-bytes を超えた。ログインより前に、本文を検査せずテキストで断る（ADR 0017）。Content-Length のない本文も、読みながら数えて止める",
+        "description": "本文が x-body-limit-bytes を超えた。ログインより前に、本文を検査せずテキストで断る。Content-Length のない本文も、読みながら数えて止める",
         "content": {
           "text/plain": {
             "schema": {
@@ -877,7 +877,7 @@
         }
       },
       "NotFound": {
-        "description": "ない、または他人のもの。どちらかは区別しない（S1）",
+        "description": "ない、または他人のもの。どちらかは区別しない",
         "content": {
           "application/json": {
             "schema": {
@@ -887,7 +887,7 @@
         }
       },
       "TooManyRequests": {
-        "description": "同じホストの書き込みが、短い時間に多すぎる（too_many_requests、ADR 0017）。経路の処理より前に断るので、何も書き換えない。上限は1分ごとの窓で数えるので、時間をおいてやり直せば通る",
+        "description": "同じホストの書き込みが、短い時間に多すぎる（too_many_requests）。経路の処理より前に断るので、何も書き換えない。上限は1分ごとの窓で数えるので、時間をおいてやり直せば通る",
         "content": {
           "application/json": {
             "schema": {
