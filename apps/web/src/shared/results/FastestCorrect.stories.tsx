@@ -43,10 +43,7 @@ const ranksHidden: FastestRevealed = {
   ranksHidden: true,
 };
 
-/**
- * ② 最速正解の発表（F14）。最速の3人と秒数・正解した人数・この問題で一番順位を上げた人を出す。
- * 進行画面（投影）では画面いっぱいの見せ場にし、回答者画面では ① の結果の下に小さな枠で出す。どちらも暗い面に置く
- */
+/** ② 最速正解の発表。最速の3人と秒数・正解した人数・この問題で一番順位を上げた人を出す */
 const meta = {
   component: FastestCorrect,
   args: {

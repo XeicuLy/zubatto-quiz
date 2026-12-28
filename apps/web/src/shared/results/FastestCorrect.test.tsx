@@ -30,7 +30,7 @@ function renderFastest(message: FastestRevealed, variant: Variant) {
   return render(<FastestCorrect fastest={message} questionIndex={2} choices={choices} variant={variant} />).container;
 }
 
-describe.each(variants)('② 最速正解の発表（F14・%s）', (variant) => {
+describe.each(variants)('② 最速正解の発表（%s）', (variant) => {
   it('最速の3人を速い順に、名前と0.01秒単位の秒数で出す', () => {
     renderFastest(fastest, variant);
 

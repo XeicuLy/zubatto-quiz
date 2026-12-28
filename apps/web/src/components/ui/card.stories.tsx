@@ -4,7 +4,7 @@ import { Card } from './card';
 
 /**
  * ひとまとまりの知らせや内容を囲む面。中身の見出しや文は画面が書き、Card は枠と背景だけを持つ。
- * role（誤りの知らせなら role="alert"）も画面が渡す。決まりは docs/architecture/frontend.md の UI の部品
+ * role（誤りの知らせなら role="alert"）も画面が渡す。使い分けは docs/architecture/frontend.md の UI の部品
  */
 const meta = {
   component: Card,

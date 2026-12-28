@@ -50,7 +50,7 @@ describe('Button', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  // disabled 属性にすると、フォーカスのあるボタンからフォーカスが body へ落ちる（#331）
+  // disabled 属性にすると、フォーカスのあるボタンからフォーカスが body へ落ちる
   describe('処理中（pending）', () => {
     it('押したボタンにフォーカスを残したまま、押せないことを aria-disabled で伝える', () => {
       const { rerender } = render(<Button>保存する</Button>);
@@ -65,7 +65,6 @@ describe('Button', () => {
     });
 
     // ブラウザは、ボタンの上の Enter と Space をクリックに変える。jsdom はキーからクリックを作らないので、クリックで確かめる。
-    // 本物のキーは Playwright で確かめた（PR #405）
     it('押しても（Enter や Space が変わるクリックも）、既定の動きを取り消し、onClick を呼ばない', () => {
       const onClick = vi.fn<() => void>();
       render(
@@ -102,7 +101,7 @@ describe('Button', () => {
     });
   });
 
-  // フォーカスリングは styles.css の :focus-visible が全体に出す（#125）。部品が上書きすると、面ごとの二重の枠が崩れる
+  // フォーカスリングは styles.css の :focus-visible が全体に出す。部品が上書きすると、面ごとの二重の枠が崩れる
   it.each(['default', 'outline', 'destructive', 'link'] as const)(
     'variant が %s でも、フォーカスの見た目を自分で決めない',
     (variant) => {

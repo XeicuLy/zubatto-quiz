@@ -29,7 +29,7 @@ function rowTexts(element: HTMLElement, role: 'row' | 'listitem') {
     .map((row) => row.textContent);
 }
 
-describe.each(variants)('最終ランキング（F15・%s）', (variant) => {
+describe.each(variants)('最終ランキング（%s）', (variant) => {
   it('優勝・2〜3位・4位から下に分けて、全員の順位を出す', () => {
     render(<FinalRanking ranking={finalRanking} variant={variant} />);
 

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { compile } from '@tailwindcss/node';
 import { expect } from 'vitest';
 
+// vitest は CSS の import を（?raw も）空の文字に変えるので、ファイルを読んでコンパイルする
 /** styles.css を Tailwind でコンパイルし、渡したクラスの CSS を返す */
 export async function buildCss(candidates: string[]): Promise<string> {
   const css = await readFile(new URL('../src/styles.css', import.meta.url), 'utf8');

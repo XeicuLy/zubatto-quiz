@@ -9,13 +9,9 @@ export interface AnswerDistributionProps {
   choices: string[] | null;
 }
 
-/**
- * ① 回答の分布（F13）。正解だけ色を残し、ほかは沈める。人数は棒の長さと数字の両方で出す。
- * 投影する進行画面でだけ使うので、文字は vw で伸びるトークン（text-choice）で書く。
- * 人数は部屋の DO が締切のあとに数えたものなので、ここでは数え直さない。
- * 選択肢のコメント（F20）は、行の中で選択肢の文の下に出し、行と一緒に読まれるようにする。
- * revealed はホストにだけ届くので、回答者の画面には出ない
- */
+/** ① 回答の分布。正解だけ色を残し、人数は棒の長さと数字の両方で出す。投影する進行画面でだけ使う */
+// 人数は部屋の DO が数えたものを、そのまま出す。
+// 選択肢のコメントは、行の中で選択肢の文の下に出し、行と一緒に読まれるようにする。revealed はホストにだけ届くので、回答者の画面には出ない
 export function AnswerDistribution({ revealed, choices }: AnswerDistributionProps) {
   return (
     <ol aria-label="回答の分布" className="grid flex-1 grid-cols-1 content-start gap-3 text-choice font-bold">
@@ -62,10 +58,7 @@ export function AnswerDistribution({ revealed, choices }: AnswerDistributionProp
   );
 }
 
-/**
- * 棒の長さ（0〜1）。回答した人のうち、その選択肢を選んだ人の割合にする。
- * どの選択肢の棒を足しても、ちょうど1本ぶん（100%）になる
- */
+/** 棒の長さ（0〜1）。回答した人のうち、その選択肢を選んだ人の割合にする */
 function barRatioOf(count: number, answeredCount: number): number {
   // だれも答えていないときに割ると NaN になり、"NaN%" はブラウザに捨てられて棒が消える
   return answeredCount === 0 ? 0 : count / answeredCount;

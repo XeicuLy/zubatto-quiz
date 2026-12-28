@@ -22,15 +22,12 @@ interface ConfirmDialogProps {
 }
 
 /**
- * 戻せない操作の前の確かめ（#111 で決め、#133 で部品にした。ADR 0007）。
- * shadcn/ui の AlertDialog はモーダルで画面を覆うので使わず、開いたボタンや帯の場所に出す。
- * ホストの確認のあいだも残り時間と受信が見えたまま動き、window.confirm のようにページを止めない。
- * - 開いたら cancel のボタンにフォーカスし、押し間違えても進まない方に合わせる。autoFocus は jsx-a11y の no-autofocus に当たるので、ref で動かす
- * - Esc で閉じる。その場に出すので、フォーカスが中にあるときだけ受ける
- * - 閉じたとき、開く前にフォーカスのあった要素が残っていれば、そこへ戻す（編集画面の「一覧に戻る」）。
- *   開いたボタンと置き換えて出すときは、そのボタンは外されているので、useConfirm が戻す
- * - 確定はいつも destructive にする。ここで確かめるのは、どれも戻せない操作のため
+ * 戻せない操作の前の確かめ。画面を覆わず、開いたボタンや帯の場所に出す。開いたら cancel のボタンにフォーカスし、Esc で閉じる。
+ * 閉じたとき、開く前にフォーカスのあった要素が残っていれば、そこへ戻す。開いたボタンと置き換えて出すときは useConfirm を使う
  */
+// shadcn/ui の AlertDialog と window.confirm を使わないのは、ホストが確かめているあいだも、残り時間と受信を見えたまま動かすため。
+// autoFocus は jsx-a11y の no-autofocus に当たるので、フォーカスは ref で動かす。
+// 確定はいつも destructive にする。ここで確かめるのは、どれも戻せない操作のため
 function ConfirmDialog({
   title,
   detail,
@@ -101,12 +98,9 @@ function ConfirmDialog({
   );
 }
 
-/**
- * 開いたボタンと置き換えて ConfirmDialog を出すときの、開いている確かめと戻す先（#111）。
- * 置き換えると開いたボタンは外され、閉じたあとに新しい要素として描き直される。
- * そのため要素ではなく ref を覚え、閉じて描き直したあとに、その ref が指すボタンへフォーカスを戻す。
- * 作り直した直後は何も開いていないので、作っただけではフォーカスを動かさない（ホストの帯は段階ごとに key で作り直す）
- */
+/** 開いたボタンと置き換えて ConfirmDialog を出すときの、開いている確かめと、閉じたあとにフォーカスを戻す先 */
+// 置き換えると開いたボタンは外され、閉じたあとに新しい要素として描き直される。
+// そのため要素ではなく ref を覚え、閉じて描き直したあとに、その ref が指すボタンへ戻す
 function useConfirm<T extends string>() {
   const [confirming, setConfirming] = useState<T | null>(null);
   const opener = useRef<RefObject<HTMLElement | null> | null>(null);

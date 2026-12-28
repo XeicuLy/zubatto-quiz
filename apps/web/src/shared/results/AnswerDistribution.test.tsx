@@ -23,7 +23,7 @@ function rows() {
 /** 人数を表す棒。読み上げには数字があるので、棒は飾りとして隠してある */
 const barOf = (row: HTMLElement) => row.querySelector<HTMLElement>('[aria-hidden="true"]');
 
-describe('① 回答の分布（F13）', () => {
+describe('① 回答の分布', () => {
   it('選択肢の並びで、番号・選択肢・人数を出す。だれも選ばなかった選択肢も0人と出す', () => {
     render(<AnswerDistribution revealed={revealed} choices={choices} />);
 
@@ -58,7 +58,7 @@ describe('① 回答の分布（F13）', () => {
     }
   });
 
-  it('選択肢のコメント（F20）は、コメントのある選択肢の行にだけ、選択肢の文の下に出す', () => {
+  it('選択肢のコメントは、コメントのある選択肢の行にだけ、選択肢の文の下に出す', () => {
     render(
       <AnswerDistribution
         revealed={{ ...revealed, choiceComments: ['昭和の定番', '', '', '<b>そのまま</b>'] }}

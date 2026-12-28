@@ -29,7 +29,7 @@ describe('① 回答者の結果', () => {
     expect(container).toHaveTextContent('2.37秒で正解');
   });
 
-  it('早押しボーナスをもらえたら、その点を印で出す（F12）', () => {
+  it('早押しボーナスをもらえたら、その点を印で出す', () => {
     const quick: MyResult = { ...correct, answer: { choiceIndex: 1, elapsedMs: 820 }, points: 1159, bonusPoints: 200 };
     const { container } = render(<QuestionResult result={quick} choices={choices} />);
 

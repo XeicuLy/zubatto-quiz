@@ -9,11 +9,8 @@ export interface QuestionResultProps {
   choices: string[] | null;
 }
 
-/**
- * ① 回答者の結果（F15）。正誤・正解の選択肢・この問題の得点を出す。回答者画面でだけ使う。
- * 秒数はサーバーが0.01秒単位に切り捨てた値なので、そのまま出す（P2）。
- * 早押しボーナス（F12）は、もらえたときだけ早押しパネルの黄色の印で出す。点は設定値を持たず、DO から届いた bonusPoints を出す
- */
+/** ① 回答者の結果。正誤・正解の選択肢・この問題の得点を出す。早押しボーナスは、もらえたときだけ印で出す */
+// 秒数と点は、サーバーから届いた値をそのまま出す
 export function QuestionResult({ result, choices }: QuestionResultProps) {
   const correctChoice = choiceLabel(result.correctIndex, choices);
   return (

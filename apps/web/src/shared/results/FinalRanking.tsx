@@ -119,11 +119,8 @@ export interface FinalRankingProps {
   headingRef?: Ref<HTMLHeadingElement>;
 }
 
-/**
- * 最終ランキング（F15）。優勝（1位が同点なら全員）だけを spotlight にし、全員の順位を出す。
- * 順位はサーバーが付けたまま出す。同点は同じ順位で、同じ順位の人は入室した順に並んで届く（要件定義書の「同点のとき」）。
- * 回答者画面では meId を渡し、どの順位にいても自分を強調する。進行画面では渡さない
- */
+/** 最終ランキング。優勝（1位が同点なら全員）だけを目立つ色にし、全員の順位を出す。回答者画面では meId を渡し、自分を強調する */
+// 順位はサーバーが付けたまま出す。同点は同じ順位で、入室した順に並んで届く
 export function FinalRanking({ ranking, variant, meId, headingRef }: FinalRankingProps) {
   const winners = ranking.entries.filter((entry) => entry.rank === 1);
   const podium = ranking.entries.filter((entry) => entry.rank === 2 || entry.rank === 3);
