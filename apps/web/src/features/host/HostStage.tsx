@@ -22,13 +22,8 @@ export interface HostStageProps {
   headingRef?: Ref<HTMLHeadingElement>;
 }
 
-/**
- * 進行画面の、投影する部分（F9・F13・F14・F15・F16）。1問の流れ（docs/design/README.md）の段階で出し分けるだけにする。
- * 出題・受付中・① は stage/ の部品が、② ③・最終ランキングは shared/results の projector 版（回答者画面と共有）が描く。
- * 文字と余白は vw で伸びるトークン（text-question・p-stage など）を使うので、PC からの投影でもホストのスマホでも読める。
- * つなぎ直したときは、部屋の DO が今の問題の流れを最初から送り直すので、届いたものを描くだけでよい。
- * どの段階でも見出しに headingRef を渡す。見出しは tabIndex={-1} で、Tab の順番には入らずにフォーカスだけ受ける
- */
+/** 進行画面の、投影する部分。段階で出し分けるだけにする。② ③ と最終ランキングの部品は、回答者画面と共有する */
+// どの段階でも見出しに headingRef を渡す。見出しは tabIndex={-1} で、Tab の順番には入らずにフォーカスだけ受ける
 export function HostStage({ room, question, finalRanking, participantCount, headingRef }: HostStageProps) {
   if (room.phase === 'final') {
     return finalRanking === null ? (

@@ -12,11 +12,9 @@ const copyMessages: Record<CopyStatus, string> = {
   failed: 'コピーできませんでした。URL を選んでコピーしてください',
 };
 
-/**
- * 参加用の URL（F1）。会場ではカメラで QR を読むのがいちばん早いので、QR を主役にする。
- * URL は推測できない64桁の ID を含んで長く（S3）、手で打つ人はいない。QR を読めない人がホストの近くで読めるよう、
- * QR の下にカードの幅いっぱいで小さく出し、どこでも折り返す。人に送るときは「URL をコピー」を使う
- */
+/** 参加用の URL と QR。会場ではカメラで読むのがいちばん早いので、QR を主役にする */
+// URL は推測できない64桁の ID を含んで長く、手で打つ人はいないので、小さくして、どこでも折り返す。
+// それでも出すのは、QR を読めない人が、ホストの近くで読めるようにするため
 export function JoinUrlCard({ joinUrl }: { joinUrl: string }) {
   const [status, setStatus] = useState<CopyStatus>('idle');
 

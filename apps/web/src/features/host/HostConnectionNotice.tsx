@@ -19,12 +19,10 @@ interface HostConnectionNoticeProps {
 }
 
 /**
- * 進行画面の接続の状態（A1）。回答者の ConnectionNotice と同じ形で、投影しても読める大きさにする。
- * つなぎ直しているあいだは中身を薄くして押せなくし、上に帯を重ねる（ReconnectingOverlay の projector）。
- * ホストには X1 の置き換えも名前の入力もないので、つなぎ直さずに閉じるのは、ほぼ部屋が終わったときか、部屋が見つからないときだけ。
- * 最終ランキングのあとに部屋が終わったときは、映している最終ランキングを残す。操作の帯の代わりの HostEndedBar は HostPage が出す（#97）
- * 読み上げは、HostEndedBar の分もここから __root の Announcer に渡す。見える帯や画面には role="status" を付けない
+ * 進行画面の接続の状態。つなぎ直しているあいだは中身に帯を重ね、つなぎ直さずに閉じたら中身の代わりに理由を出す。
+ * 最終ランキングのあとに部屋が終わったときは、映している最終ランキングを残す（操作の帯の代わりの HostEndedBar は HostPage が出す）
  */
+// 読み上げは、HostEndedBar の分もここから __root の Announcer に渡す。見える帯や画面には role="status" を付けない
 export function HostConnectionNotice({ connection, closeReason, roomEnd, children }: HostConnectionNoticeProps) {
   const closed = connection === 'closed' ? closedMessageOf(closeReason) : null;
   useConnectionAnnouncement({ connection, reconnecting: reconnectingMessage, closed });
@@ -61,9 +59,10 @@ const roomEndedMessage: Message = {
   body: 'また遊ぶときは、問題セットの一覧から新しく部屋を作ってください。',
 };
 
+// ホストには、別のタブでの置き換えも名前の入力もないので、つなぎ直さずに閉じるのは、ほぼこの2つだけ
 const closedMessages: Partial<Record<CloseReason, Message>> = {
   room_ended: roomEndedMessage,
-  // 他人の部屋（S1）と、終わってから7日で片づいた部屋（S5）も同じ code で閉じられる。どれかは分からないので、
+  // 他人の部屋と、終わってしばらくして片づいた部屋も同じ code で閉じられる。どれかは分からないので、
   // ログインしているアカウントも確かめてもらう
   room_not_found: {
     title: '部屋が見つかりません',
@@ -80,10 +79,9 @@ function closedMessageOf(reason: CloseReason | null): Message {
   );
 }
 
-/**
- * 最終ランキングのあとに部屋が終わったとき、操作の帯の代わりに出す。接続は閉じたので、どの操作も送れない。読み上げは HostConnectionNotice が渡す。
- * 押した「部屋を終える」の確かめは操作の帯ごと消え、フォーカスが body へ落ちるので、終わったことの文で拾う（#331）
- */
+/** 最終ランキングのあとに部屋が終わったとき、操作の帯の代わりに出す */
+// 読み上げは HostConnectionNotice が渡す。
+// 押した「部屋を終える」の確かめは操作の帯ごと消え、フォーカスが body へ落ちるので、終わったことの文で拾う
 export function HostEndedBar() {
   const title = useRef<HTMLParagraphElement>(null);
   usePickUpDroppedFocus(title);

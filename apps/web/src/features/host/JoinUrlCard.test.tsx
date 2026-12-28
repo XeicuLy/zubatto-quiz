@@ -14,7 +14,7 @@ afterEach(() => {
   stubClipboard(undefined);
 });
 
-describe('参加用の URL（F1）', () => {
+describe('参加用の URL', () => {
   it('URL を文字で全部出す', () => {
     render(<JoinUrlCard joinUrl={JOIN_URL} />);
 

@@ -13,7 +13,7 @@ describe('answerStartOf', () => {
   });
 });
 
-describe('elapsedMsAt（P2）', () => {
+describe('elapsedMsAt', () => {
   it.each([
     { startedAt: 1000, now: 1000, expected: 0 },
     { startedAt: 1000, now: 3370, expected: 2370 },

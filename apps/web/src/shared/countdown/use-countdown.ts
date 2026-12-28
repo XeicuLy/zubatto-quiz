@@ -13,8 +13,7 @@ export interface Countdown {
 }
 
 /**
- * 受付中の残り時間を数える。回答者の回答の画面と、ホストの進行画面の両方で使う。
- * 秒の変わり目ごとに描き直すので、締切の瞬間にもちょうど0になる。
+ * 受付中の残り時間を数える。秒の変わり目ごとに描き直し、締切の瞬間にちょうど0になる。
  * 受付中だけ描く部品の中で呼ぶ。部品を作り直すと、数え始めもやり直す
  */
 export function useCountdown(limitMs: number, remainingMs: number): Countdown {

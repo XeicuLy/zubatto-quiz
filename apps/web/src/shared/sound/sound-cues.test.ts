@@ -74,7 +74,7 @@ function cuesFor(...messages: ServerMessage[]): (readonly SoundCue[])[] {
   return messages.map((message) => cues.next(message));
 }
 
-describe('ふだんの進行で鳴らす音（F18）', () => {
+describe('ふだんの進行で鳴らす音', () => {
   it('出題で出題の音を鳴らし、受付開始では鳴らさない', () => {
     expect(cuesFor(hostReady('lobby', null), questionShown(0), answeringStarted(0))).toEqual([[], ['question'], []]);
   });
@@ -114,7 +114,7 @@ describe('ふだんの進行で鳴らす音（F18）', () => {
   });
 });
 
-describe('つなぎ直したときの送り直しでは鳴らさない（A1）', () => {
+describe('つなぎ直したときの送り直しでは鳴らさない', () => {
   it('締切のあとにつなぎ直すと、送り直された出題・受付開始・① で鳴らさず、次の出題から鳴らす', () => {
     expect(
       cuesFor(hostReady('revealed', 2), questionShown(2), answeringStarted(2), revealed(2), questionShown(3)),

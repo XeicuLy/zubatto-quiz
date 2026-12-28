@@ -18,14 +18,10 @@ export interface SoundCues {
   next(message: ServerMessage): readonly SoundCue[];
 }
 
-/**
- * 届いたメッセージから、鳴らす音を決める（F18）。接続ごとに1つ作り、届いた順にすべて渡す。
- *
- * つなぎ直すと、部屋の DO は joined・resumed・hostReady のすぐあとに、今の問題の流れを出題から順に、今の段階まで送り直す
- * （apps/api の room/resend.ts）。それをそのまま鳴らすと、出題・締切・正解発表の音がまとめて鳴る。
- * そこで、hostReady などで届いた部屋の段階を「追いつく先」として覚え、その段階のメッセージが届くまでは鳴らさない。
- * 送り直しは部屋の DO が一度に送るので、追いついたあとに届くものは、どれも新しく起きたことになる
- */
+/** 届いたメッセージから、鳴らす音を決める。接続ごとに1つ作り、届いた順にすべて渡す */
+// つなぎ直すと、部屋の DO は joined・resumed・hostReady のすぐあとに、今の問題の流れを出題から順に送り直す（apps/api の room/resend.ts）。
+// それをそのまま鳴らすと、出題・締切・正解発表の音がまとめて鳴る。
+// そこで、そのとき届いた部屋の段階を「追いつく先」として覚え、その段階のメッセージが届くまでは鳴らさない
 export function createSoundCues(): SoundCues {
   /** 送り直しで追いつく先。null なら追いついている */
   let catchingUp: RoomSnapshot | null = null;
@@ -74,10 +70,8 @@ function phaseOf(message: ServerMessage): RoomPhase | null {
   }
 }
 
-/**
- * 追いついたあとに届いたメッセージの音。締切と ① の正解発表は同じメッセージで届くので、締切の音に続けて鳴らす。
- * 答えなかった回答者には、締切の音だけを鳴らす
- */
+/** 追いついたあとに届いたメッセージの音。答えなかった回答者には、締切の音だけを鳴らす */
+// 締切と ① の正解発表は同じメッセージで届くので、締切の音に続けて鳴らす
 function cuesOf(message: ServerMessage): readonly SoundCue[] {
   switch (message.type) {
     case 'questionShown':

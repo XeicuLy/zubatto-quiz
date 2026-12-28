@@ -35,7 +35,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('効果音を鳴らす（F18）', () => {
+describe('効果音を鳴らす', () => {
   it('操作で有効にしたあとは、今の時刻から音を鳴らす', () => {
     const { sound, context } = unlocked();
     context.currentTime = 12;

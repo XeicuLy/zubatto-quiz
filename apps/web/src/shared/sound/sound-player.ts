@@ -2,13 +2,10 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import type { SoundCue } from './sound-cues';
 
-/**
- * 効果音を鳴らす（F18）。音のファイルは使わず、Web Audio の発振器で合成する。ファイルの読み込みの失敗も、素材のライセンスもない。
- *
- * ブラウザは、利用者が操作する前に音を出すことを止める（自動再生の制限）。そこで AudioContext は操作のハンドラの中で作って resume し
- * （unlock）、動いている（running）あいだだけ鳴らす。止められているあいだは、鳴らさずに戻り、画面は止めない。
- * 端末全体で1つ作り、router の context から部屋の操作役（host-room・player-room）と切り替えのボタンに渡す
- */
+// 効果音を鳴らす。音のファイルは使わず、Web Audio の発振器で合成する。ファイルの読み込みの失敗も、素材のライセンスもない。
+//
+// ブラウザは、利用者が操作する前に音を出すことを止める。そこで AudioContext は操作のハンドラの中で作って resume し（unlock）、
+// 動いている（running）あいだだけ鳴らす。止められているあいだは、鳴らさずに戻る
 
 /** sound-player が使う AudioContext の部分。テストでは test/fake-sound.ts を渡す */
 export interface SoundContext {
@@ -155,19 +152,14 @@ export function createSoundPlayer({ createContext = defaultContextFactory() }: S
   };
 }
 
-/**
- * 音の切り替えのボタン（SoundToggle）に付ける印。unlockOnGestures は、これが付いた要素を押したときは何もしない。
- * ボタンは自分のハンドラで鳴らせるようにする。両方が動くと、Chrome は操作の中で作った AudioContext をその場で running にし、
- * React はボタンの onClick より先に描き直すので、まだ鳴らせない「音を出す」を押したのに、鳴らせるときの「音を止める」として動いてしまう
- */
+/** 音の切り替えのボタン（SoundToggle）に付ける印。unlockOnGestures は、これが付いた要素を押したときは何もしない */
+// ボタンは自分のハンドラで鳴らせるようにする。両方が動くと、Chrome は操作の中で作った AudioContext をその場で running にし、
+// React はボタンの onClick より先に描き直すので、まだ鳴らせない「音を出す」を押したのに、鳴らせるときの「音を止める」として動いてしまう
 export const SOUND_TOGGLE_ATTRIBUTE = 'data-sound-toggle';
 
-/**
- * 画面のどこかを押すか、キーを押すたびに unlock を呼ぶ。外すための関数を返す。
- * 入室の「参加する」や進行のボタンを押したときに、ついでに鳴らせるようにする。
- * 一度だけにしないのは、iOS で画面を消して戻ったときなど、止まった AudioContext を次の操作で戻すため。
- * 子の要素が止めても届くよう、capture で聞く
- */
+/** 画面のどこかを押すか、キーを押すたびに unlock を呼ぶ。外すための関数を返す */
+// 一度だけにしないのは、iOS で画面を消して戻ったときなど、止まった AudioContext を次の操作で戻すため。
+// 子の要素が止めても届くよう、capture で聞く
 export function unlockOnGestures(target: EventTarget, sound: SoundPlayer): () => void {
   const unlock = (event: Event) => {
     if (event.target instanceof Element && event.target.closest(`[${SOUND_TOGGLE_ATTRIBUTE}]`) !== null) {

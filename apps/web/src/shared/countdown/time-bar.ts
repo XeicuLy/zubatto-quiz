@@ -6,11 +6,8 @@ export interface TimeBarValue {
   transitionMs: number;
 }
 
-/**
- * 棒の値。数え始めたら、次に描き直すときの残りへ、それまでの時間をかけて縮める。
- * 棒は秒の変わり目を待たずになめらかに減り、締切の瞬間にちょうど0になる。
- * 起点が決まるまでは、届いた残りの割合で止めておく
- */
+/** 棒の値。起点が決まるまでは、届いた残りの割合で止めておく */
+// 次に描き直すときの残りへ、それまでの時間をかけて縮める。秒の変わり目を待たずになめらかに減り、締切の瞬間にちょうど0になる
 export function timeBarOf(
   limitMs: number,
   { startedAt, leftMs, nextTickMs }: { startedAt: number | null; leftMs: number; nextTickMs: number },

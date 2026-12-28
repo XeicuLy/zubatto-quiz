@@ -37,12 +37,9 @@ interface StageHeadingProps {
   children: ReactNode;
 }
 
-/**
- * 出題・受付中・① の見出し（問題文）。tabIndex={-1} で Tab の順番には入れず、フォーカスだけ受けられるようにする。
- * 押せるものではなく、投影にも映るので、フォーカスの枠は出さない（focus-target は styles.css にある）。
- * キーボードで進めるホストには、読み上げと、Tab で操作の帯へ戻れることで伝わる。
- * 問題文は文字のまま出し、ホストの入れた改行だけを whitespace-pre-line で残す（F5）
- */
+/** 出題・受付中・① の見出し（問題文）。文字のまま出し、ホストの入れた改行だけを残す */
+// tabIndex={-1} で Tab の順番には入れず、フォーカスだけ受けられるようにする。
+// 押せるものではなく投影にも映るので、フォーカスの枠は出さない（focus-target は styles.css にある）。キーボードで進めるホストには、読み上げと、Tab で操作の帯へ戻れることで伝わる
 export function StageHeading({ ref, className, children }: StageHeadingProps) {
   return (
     <h1 ref={ref} tabIndex={-1} className={`${className} font-bold text-phrase whitespace-pre-line focus-target`}>

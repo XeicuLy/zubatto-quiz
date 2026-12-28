@@ -2,11 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import { TimeBar } from './TimeBar';
 
-/**
- * 残り時間の棒。進行画面（投影）と回答者画面で使い、どちらも暗い面に置く。
- * 画面では useCountdown の bar を渡し、棒は次の描き直しまでの時間をかけて縮む。
- * ストーリーでは数えないので、残りの割合を決めて渡し、transitionMs は0にして止めておく
- */
+/** 残り時間の棒。進行画面（投影）と回答者画面で使う。ストーリーでは数えないので、残りの割合を決めて渡す */
 const meta = {
   component: TimeBar,
   args: { variant: 'projector', ratio: 0.6, transitionMs: 0 },
