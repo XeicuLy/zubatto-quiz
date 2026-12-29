@@ -8,8 +8,6 @@
   "[go]": {
     "editor.defaultFormatter": "golang.go"
   },
-  "go.inlayHints.assignVariableTypes": true,
-  "go.inlayHints.parameterNames": true,
   "files.associations": {
     "*.css": "tailwindcss"
   }
