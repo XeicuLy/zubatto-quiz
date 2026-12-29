@@ -82,6 +82,17 @@ jobs:
       - name: Test
         run: pnpm run test
 
+      # Go の確認は別の job にしない。ルールセットの必須のチェックに足さないと、落ちてもマージできてしまう
+      # gofmt は -d で見る。-l は、ずれがあっても成功で終わる
+      - name: Go format check
+        run: gofmt -d apps/api-go
+
+      - name: Go vet
+        run: go -C apps/api-go vet ./...
+
+      - name: Go test
+        run: go -C apps/api-go test ./...
+
   # 通しの E2E（Playwright）。main のルールセットで、この job 名（e2e）も必須のチェックにしている
   # 本番と同じビルドを vite preview で動かし、API の Worker だけをテスト専用の入口で作る。シークレットは使わない
   e2e:
