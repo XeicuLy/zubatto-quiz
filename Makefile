@@ -14,7 +14,7 @@ setup: ## mise でツールを入れ、依存を入れ、エディタ用の Work
 	@$(MAKE) --no-print-directory types
 
 ## 開発 ##
-.PHONY: dev storybook e2e-serve
+.PHONY: dev storybook e2e-serve go-dev
 
 # 当て済みのマイグレーションは飛ばすので、毎回当てても変わらない。.dev.vars が無いとログインできないので、先に止める
 dev: ## 開発用のサーバー（http://localhost:5173）。ローカルの D1 にマイグレーションを当ててから vite dev
@@ -29,6 +29,9 @@ storybook: ## UI の部品のカタログ（http://localhost:6006）
 e2e-serve: ## E2E と同じビルドを vite preview で動かす（http://localhost:4173）。起動のたびに E2E の D1 と DO を空にする
 	mise exec -- pnpm --filter @zubatto-quiz/web run e2e:serve
 
+go-dev: ## Go 版の API のサーバー（http://localhost:8080）。止めるときは Ctrl-C
+	mise exec -- go -C apps/api-go run ./cmd/api
+
 # contract と loadtest が向けるサーバー。make contract ORIGIN=… のように上書きできる
 ORIGIN ?= http://localhost:4173
 
@@ -37,16 +40,18 @@ ORIGIN ?= http://localhost:4173
 check_origin = curl -sf --max-time 5 '$(ORIGIN)/api/health' > /dev/null || { echo '$(ORIGIN) が応えない。別のターミナルで make e2e-serve を動かしておく' >&2; exit 1; }
 
 ## 確認 ##
-.PHONY: check fmt fmt-check lint tsc test e2e contract
+.PHONY: check fmt fmt-check lint tsc test e2e contract go-check go-test
 
 check: ## CI と同じ確認（整形・lint・型チェック・テスト）をまとめて走らせる。E2E は入らない
 	mise exec -- pnpm run fmt:check
 	mise exec -- pnpm run lint
 	mise exec -- pnpm run tsc
 	mise exec -- pnpm run test
+	@$(MAKE) --no-print-directory go-check
 
-fmt: ## 整形する（oxfmt）
+fmt: ## 整形する（oxfmt と gofmt）
 	mise exec -- pnpm run fmt
+	mise exec -- gofmt -w apps/api-go
 
 fmt-check: ## 整形のずれを確かめるだけで、書き換えない
 	mise exec -- pnpm run fmt:check
@@ -69,6 +74,15 @@ e2e: ## 通しの E2E（Playwright）。make e2e-serve は止めておく。初�
 contract: ## 契約テストをサーバーに向けて走らせる。先に別のターミナルで make e2e-serve（ORIGIN= で向け先を変える）
 	@$(check_origin)
 	CONTRACT_ORIGIN='$(ORIGIN)' mise exec -- pnpm run test --project contract
+
+# gofmt は -d で見る。-l は、ずれがあっても成功で終わる
+go-check: ## Go 版の整形・go vet・テストをまとめて確かめる。make check にも入っている
+	mise exec -- gofmt -d apps/api-go
+	mise exec -- go -C apps/api-go vet ./...
+	@$(MAKE) --no-print-directory go-test
+
+go-test: ## Go 版のテストだけを走らせる
+	mise exec -- go -C apps/api-go test ./...
 
 ## 生成 ##
 .PHONY: types db-generate schema guide-shots

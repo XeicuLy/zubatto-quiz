@@ -3,6 +3,8 @@ memo.md
 docs/design/mock/dist/
 # vite build の出力
 dist/
+# apps/api-go で go build ./cmd/api を打つとできる実行ファイル
+apps/api-go/api
 # storybook build の出力と、失敗したときのログ。公開しない（docs/architecture/frontend.md の Storybook）
 storybook-static/
 *storybook.log
