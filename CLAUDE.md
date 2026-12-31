@@ -2,16 +2,17 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-ズバッとクイズ (ズバクイ) is a real-time multiple-choice quiz app where players score on both correctness and answer speed. It is a pnpm workspace, all TypeScript, on Cloudflare's free plan.
+ズバッとクイズ (ズバクイ) is a real-time multiple-choice quiz app where players score on both correctness and answer speed. It is a pnpm workspace on Cloudflare's free plan, all TypeScript except the practice Go API.
 
-| Folder              | What it is                                                                                                                   |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api`          | API Worker (Hono) and one Durable Object (DO) per room                                                                       |
-| `apps/web`          | SPA (TanStack Router) and the Worker that forwards `/api/*` to the API                                                       |
-| `packages/protocol` | WebSocket messages and HTTP shapes, shared by both                                                                           |
-| `packages/scoring`  | Points and ranks, shared by both                                                                                             |
-| `tools/`            | `docs-check` (config and workflow tests), `release` (next version and notes), `loadtest` (bots), `contract` (contract tests) |
-| `e2e/`              | Playwright, through the whole game                                                                                           |
+| Folder              | What it is                                                                                                                    |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`          | API Worker (Hono) and one Durable Object (DO) per room                                                                        |
+| `apps/api-go`       | Practice API in Go, not used in production. If its replies differ, fix Go, never the screen or `packages/protocol` (ADR 0021) |
+| `apps/web`          | SPA (TanStack Router) and the Worker that forwards `/api/*` to the API                                                        |
+| `packages/protocol` | WebSocket messages and HTTP shapes, shared by both                                                                            |
+| `packages/scoring`  | Points and ranks, shared by both                                                                                              |
+| `tools/`            | `docs-check` (config and workflow tests), `release` (next version and notes), `loadtest` (bots), `contract` (contract tests)  |
+| `e2e/`              | Playwright, through the whole game                                                                                            |
 
 ## Read first
 

@@ -42,7 +42,7 @@
 1. [CONTRIBUTING.md](../CONTRIBUTING.md) で、進め方と PR の題名の形を知る
 2. [README.md の「開発環境を作る」](../README.md#開発環境を作る)のとおりに、手元で動かす
 3. [CLAUDE.md](../CLAUDE.md) で、触る場所の約束を読む。載せているのは、破っても気付きにくいものと、本番に関わる禁止だけ。仕組みの概要は、バックエンドなら [architecture/backend.md](architecture/backend.md)、画面なら [architecture/frontend.md](architecture/frontend.md)、テストなら [architecture/testing.md](architecture/testing.md) にある。約束の理由は、守っているコードのそばのコメントと ADR に書いてある
-4. 触る場所に関わる ADR を、下の一覧から読む。部屋と WebSocket なら 0001・0003・0004・0008・0018、問題セットと HTTP API なら 0002・0011・0014・0017、ホストの許可リストと管理者なら 0003・0013・0016、画面なら 0006・0007、CI とリリースなら 0005・0009・0010・0012
+4. 触る場所に関わる ADR を、下の一覧から読む。部屋と WebSocket なら 0001・0003・0004・0008・0018、問題セットと HTTP API なら 0002・0011・0014・0017、ホストの許可リストと管理者なら 0003・0013・0016、画面なら 0006・0007、CI とリリースなら 0005・0009・0010・0012、Go 版なら 0008・0021
 5. メッセージや HTTP API の形を変えるときは、[ws.schema.json](../packages/protocol/schema/ws.schema.json) と [openapi.json](../packages/protocol/schema/openapi.json) も作り直す（作り方は [backend.md の「メッセージの形」](architecture/backend.md#メッセージの形)にある）
 
 ### 本番を運用する人
@@ -82,6 +82,7 @@
 | [0018](adr/0018-list-open-rooms-in-d1.md)                   | ホストの部屋の一覧を D1 に持ち、部屋の状態は部屋の DO に尋ねる                                                | accepted                                                                                                                                        |
 | [0019](adr/0019-keep-separate-tools-without-vite-plus.md)   | Vite+ は採らず、vite・vitest・oxlint・oxfmt を別々に固定したままにする                                        | accepted                                                                                                                                        |
 | [0020](adr/0020-update-pinned-tools-with-renovate.md)       | 手で上げているバージョンは Mend の Renovate App で更新し、main へのマージには自分の承認を求める               | accepted                                                                                                                                        |
+| [0021](adr/0021-go-api-structure-and-connection.md)         | Go 版の API は機能ごとの小さなパッケージで作り、開発用の Go の中継役で今の画面につなぐ                        | accepted                                                                                                                                        |
 
 ## 用語集
 
